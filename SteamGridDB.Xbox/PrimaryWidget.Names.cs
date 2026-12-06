@@ -199,7 +199,13 @@ namespace SteamGridDB.Xbox
             }
             else if (game.Platform == GamePlatform.EA)
             {
-                // No public source maps EA app IDs to names: EA games rely on SteamGridDB or manual search
+                // No public source maps EA app IDs to names, so read them from the games' own installer data
+                string eaName = await GetEaGameNameAsync(game.ExternalPlatformId);
+
+                if (!string.IsNullOrEmpty(eaName))
+                {
+                    game.Name = eaName;
+                }
             }
 
             // A known name with an exact SteamGridDB match is as good as a platform ID match (custom games, Epic, Ubisoft...)
