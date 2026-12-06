@@ -78,8 +78,17 @@ namespace SteamGridDB.Xbox
             panel.Children.Add(storeToggle);
 
             // Bulk removal of the Steam games added with "Add missing Steam games"
-            int addedSteamGames = (await CustomLibraryWriter.GetExistingLaunchArgumentsAsync())
-                .Count(args => args.StartsWith(CustomLibraryWriter.SteamLaunchPrefix, StringComparison.OrdinalIgnoreCase));
+            int addedSteamGames = 0;
+
+            try
+            {
+                addedSteamGames = (await CustomLibraryWriter.GetExistingLaunchArgumentsAsync())
+                    .Count(args => args.StartsWith(CustomLibraryWriter.SteamLaunchPrefix, StringComparison.OrdinalIgnoreCase));
+            }
+            catch (Exception)
+            {
+                // The Xbox app's library could not be read; Settings still opens, just without the removal option
+            }
             CheckBox removeAddedBox = new CheckBox
             {
                 Content = $"Remove the {addedSteamGames} Steam game{(addedSteamGames == 1 ? string.Empty : "s")} this widget added to the Xbox app",
