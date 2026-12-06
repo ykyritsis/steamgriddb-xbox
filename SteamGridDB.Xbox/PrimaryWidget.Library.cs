@@ -112,12 +112,6 @@ namespace SteamGridDB.Xbox
                 {
                     GamePlatform platform = GamePlatformHelper.FromXboxDirectory(folder.Name);
 
-                    if (platform == GamePlatform.BattleNet)
-                    {
-                        // Skip Battle.net folder as it is not currently supported - Xbox app does not store images here
-                        continue;
-                    }
-
                     List<KeyValuePair<string, IJsonValue>> gameCacheEntries;
 
                     try

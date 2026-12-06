@@ -379,6 +379,22 @@
                                     Orientation="Horizontal"
                                     Spacing="6">
                                     <!--  Restore button  -->
+                                    <!--  Remove a custom game or app from the Xbox app  -->
+                                    <Button
+                                        Width="40"
+                                        Height="40"
+                                        Click="RemoveCustomEntry_Click"
+                                        Style="{StaticResource FluentIconButton}"
+                                        Tag="{x:Bind}"
+                                        AutomationProperties.Name="Remove from the Xbox app"
+                                        ToolTipService.ToolTip="Remove from the Xbox app"
+                                        Visibility="{x:Bind RemoveButtonVisibility, Mode=OneWay}">
+                                        <FontIcon
+                                            FontFamily="Segoe MDL2 Assets"
+                                            FontSize="16"
+                                            Glyph="&#xE74D;" />
+                                    </Button>
+
                                     <Button
                                         Width="40"
                                         Height="40"
