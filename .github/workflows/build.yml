@@ -154,4 +154,8 @@ jobs:
           previous=$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)
           if [ -n "$previous" ]; then range="$previous..$GITHUB_REF_NAME"; else range="fdd334e..$GITHUB_REF_NAME"; fi  # first release: changes since the fork point
           git log --no-merges --format='- %s' "$range" >> notes.md || git log --no-merges --format='- %s' -20 >> notes.md
-          gh release create "$GITHUB_REF_NAME" release/*.zip release/*.msix --title "SteamGridDB for Xbox (Community) $GITHUB_REF_NAME" --notes-file notes.md
+          # Tags with a suffix (v1.7.16-beta.1) are test builds: published as pre-releases, which the widget's
+          # updater and GitHub's "latest release" skip, so only people who download them get them
+          prerelease=""
+          case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease --latest=false" ;; esac
+          gh release create "$GITHUB_REF_NAME" release/*.zip release/*.msix --title "SteamGridDB for Xbox (Community) $GITHUB_REF_NAME" --notes-file notes.md $prerelease
