@@ -143,6 +143,90 @@ namespace SteamGridDB.Xbox.Services.Xbox
         }
 
         /// <summary>
+        /// Removes custom entries, backing the manifest up first, and deletes the cover files this widget created for
+        /// them (names starting with sgdbx-). Covers the Xbox app made itself are left alone.
+        /// </summary>
+        /// <param name="entryIds">IDs of the entries to remove.</param>
+        /// <param name="apps">True for the custom apps list, false for the custom games list.</param>
+        /// <returns>The number of entries removed.</returns>
+        public static async Task<int> RemoveEntriesAsync(IEnumerable<string> entryIds, bool apps = false)
+        {
+            HashSet<string> wanted = new HashSet<string>(entryIds, StringComparer.OrdinalIgnoreCase);
+
+            return await RemoveWhereAsync((key, entry) => wanted.Contains(key) || wanted.Contains(entry.GetNamedString("id", string.Empty)), apps);
+        }
+
+        /// <summary>
+        /// Removes every custom game this widget added for an installed Steam game (they launch steam://rungameid/...).
+        /// </summary>
+        /// <returns>The number of entries removed.</returns>
+        public static async Task<int> RemoveSteamEntriesAsync()
+        {
+            return await RemoveWhereAsync((key, entry) => entry.GetNamedString("executableCommandArgs", string.Empty).StartsWith(SteamLaunchPrefix, StringComparison.OrdinalIgnoreCase), false);
+        }
+
+        /// <summary>
+        /// Launch arguments of the custom games this widget adds for Steam games.
+        /// </summary>
+        public const string SteamLaunchPrefix = "steam://rungameid/";
+
+        private static async Task<int> RemoveWhereAsync(Func<string, JsonObject, bool> shouldRemove, bool apps)
+        {
+            StorageFolder folder = await GetManifestFolderAsync(apps);
+            JsonObject root = await ReadManifestAsync(apps);
+            JsonObject gameCache = GetGameCache(root);
+
+            List<KeyValuePair<string, JsonObject>> doomed = gameCache
+                .Where(e => e.Key != "version" && e.Value.ValueType == JsonValueType.Object)
+                .Select(e => new KeyValuePair<string, JsonObject>(e.Key, e.Value.GetObject()))
+                .Where(e => shouldRemove(e.Key, e.Value))
+                .ToList();
+
+            if (doomed.Count == 0)
+            {
+                return 0;
+            }
+
+            await BackupManifestAsync(folder, apps);
+
+            foreach (KeyValuePair<string, JsonObject> entry in doomed)
+            {
+                gameCache.Remove(entry.Key);
+            }
+
+            await CommitAsync(folder, root, apps);
+
+            // Only delete covers this widget created; the Xbox app's own files are not ours to remove
+            foreach (KeyValuePair<string, JsonObject> entry in doomed)
+            {
+                string imagePath = entry.Value.GetNamedString("imagePath", string.Empty);
+
+                if (string.IsNullOrEmpty(imagePath) || !System.IO.Path.GetFileName(imagePath).StartsWith("sgdbx-", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                foreach (string extension in new[] { System.IO.Path.GetExtension(imagePath), ".new", ".bak" })
+                {
+                    string path = System.IO.Path.ChangeExtension(imagePath, extension);
+
+                    try
+                    {
+                        Artwork.ArtworkFileLock.Unlock(path);
+                        StorageFile file = await StorageFile.GetFileFromPathAsync(path);
+                        await file.DeleteAsync();
+                    }
+                    catch (Exception)
+                    {
+                        // Already gone
+                    }
+                }
+            }
+
+            return doomed.Count;
+        }
+
+        /// <summary>
         /// Returns the image path currently stored for a custom entry, or null if the entry does not exist.
         /// </summary>
         public static async Task<string> GetImagePathAsync(string entryId, bool apps = false)

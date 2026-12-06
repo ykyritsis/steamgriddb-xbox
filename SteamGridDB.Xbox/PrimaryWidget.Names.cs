@@ -189,9 +189,17 @@ namespace SteamGridDB.Xbox
                     game.Name = ubisoftName;
                 }
             }
+            else if (game.Platform == GamePlatform.BattleNet)
+            {
+                // Battle.net IDs are short internal codes; SteamGridDB rarely knows them, so name the common ones here
+                if (battleNetNames.TryGetValue(game.ExternalPlatformId, out string battleNetName))
+                {
+                    game.Name = battleNetName;
+                }
+            }
             else if (game.Platform == GamePlatform.EA)
             {
-                // TODO: Implement EA App name fetching if possible
+                // No public source maps EA app IDs to names: EA games rely on SteamGridDB or manual search
             }
 
             // A known name with an exact SteamGridDB match is as good as a platform ID match (custom games, Epic, Ubisoft...)
@@ -206,6 +214,33 @@ namespace SteamGridDB.Xbox
                 }
             }
         }
+
+        // Battle.net install IDs (the "uid" Battle.net and the Xbox app use, e.g. bnet:viper) for its games
+        private static readonly Dictionary<string, string> battleNetNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "viper", "Call of Duty: Black Ops 4" },
+            { "odin", "Call of Duty: Modern Warfare" },
+            { "zeus", "Call of Duty: Black Ops Cold War" },
+            { "fore", "Call of Duty: Vanguard" },
+            { "lazarus", "Call of Duty: Modern Warfare 2 Campaign Remastered" },
+            { "auks", "Call of Duty" },
+            { "prometheus", "Overwatch 2" },
+            { "fenris", "Diablo IV" },
+            { "osi", "Diablo II: Resurrected" },
+            { "diablo3", "Diablo III" },
+            { "anbs", "Diablo Immortal" },
+            { "wow", "World of Warcraft" },
+            { "wow_classic", "World of Warcraft Classic" },
+            { "wow_classic_era", "World of Warcraft Classic" },
+            { "hs_beta", "Hearthstone" },
+            { "heroes", "Heroes of the Storm" },
+            { "s1", "StarCraft: Remastered" },
+            { "s2", "StarCraft II" },
+            { "w3", "Warcraft III: Reforged" },
+            { "rtro", "Blizzard Arcade Collection" },
+            { "wlby", "Crash Bandicoot 4: It's About Time" },
+            { "gryphon", "Warcraft Rumble" }
+        };
 
         /// <summary>
         /// Fetches game name from the Steam store API by app ID.

@@ -88,6 +88,7 @@ namespace SteamGridDB.Xbox.Models
                     OnPropertyChanged(nameof(SearchButtonVisibility));
                     OnPropertyChanged(nameof(PlatformLabel));
                     OnPropertyChanged(nameof(PlatformBrush));
+                    OnPropertyChanged(nameof(RemoveButtonVisibility));
                 }
             }
         }
@@ -174,6 +175,9 @@ namespace SteamGridDB.Xbox.Models
 
         public Visibility RestoreButtonVisibility => HasBackup ? Visibility.Visible : Visibility.Collapsed;
 
+        // Custom games and apps can be taken out of the Xbox app's library from the widget
+        public Visibility RemoveButtonVisibility => GamePlatformHelper.IsCustomLibrary(Platform) ? Visibility.Visible : Visibility.Collapsed;
+
         public BitmapImage Image
         {
             get => image;
@@ -259,6 +263,8 @@ namespace SteamGridDB.Xbox.Models
                         return new SolidColorBrush(Color.FromArgb(0xFF, 0xB2, 0x3B, 0x33));
                     case GamePlatform.Custom:
                         return new SolidColorBrush(Color.FromArgb(0xFF, 0x10, 0x7C, 0x10));
+                    case GamePlatform.BattleNet:
+                        return new SolidColorBrush(Color.FromArgb(0xFF, 0x00, 0x74, 0xE0));
                     case GamePlatform.App:
                         return new SolidColorBrush(Color.FromArgb(0xFF, 0x4A, 0x55, 0x68));
                     default:

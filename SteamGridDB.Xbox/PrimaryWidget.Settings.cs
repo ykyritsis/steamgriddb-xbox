@@ -76,6 +76,16 @@ namespace SteamGridDB.Xbox
             panel.Children.Add(steamPathBox);
             panel.Children.Add(lockToggle);
             panel.Children.Add(storeToggle);
+
+            // Bulk removal of the Steam games added with "Add missing Steam games"
+            int addedSteamGames = (await CustomLibraryWriter.GetExistingLaunchArgumentsAsync())
+                .Count(args => args.StartsWith(CustomLibraryWriter.SteamLaunchPrefix, StringComparison.OrdinalIgnoreCase));
+            CheckBox removeAddedBox = new CheckBox
+            {
+                Content = $"Remove the {addedSteamGames} Steam game{(addedSteamGames == 1 ? string.Empty : "s")} this widget added to the Xbox app",
+                IsEnabled = addedSteamGames > 0
+            };
+            panel.Children.Add(removeAddedBox);
             panel.Children.Add(new TextBlock
             {
                 Text = "Protected artwork is made read-only. Restoring a backup removes the protection for that game.",
@@ -95,6 +105,11 @@ namespace SteamGridDB.Xbox
             AppSettings.LockArtwork = lockToggle.IsOn;
             AppSettings.UseStoreSources = storeToggle.IsOn;
             AppSettings.SteamPath = steamPathBox.Text;
+
+            if (removeAddedBox.IsChecked == true)
+            {
+                await RemoveAddedSteamGamesAsync(addedSteamGames);
+            }
 
             if (currentLock != lockToggle.IsOn)
             {
