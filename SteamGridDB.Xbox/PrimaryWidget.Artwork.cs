@@ -158,95 +158,6 @@ namespace SteamGridDB.Xbox
         /// <summary>
         /// Automatically downloads the best artwork for games with a match and no backup.
         /// </summary>
-        private async Task FixLibraryAsync()
-        {
-            IsBusy = true;
-
-            try
-            {
-                bool useStores = AppSettings.UseStoreSources;
-
-                // Get eligible games: not modified yet, writable, and something to match on
-                List<GameEntry> eligibleGames = GameEntries
-                    .Where(g => !g.HasBackup && g.ImageFolder != null && g.Platform != GamePlatform.App && (g.HasSteamGridDBMatch || (useStores && g.Name != unknownName)))
-                    .ToList();
-
-                if (eligibleGames.Count == 0)
-                {
-                    StatusText.Text = "No eligible artworks to fix (all games either were already modified or have no match)";
-
-                    return;
-                }
-
-                StatusText.Text = "Fixing library artwork...";
-
-                int successCount = 0;
-                int notFoundCount = 0;
-                int errorCount = 0;
-
-                using (SteamGridDbClient client = CreateSteamGridDbClient())
-                using (SemaphoreSlim throttle = new SemaphoreSlim(fixLibraryConcurrency))
-                {
-                    // A few games at a time: most of the time is spent waiting on downloads
-                    await Task.WhenAll(eligibleGames.Select(async game =>
-                    {
-                        await throttle.WaitAsync();
-
-                        try
-                        {
-                            StatusText.Text = $"Fixing {game.Name} ({successCount + notFoundCount + errorCount + 1}/{eligibleGames.Count})...";
-
-                            string artworkUrl = await FindBestArtworkUrlAsync(client, game, useStores);
-
-                            if (artworkUrl == null)
-                            {
-                                notFoundCount++;
-
-                                System.Diagnostics.Debug.WriteLine($"No artwork found for {game.Name}");
-                            }
-                            else if (await DownloadAndReplaceImageCoreAsync(game, artworkUrl, false))
-                            {
-                                successCount++;
-                            }
-                            else
-                            {
-                                errorCount++;
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            errorCount++;
-
-                            System.Diagnostics.Debug.WriteLine($"Error processing {game.Name}: {ex.Message}");
-                        }
-                        finally
-                        {
-                            throttle.Release();
-                        }
-                    }));
-                }
-
-                StatusText.Text = $"Fixing library is complete: {successCount} updated, {notFoundCount} had no artwork available, {errorCount} error{(errorCount == 1 ? string.Empty : "s")}" +
-                    (successCount > 0 ? $" - {restartHint}" : string.Empty);
-            }
-            catch (Exception ex)
-            {
-                StatusText.Text = $"Error fixing library: {ex.Message}";
-
-                System.Diagnostics.Debug.WriteLine($"Error in FixLibraryAsync: {ex.Message}");
-            }
-            finally
-            {
-                IsBusy = false;
-
-                // Shows the empty-tab hint now that loading has finished
-                RefreshDisplayedEntries();
-
-                // Pick up a library change that arrived while busy (no-op when nothing changed)
-                ReloadIfPending();
-            }
-        }
-
         /// <summary>
         /// Picks artwork automatically: highest-scored SteamGridDB grid, then icon, then exact-title store art.
         /// </summary>
@@ -411,6 +322,9 @@ namespace SteamGridDB.Xbox
 
             try
             {
+                // Remember where the cover came from, so the game list can say so
+                await CoverSourceStore.SetAsync(CoverSourceStore.KeyFor(game.Platform, game.XboxPlatformId), SourceNameFor(imageUrl));
+
                 // Tiles made from an app's icon are files in the widget's own storage, not web downloads
                 if (imageUrl.StartsWith(AppIconTiles.AppDataPrefix, StringComparison.OrdinalIgnoreCase))
                 {

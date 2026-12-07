@@ -74,7 +74,9 @@
         </Style>
     </Page.Resources>
 
-    <Grid Background="#141414">
+    <Grid
+        Background="#141414"
+        KeyDown="Page_KeyDown">
         <!--  Main Content  -->
         <Grid x:Name="MainContentPanel">
             <Grid.RowDefinitions>
@@ -191,6 +193,12 @@
                                 <MenuFlyoutItem
                                     Click="RestoreChangesButton_Click"
                                     Text="Re-apply my covers" />
+                                <MenuFlyoutItem
+                                    Click="UndoFixLibrary_Click"
+                                    Text="Undo last Fix my library" />
+                                <MenuFlyoutItem
+                                    Click="CheckCoversButton_Click"
+                                    Text="Check covers" />
                             </MenuFlyout>
                         </Button.Flyout>
                     </Button>
@@ -206,6 +214,8 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Button
@@ -242,10 +252,29 @@
                             CornerRadius="1.5" />
                     </StackPanel>
                 </Button>
+                <TextBox
+                    x:Name="SearchGamesBox"
+                    Grid.Column="3"
+                    Width="240"
+                    Margin="0,0,8,0"
+                    VerticalAlignment="Center"
+                    PlaceholderText="Filter games (View)"
+                    TextChanged="SearchGamesBox_TextChanged" />
+                <ComboBox
+                    x:Name="SortBox"
+                    Grid.Column="4"
+                    Width="190"
+                    Margin="0,0,8,0"
+                    VerticalAlignment="Center"
+                    SelectionChanged="SortBox_SelectionChanged">
+                    <ComboBoxItem Content="Name (A-Z)" IsSelected="True" />
+                    <ComboBoxItem Content="Platform" />
+                    <ComboBoxItem Content="Missing covers first" />
+                </ComboBox>
                 <!--  Shown when a newer release is available  -->
                 <Button
                     x:Name="UpdateButton"
-                    Grid.Column="3"
+                    Grid.Column="5"
                     Height="32"
                     Padding="16,0"
                     Background="#107C10"
@@ -495,6 +524,10 @@
                         Foreground="#107C10"
                         IsIndeterminate="True"
                         Visibility="Collapsed" />
+                    <TextBlock
+                        FontSize="11"
+                        Foreground="#66FFFFFF"
+                        Text="Y  Fix my library      X  Refresh Xbox app      View  Filter games" />
                     <TextBlock
                         x:Name="StatusText"
                         FontSize="11"

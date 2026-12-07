@@ -60,6 +60,13 @@ namespace SteamGridDB.Xbox
 
         private static async Task<Dictionary<string, string>> LoadEaGameNamesAsync()
         {
+            Dictionary<string, string> cached = await EaNameCache.TryLoadAsync();
+
+            if (cached != null)
+            {
+                return cached;
+            }
+
             Dictionary<string, string> names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             List<string> roots = new List<string>();
 
@@ -133,6 +140,8 @@ namespace SteamGridDB.Xbox
                     }
                 }
             }
+
+            await EaNameCache.SaveAsync(names);
 
             return names;
         }

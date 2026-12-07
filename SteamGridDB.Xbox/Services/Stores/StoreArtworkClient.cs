@@ -6,6 +6,8 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
+using SteamGridDB.Xbox.Services;
+
 using Windows.Data.Json;
 using Windows.Web.Http;
 
@@ -73,6 +75,16 @@ namespace SteamGridDB.Xbox.Services.Stores
                 return cached.ToList();
             }
 
+            // Searches from earlier sessions are kept on disk for a day
+            List<StoreArtwork> stored = await StoreSearchDiskCache.TryGetAsync(cacheKey);
+
+            if (stored != null && stored.Count > 0)
+            {
+                searchCache[cacheKey] = stored;
+
+                return stored.ToList();
+            }
+
             Task<List<StoreArtwork>>[] tasks =
             {
                 SafeSearchAsync(SearchXboxAsync, gameName, maxPerSource),
@@ -88,6 +100,15 @@ namespace SteamGridDB.Xbox.Services.Stores
             if (all.Count > 0)
             {
                 searchCache[cacheKey] = all;
+
+                try
+                {
+                    await StoreSearchDiskCache.SaveAsync(cacheKey, all);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Could not save store search cache: {ex.Message}");
+                }
             }
 
             return all.ToList();

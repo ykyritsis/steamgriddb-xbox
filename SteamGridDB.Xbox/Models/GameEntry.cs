@@ -2,6 +2,8 @@ using System;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
+using SteamGridDB.Xbox.Services;
+
 using Windows.Storage;
 using Windows.UI;
 using Windows.UI.Xaml;
@@ -208,7 +210,30 @@ namespace SteamGridDB.Xbox.Models
                     return Image == null ? "Not in the Xbox app yet" : "Not in the Xbox app yet - cover ready";
                 }
 
-                return Image == null ? "No cover yet" : HasBackup ? "Custom cover" : "Xbox app cover";
+                if (Image == null)
+                {
+                    return "No cover yet";
+                }
+
+                if (!HasBackup)
+                {
+                    return "Xbox app cover";
+                }
+
+                string source = CoverSource;
+
+                return string.IsNullOrEmpty(source) ? "Custom cover" : $"Custom cover from {source}";
+            }
+        }
+
+        /// <summary>
+        /// Store or site the custom cover came from, when this widget fetched it.
+        /// </summary>
+        public string CoverSource
+        {
+            get
+            {
+                return CoverSourceStore.Get(CoverSourceStore.KeyFor(Platform, XboxPlatformId));
             }
         }
 
