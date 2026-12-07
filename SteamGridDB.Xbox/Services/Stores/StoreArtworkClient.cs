@@ -28,7 +28,7 @@ namespace SteamGridDB.Xbox.Services.Stores
     }
 
     /// <summary>
-    /// Fetches square cover art from the Xbox Store, PlayStation Store and IGN.
+    /// Fetches square cover art from the Xbox Store, PlayStation Store, Nintendo eShop and IGN.
     /// The endpoints are the same public ones used by the Playnite XboxMetadata and IgnMetadata extensions
     /// (https://github.com/Jeshibu/PlayniteExtensions) and the PlayStation Store website.
     /// </summary>
@@ -37,6 +37,7 @@ namespace SteamGridDB.Xbox.Services.Stores
         public const string XboxSource = "Xbox Store";
         public const string PlayStationSource = "PlayStation Store";
         public const string IgnSource = "IGN";
+        public const string NintendoSource = "Nintendo eShop";
 
         private const string userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
 
@@ -76,7 +77,8 @@ namespace SteamGridDB.Xbox.Services.Stores
             {
                 SafeSearchAsync(SearchXboxAsync, gameName, maxPerSource),
                 SafeSearchAsync(SearchPlayStationAsync, gameName, maxPerSource),
-                SafeSearchAsync(SearchIgnAsync, gameName, maxPerSource)
+                SafeSearchAsync(SearchIgnAsync, gameName, maxPerSource),
+                SafeSearchAsync(SearchNintendoAsync, gameName, maxPerSource)
             };
 
             List<StoreArtwork>[] results = await Task.WhenAll(tasks);
@@ -102,9 +104,9 @@ namespace SteamGridDB.Xbox.Services.Stores
         {
             List<StoreArtwork> all = await SearchAllAsync(gameName, 2);
 
-            // Preference order: Xbox box art, then PlayStation master art, then IGN
+            // Preference order: Xbox box art, then PlayStation master art, then Nintendo eShop, then IGN
             return all.Where(a => a.MatchScore >= 1.0)
-                      .OrderBy(a => a.Source == XboxSource ? 0 : a.Source == PlayStationSource ? 1 : 2)
+                      .OrderBy(a => a.Source == XboxSource ? 0 : a.Source == PlayStationSource ? 1 : a.Source == NintendoSource ? 2 : 3)
                       .FirstOrDefault();
         }
 
@@ -373,6 +375,53 @@ namespace SteamGridDB.Xbox.Services.Stores
                     Title = title,
                     Url = imageUrl + "?width=1024&crop=1%3A1",
                     ThumbUrl = imageUrl + "?width=256&crop=1%3A1",
+                    MatchScore = TitleMatchScore(gameName, title)
+                });
+            }
+
+            return output.OrderByDescending(a => a.MatchScore).Take(max).ToList();
+        }
+
+        #endregion
+
+        #region Nintendo eShop
+
+        /// <summary>
+        /// Searches the Nintendo eShop (Europe) catalogue, the same Solr search the eShop website uses. Only games are
+        /// returned, and only those with a square image, since the Xbox app needs square covers.
+        /// </summary>
+        public static async Task<List<StoreArtwork>> SearchNintendoAsync(string gameName, int max)
+        {
+            var output = new List<StoreArtwork>();
+
+            string url = $"https://searching.nintendo-europe.com/en/select?q={Uri.EscapeDataString(gameName)}&rows=10&wt=json&fq=type:GAME";
+
+            JsonObject root = await GetJsonAsync(url);
+            JsonObject response = GetObject(root, "response");
+
+            foreach (IJsonValue result in GetArray(response, "docs"))
+            {
+                if (result.ValueType != JsonValueType.Object)
+                {
+                    continue;
+                }
+
+                JsonObject game = result.GetObject();
+                string imageUrl = GetString(game, "image_url_sq_s");
+
+                if (string.IsNullOrEmpty(imageUrl))
+                {
+                    continue;
+                }
+
+                string title = GetString(game, "title");
+
+                output.Add(new StoreArtwork
+                {
+                    Source = NintendoSource,
+                    Title = title,
+                    Url = imageUrl,
+                    ThumbUrl = imageUrl,
                     MatchScore = TitleMatchScore(gameName, title)
                 });
             }

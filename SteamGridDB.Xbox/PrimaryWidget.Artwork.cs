@@ -50,9 +50,9 @@ namespace SteamGridDB.Xbox
             }
 
             ContentDialog confirm = CreateDialog(
-                "Restart the Xbox app?",
+                "Refresh the Xbox app?",
                 "The Xbox app closes and reopens so it shows the current covers. Anything open in it will close.",
-                "Restart");
+                "Refresh");
 
             if (await confirm.ShowAsync() != ContentDialogResult.Primary)
             {
@@ -63,7 +63,7 @@ namespace SteamGridDB.Xbox
 
             try
             {
-                StatusText.Text = "Restarting the Xbox app...";
+                StatusText.Text = "Refreshing the Xbox app...";
 
                 if (await CustomLibraryWriter.GetRunningProcessCountAsync() > 0)
                 {
@@ -80,12 +80,12 @@ namespace SteamGridDB.Xbox
 
                 artworkChangedSinceXboxRestart = false;
                 StatusText.Text = launched
-                    ? "The Xbox app restarted and is showing the current covers"
+                    ? "The Xbox app refreshed and is showing the current covers"
                     : "The Xbox app could not be reopened - open it from the Start menu";
             }
             catch (Exception ex)
             {
-                StatusText.Text = $"Could not restart the Xbox app: {ex.Message}";
+                StatusText.Text = $"Could not refresh the Xbox app: {ex.Message}";
             }
             finally
             {
@@ -100,7 +100,7 @@ namespace SteamGridDB.Xbox
         private void UpdateForceRestartButton()
         {
             ForceRestartButton.Style = (Windows.UI.Xaml.Style)Resources[artworkChangedSinceXboxRestart ? "AttentionPillButton" : "PillButton"];
-            ForceRestartText.Text = artworkChangedSinceXboxRestart ? "Show new covers" : "Force restart";
+            ForceRestartText.Text = "Refresh Xbox app";
         }
 
         /// <summary>
@@ -118,7 +118,7 @@ namespace SteamGridDB.Xbox
             ContentDialog confirmDialog = CreateDialog(
                 "Fix my library",
                 "This will automatically download the highest-scored artwork from SteamGridDB for all games that have a SteamGridDB match and have not been manually modified yet." +
-                (AppSettings.UseStoreSources ? " Games without SteamGridDB artwork will use Xbox Store, PlayStation Store or IGN cover art when the title matches exactly." : string.Empty) + "\n\n" +
+                (AppSettings.UseStoreSources ? " Games without SteamGridDB artwork will use Xbox Store, PlayStation Store, Nintendo eShop or IGN cover art when the title matches exactly." : string.Empty) + "\n\n" +
                 "Original images will be backed up and can be restored later.\n\n" +
                 "Do you want to continue?",
                 "Fix my library");
