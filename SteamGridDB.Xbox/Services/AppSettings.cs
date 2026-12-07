@@ -25,6 +25,15 @@ namespace SteamGridDB.Xbox.Services
         }
 
         /// <summary>
+        /// Sort order chosen above the game list (0 name, 1 platform, 2 missing covers first).
+        /// </summary>
+        public static int LibrarySort
+        {
+            get => ApplicationData.Current.LocalSettings.Values["LibrarySort"] is int value ? value : 0;
+            set => ApplicationData.Current.LocalSettings.Values["LibrarySort"] = value;
+        }
+
+        /// <summary>
         /// Steam install folder entered in Settings, or null to look in the default locations.
         /// </summary>
         public static string SteamPath

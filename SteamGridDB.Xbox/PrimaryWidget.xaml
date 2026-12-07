@@ -220,6 +220,7 @@
                 </Grid.ColumnDefinitions>
                 <Button
                     x:Name="GamesTabButton"
+                    AutomationProperties.Name="Games"
                     Click="GamesTab_Click"
                     Style="{StaticResource TabButtonStyle}">
                     <StackPanel Spacing="6">
@@ -237,6 +238,7 @@
                 <Button
                     x:Name="AppsTabButton"
                     Grid.Column="1"
+                    AutomationProperties.Name="Apps"
                     Margin="24,0,0,0"
                     Click="AppsTab_Click"
                     Style="{StaticResource TabButtonStyle}">
@@ -258,6 +260,7 @@
                     Width="240"
                     Margin="0,0,8,0"
                     VerticalAlignment="Center"
+                    AutomationProperties.Name="Filter games"
                     PlaceholderText="Filter games (View)"
                     TextChanged="SearchGamesBox_TextChanged" />
                 <ComboBox
@@ -266,6 +269,7 @@
                     Width="190"
                     Margin="0,0,8,0"
                     VerticalAlignment="Center"
+                    AutomationProperties.Name="Sort games"
                     SelectionChanged="SortBox_SelectionChanged">
                     <ComboBoxItem Content="Name (A-Z)" IsSelected="True" />
                     <ComboBoxItem Content="Platform" />

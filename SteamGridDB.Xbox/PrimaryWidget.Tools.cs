@@ -365,6 +365,8 @@ namespace SteamGridDB.Xbox
 
         private void SortBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            AppSettings.LibrarySort = SortBox.SelectedIndex;
+
             RefreshDisplayedEntries();
         }
 
