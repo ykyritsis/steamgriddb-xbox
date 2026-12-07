@@ -592,6 +592,8 @@ namespace SteamGridDB.Xbox
             if (button?.Tag is GameEntry gameEntry)
             {
                 await RestoreBackupAsync(gameEntry);
+
+                ReloadIfPending();
             }
         }
 
@@ -640,6 +642,7 @@ namespace SteamGridDB.Xbox
 
                 // Rename backup to become the main image
                 await backupFile.RenameAsync(imageFileName, NameCollisionOption.ReplaceExisting);
+                artworkChangedSinceXboxRestart = true;
 
                 // Reload the image in the UI
                 StorageFile imageFile = await game.ImageFolder.GetFileAsync(imageFileName);
