@@ -392,6 +392,26 @@ namespace SteamGridDB.Xbox
         }
 
         /// <summary>
+        /// The row's pencil icon: edits a matched or custom game's cover, or searches for one when the game has no match.
+        /// </summary>
+        private void ChangeCover_Click(object sender, RoutedEventArgs e)
+        {
+            if (!((sender as FrameworkElement)?.Tag is GameEntry entry))
+            {
+                return;
+            }
+
+            if (entry.EditButtonVisibility == Visibility.Visible)
+            {
+                EditGameImage_Click(sender, e);
+            }
+            else if (entry.SearchButtonVisibility == Visibility.Visible)
+            {
+                SearchGameImage_Click(sender, e);
+            }
+        }
+
+        /// <summary>
         /// Controller shortcuts: Y fixes the library, X refreshes the Xbox app, View jumps to the filter box.
         /// </summary>
         private void Page_KeyDown(object sender, KeyRoutedEventArgs e)
