@@ -322,13 +322,14 @@ namespace SteamGridDB.Xbox
 
             try
             {
-                // Remember where the cover came from, so the game list can say so
-                await CoverSourceStore.SetAsync(CoverSourceStore.KeyFor(game.Platform, game.XboxPlatformId), SourceNameFor(imageUrl));
+                bool replaced;
 
                 // Tiles made from an app's icon are files in the widget's own storage, not web downloads
                 if (imageUrl.StartsWith(AppIconTiles.AppDataPrefix, StringComparison.OrdinalIgnoreCase))
                 {
-                    return await ReplaceImageCoreAsync(game, await AppIconTiles.ReadTileAsync(imageUrl), updateStatusText);
+                    replaced = await ReplaceImageCoreAsync(game, await AppIconTiles.ReadTileAsync(imageUrl), updateStatusText);
+
+                    return await RecordCoverSourceAsync(game, imageUrl, replaced);
                 }
 
                 IBuffer downloadedBytes;
@@ -345,7 +346,9 @@ namespace SteamGridDB.Xbox
                     downloadedBytes = await response.Content.ReadAsBufferAsync();
                 }
 
-                return await ReplaceImageCoreAsync(game, downloadedBytes, updateStatusText);
+                replaced = await ReplaceImageCoreAsync(game, downloadedBytes, updateStatusText);
+
+                return await RecordCoverSourceAsync(game, imageUrl, replaced);
             }
             catch (Exception ex)
             {
@@ -353,6 +356,29 @@ namespace SteamGridDB.Xbox
 
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Remembers where a cover came from once it has really been saved, so the list never names a source for a failed change.
+        /// </summary>
+        private static async Task<bool> RecordCoverSourceAsync(GameEntry game, string imageUrl, bool replaced)
+        {
+            if (replaced)
+            {
+                try
+                {
+                    await CoverSourceStore.SetAsync(CoverSourceStore.KeyFor(game.Platform, game.XboxPlatformId), SourceNameFor(imageUrl));
+                }
+                catch (Exception ex)
+                {
+                    // The cover itself is saved; only the label would be missing
+                    System.Diagnostics.Debug.WriteLine($"Could not record cover source: {ex.Message}");
+                }
+
+                game.NotifyArtworkChanged();
+            }
+
+            return replaced;
         }
 
         /// <summary>

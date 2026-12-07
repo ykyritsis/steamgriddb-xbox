@@ -229,6 +229,14 @@ namespace SteamGridDB.Xbox.Models
         /// <summary>
         /// Store or site the custom cover came from, when this widget fetched it.
         /// </summary>
+        /// <summary>
+        /// Re-reads the status line after the cover's source has been recorded.
+        /// </summary>
+        public void NotifyArtworkChanged()
+        {
+            OnPropertyChanged(nameof(ArtworkStatus));
+        }
+
         public string CoverSource
         {
             get
