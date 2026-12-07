@@ -600,6 +600,8 @@ namespace SteamGridDB.Xbox
             {
                 await ReloadIfManifestsChangedAsync();
             }
+
+            await RestartXboxForArtworkAsync();
         }
 
         /// <summary>

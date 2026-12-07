@@ -33,6 +33,41 @@ namespace SteamGridDB.Xbox
     // Applying, restoring and bulk-fixing artwork.
     public sealed partial class PrimaryWidget
     {
+        // The Xbox app reads a cover only when it starts, and covers are overwritten in place, so after any cover
+        // change the Xbox app is restarted (once, when the operation ends) to show it
+        private static bool artworkChangedSinceXboxRestart;
+
+        private async Task RestartXboxForArtworkAsync()
+        {
+            if (!artworkChangedSinceXboxRestart || IsBusy)
+            {
+                return;
+            }
+
+            artworkChangedSinceXboxRestart = false;
+
+            // Not open: it reads the new covers when it starts
+            if (await CustomLibraryWriter.GetRunningProcessCountAsync() == 0)
+            {
+                return;
+            }
+
+            string previousStatus = StatusText.Text;
+            StatusText.Text = "Restarting the Xbox app to show the new artwork...";
+
+            await CustomLibraryWriter.TryCloseXboxAppAsync();
+
+            // Windows can start the Xbox app again straight away in full screen mode, so close it once more if it did
+            if (await CustomLibraryWriter.GetRunningProcessCountAsync() > 0)
+            {
+                await CustomLibraryWriter.TryCloseXboxAppAsync();
+            }
+
+            bool launched = await CustomLibraryWriter.TryLaunchXboxAppAsync();
+
+            StatusText.Text = launched ? previousStatus : $"{previousStatus} - open the Xbox app to see the new artwork";
+        }
+
         /// <summary>
         /// Handles fix library button click to automatically download artwork for all eligible games.
         /// </summary>
@@ -521,6 +556,8 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private static async Task WriteArtworkFileAsync(StorageFolder folder, string imageFileName, IBuffer imageBytes)
         {
+            artworkChangedSinceXboxRestart = true;
+
             string imagePath = Path.Combine(folder.Path, imageFileName);
 
             // Write to a temporary file and swap it in only once it is complete: writing in place could leave an empty,
