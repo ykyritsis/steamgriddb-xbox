@@ -77,7 +77,7 @@ namespace SteamGridDB.Xbox
 
         private const int manifestReadAttempts = 3;
 
-        private const string restartHint = "switch tabs in the Xbox app (e.g. to Home and back to Library) to see the new artwork";
+        private const string restartHint = "the Xbox app restarts to show it";
 
         private static Dictionary<string, string> ubisoftGameLookupCache = null;
 
