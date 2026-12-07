@@ -222,7 +222,30 @@ namespace SteamGridDB.Xbox
         {
             DisplayedEntries.Clear();
 
-            foreach (GameEntry entry in GameEntries.Where(g => (g.Platform == GamePlatform.App) == showingApps))
+            IEnumerable<GameEntry> items = GameEntries.Where(g => (g.Platform == GamePlatform.App) == showingApps);
+            string filter = SearchGamesBox?.Text?.Trim() ?? string.Empty;
+
+            if (filter.Length > 0)
+            {
+                items = items.Where(g => g.Name != null && g.Name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0);
+            }
+
+            int sortIndex = SortBox?.SelectedIndex ?? 0;
+
+            if (sortIndex == 1)
+            {
+                items = items.OrderBy(g => g.PlatformLabel).ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase);
+            }
+            else if (sortIndex == 2)
+            {
+                items = items.OrderBy(g => g.PlaceholderVisibility == Visibility.Visible ? 0 : 1).ThenBy(g => g.Name, StringComparer.OrdinalIgnoreCase);
+            }
+            else
+            {
+                items = items.OrderBy(g => g.Name, StringComparer.OrdinalIgnoreCase);
+            }
+
+            foreach (GameEntry entry in items)
             {
                 DisplayedEntries.Add(entry);
             }
@@ -239,9 +262,11 @@ namespace SteamGridDB.Xbox
             // Only explain an empty tab once the library has actually loaded
             bool listShown = GameEntriesListView.Visibility == Visibility.Visible && !IsBusy;
 
-            EmptyTabText.Text = showingApps
-                ? "No custom apps yet. Add apps in the Xbox app's Apps tab with the + button, and they will show up here so you can change their icons."
-                : "No games found.";
+            EmptyTabText.Text = filter.Length > 0
+                ? $"No games match \"{filter}\"."
+                : showingApps
+                    ? "No custom apps yet. Add apps in the Xbox app's Apps tab with the + button, and they will show up here so you can change their icons."
+                    : "No games found.";
             EmptyTabText.Visibility = listShown && DisplayedEntries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
@@ -269,6 +294,7 @@ namespace SteamGridDB.Xbox
         {
             // Forget cached EA names so games installed since the last load are found
             eaGameNamesTask = null;
+            await EaNameCache.ClearAsync();
 
             await LoadGameEntriesAsync();
         }

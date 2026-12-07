@@ -59,6 +59,8 @@ namespace SteamGridDB.Xbox
 
         private async Task LoadGameEntriesAsync()
         {
+            await CoverSourceStore.EnsureLoadedAsync();
+
             // Refreshing while a load is in progress used to interleave two loads into one list
             if (IsBusy)
             {
