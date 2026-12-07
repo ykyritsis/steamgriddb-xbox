@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 using Windows.Data.Json;
 using Windows.Storage;
 using Windows.Storage.Streams;
 
+using SteamGridDB.Xbox.Models;
 using SteamGridDB.Xbox.Services.Stores;
 
 namespace SteamGridDB.Xbox.Services
