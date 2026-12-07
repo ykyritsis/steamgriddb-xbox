@@ -6,6 +6,8 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 using Windows.Storage;
+using SteamGridDB.Xbox.Services;
+
 
 namespace SteamGridDB.Xbox
 {
