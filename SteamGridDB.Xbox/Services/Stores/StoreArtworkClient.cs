@@ -76,7 +76,18 @@ namespace SteamGridDB.Xbox.Services.Stores
             }
 
             // Searches from earlier sessions are kept on disk for a day
-            List<StoreArtwork> stored = await StoreSearchDiskCache.TryGetAsync(cacheKey);
+            List<StoreArtwork> stored;
+
+            try
+            {
+                stored = await StoreSearchDiskCache.TryGetAsync(cacheKey);
+            }
+            catch (Exception ex)
+            {
+                // A cache that cannot be read must never stop a search
+                System.Diagnostics.Debug.WriteLine($"Could not read store search cache: {ex.Message}");
+                stored = null;
+            }
 
             if (stored != null && stored.Count > 0)
             {

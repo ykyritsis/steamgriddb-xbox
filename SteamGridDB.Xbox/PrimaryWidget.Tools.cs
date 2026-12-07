@@ -373,7 +373,8 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private void Page_KeyDown(object sender, KeyRoutedEventArgs e)
         {
-            if (e.Handled || IsBusy)
+            // Ignore presses while a dialog is open: a second ContentDialog cannot be shown
+            if (e.Handled || IsBusy || Windows.UI.Xaml.Media.VisualTreeHelper.GetOpenPopups(Window.Current).Count > 0)
             {
                 return;
             }
