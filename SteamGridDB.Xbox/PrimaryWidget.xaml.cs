@@ -188,7 +188,17 @@ namespace SteamGridDB.Xbox
         {
             RefreshDisplayedEntries();
 
-            await LoadGameEntriesAsync();
+            try
+            {
+                await LoadGameEntriesAsync();
+            }
+            catch (Exception ex)
+            {
+                // An unexpected error must not take the whole widget down: say what happened and keep the page usable
+                IsBusy = false;
+                StatusText.Text = "Could not load your library: " + ex.Message + ". Press Refresh to try again.";
+                System.Diagnostics.Debug.WriteLine(ex.ToString());
+            }
 
             // In the background: offer the update button if a newer release exists
             var _ = CheckForUpdateAsync();
