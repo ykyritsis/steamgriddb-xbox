@@ -12,6 +12,32 @@
     mc:Ignorable="d">
 
     <Page.Resources>
+        <!--  Pill buttons for the main actions  -->
+        <Style x:Key="PillButton" TargetType="Button">
+            <Setter Property="Background" Value="#2A2A2A" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Padding" Value="16,0" />
+            <Setter Property="CornerRadius" Value="18" />
+            <Setter Property="FontFamily" Value="Segoe UI" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="GreenPillButton" TargetType="Button" BasedOn="{StaticResource PillButton}">
+            <Setter Property="Background" Value="#107C10" />
+        </Style>
+        <Style x:Key="AttentionPillButton" TargetType="Button" BasedOn="{StaticResource PillButton}">
+            <Setter Property="Background" Value="#B86E00" />
+        </Style>
+        <!--  Tab text with an underline, like the Xbox app  -->
+        <Style x:Key="TabButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="4,12,4,0" />
+            <Setter Property="FontFamily" Value="Segoe UI" />
+        </Style>
         <!--  Modern Button Style  -->
         <Style x:Key="FluentIconButton" TargetType="Button">
             <Setter Property="Background" Value="#2D2D2D" />
@@ -25,7 +51,7 @@
         <!--  Custom ContentDialog Style matching widget theme  -->
         <Style x:Key="DarkContentDialogStyle" TargetType="ContentDialog">
             <Setter Property="Foreground" Value="#FFFFFF" />
-            <Setter Property="Background" Value="#252525" />
+            <Setter Property="Background" Value="#1C1C1C" />
             <Setter Property="BorderBrush" Value="#404040" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="8" />
@@ -48,7 +74,7 @@
         </Style>
     </Page.Resources>
 
-    <Grid Background="#1F1F1F">
+    <Grid Background="#141414">
         <!--  Main Content  -->
         <Grid x:Name="MainContentPanel">
             <Grid.RowDefinitions>
@@ -58,77 +84,70 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!--  Header - Fluent Style  -->
+            <!--  Header: title, main actions and quiet icon buttons  -->
             <Grid
                 Grid.Row="0"
-                Padding="24,12"
-                Background="#252525">
+                Padding="24,16,24,8"
+                Background="#141414">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <!--  Game Icon  -->
-                <FontIcon
-                    Grid.Column="0"
-                    Margin="0,0,12,0"
-                    FontFamily="Segoe MDL2 Assets"
-                    FontSize="20"
-                    Foreground="#FFFFFF"
-                    Glyph="&#xE7FC;" />
-
-                <!--  Title  -->
-                <TextBlock
-                    Grid.Column="1"
-                    VerticalAlignment="Center"
-                    FontSize="14"
-                    FontWeight="SemiBold"
-                    Foreground="#FFFFFF"
-                    Text="Xbox Library" />
-
-                <!--  Header Actions  -->
                 <StackPanel
-                    Grid.Column="2"
                     Orientation="Horizontal"
-                    Spacing="6">
-                    <Button
-                        Width="40"
-                        Height="40"
-                        Click="AddMissingSteamGamesButton_Click"
-                        Style="{StaticResource FluentIconButton}"
-                        AutomationProperties.Name="Add missing Steam games"
-                        ToolTipService.ToolTip="Add missing Steam games">
-                        <FontIcon
-                            FontFamily="Segoe MDL2 Assets"
-                            FontSize="16"
-                            Glyph="&#xE710;" />
-                    </Button>
+                    Spacing="12"
+                    VerticalAlignment="Center">
+                    <FontIcon
+                        FontFamily="Segoe MDL2 Assets"
+                        FontSize="22"
+                        Foreground="#107C10"
+                        Glyph="&#xE7FC;" />
+                    <TextBlock
+                        FontSize="20"
+                        FontWeight="SemiBold"
+                        Foreground="#FFFFFF"
+                        Text="Xbox Library" />
+                </StackPanel>
+
+                <StackPanel
+                    Grid.Column="1"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    VerticalAlignment="Center">
                     <Button
                         x:Name="FixLibraryButton"
-                        Width="40"
-                        Height="40"
                         Click="FixLibraryButton_Click"
-                        Style="{StaticResource FluentIconButton}"
+                        Style="{StaticResource GreenPillButton}"
                         AutomationProperties.Name="Fix my library"
-                        ToolTipService.ToolTip="Fix my library: apply the best cover to every game">
-                        <FontIcon
-                            FontFamily="Segoe MDL2 Assets"
-                            FontSize="16"
-                            Glyph="&#xE74C;" />
+                        ToolTipService.ToolTip="Apply the best cover to every game">
+                        <StackPanel
+                            Orientation="Horizontal"
+                            Spacing="8">
+                            <FontIcon
+                                FontFamily="Segoe MDL2 Assets"
+                                FontSize="14"
+                                Glyph="&#xE74C;" />
+                            <TextBlock Text="Fix my library" />
+                        </StackPanel>
                     </Button>
                     <Button
-                        x:Name="RestoreChangesButton"
-                        Width="40"
-                        Height="40"
-                        Click="RestoreChangesButton_Click"
-                        Style="{StaticResource FluentIconButton}"
-                        AutomationProperties.Name="Re-apply my covers"
-                        ToolTipService.ToolTip="Re-apply my covers (if the Xbox app reset them)">
-                        <FontIcon
-                            FontFamily="Segoe MDL2 Assets"
-                            FontSize="16"
-                            Glyph="&#xE7A6;" />
+                        x:Name="ForceRestartButton"
+                        Click="ForceRestartButton_Click"
+                        Style="{StaticResource PillButton}"
+                        AutomationProperties.Name="Force restart"
+                        ToolTipService.ToolTip="Close and reopen the Xbox app now so new covers show straight away">
+                        <StackPanel
+                            Orientation="Horizontal"
+                            Spacing="8">
+                            <FontIcon
+                                FontFamily="Segoe MDL2 Assets"
+                                FontSize="14"
+                                Glyph="&#xE7E8;" />
+                            <TextBlock
+                                x:Name="ForceRestartText"
+                                Text="Force restart" />
+                        </StackPanel>
                     </Button>
                     <Button
                         Width="40"
@@ -154,37 +173,79 @@
                             FontSize="16"
                             Glyph="&#xE713;" />
                     </Button>
+                    <Button
+                        Width="40"
+                        Height="40"
+                        Style="{StaticResource FluentIconButton}"
+                        AutomationProperties.Name="More"
+                        ToolTipService.ToolTip="More">
+                        <FontIcon
+                            FontFamily="Segoe MDL2 Assets"
+                            FontSize="16"
+                            Glyph="&#xE712;" />
+                        <Button.Flyout>
+                            <MenuFlyout>
+                                <MenuFlyoutItem
+                                    Click="AddMissingSteamGamesButton_Click"
+                                    Text="Add missing Steam games" />
+                                <MenuFlyoutItem
+                                    Click="RestoreChangesButton_Click"
+                                    Text="Re-apply my covers" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
                 </StackPanel>
             </Grid>
 
-            <!--  Games / Apps tabs  -->
-            <StackPanel
+            <!--  Games / Apps tabs, underlined like the Xbox app  -->
+            <Grid
                 Grid.Row="1"
-                Padding="16,8"
-                Background="#1F1F1F"
-                Orientation="Horizontal"
-                Spacing="6">
+                Padding="24,0"
+                Background="#141414">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
                 <Button
                     x:Name="GamesTabButton"
-                    Height="32"
-                    Padding="16,0"
                     Click="GamesTab_Click"
-                    CornerRadius="16"
-                    Style="{StaticResource FluentIconButton}">
-                    <TextBlock x:Name="GamesTabText" FontSize="13" FontWeight="SemiBold" Text="Games" />
+                    Style="{StaticResource TabButtonStyle}">
+                    <StackPanel Spacing="6">
+                        <TextBlock
+                            x:Name="GamesTabText"
+                            FontSize="14"
+                            FontWeight="SemiBold"
+                            Text="Games" />
+                        <Border
+                            x:Name="GamesTabUnderline"
+                            Height="3"
+                            CornerRadius="1.5" />
+                    </StackPanel>
                 </Button>
                 <Button
                     x:Name="AppsTabButton"
-                    Height="32"
-                    Padding="16,0"
+                    Grid.Column="1"
+                    Margin="24,0,0,0"
                     Click="AppsTab_Click"
-                    CornerRadius="16"
-                    Style="{StaticResource FluentIconButton}">
-                    <TextBlock x:Name="AppsTabText" FontSize="13" FontWeight="SemiBold" Text="Apps" />
+                    Style="{StaticResource TabButtonStyle}">
+                    <StackPanel Spacing="6">
+                        <TextBlock
+                            x:Name="AppsTabText"
+                            FontSize="14"
+                            FontWeight="SemiBold"
+                            Text="Apps" />
+                        <Border
+                            x:Name="AppsTabUnderline"
+                            Height="3"
+                            CornerRadius="1.5" />
+                    </StackPanel>
                 </Button>
                 <!--  Shown when a newer release is available  -->
                 <Button
                     x:Name="UpdateButton"
+                    Grid.Column="3"
                     Height="32"
                     Padding="16,0"
                     Background="#107C10"
@@ -193,12 +254,16 @@
                     Foreground="White"
                     ToolTipService.ToolTip="Download and install the new version"
                     Visibility="Collapsed">
-                    <TextBlock x:Name="UpdateButtonText" FontSize="13" FontWeight="SemiBold" Text="Update" />
+                    <TextBlock
+                        x:Name="UpdateButtonText"
+                        FontSize="13"
+                        FontWeight="SemiBold"
+                        Text="Update" />
                 </Button>
-            </StackPanel>
+            </Grid>
 
             <!--  Game entries list  -->
-            <Grid Grid.Row="2" Background="#1F1F1F">
+            <Grid Grid.Row="2" Background="#141414">
                 <!--  Shown when the selected tab has nothing in it  -->
                 <TextBlock
                     x:Name="EmptyTabText"
@@ -372,79 +437,43 @@
                                     </TextBlock>
                                 </StackPanel>
 
-                                <!--  Action buttons - Fluent style  -->
-                                <StackPanel
+                                <Button
                                     Grid.Column="2"
+                                    Width="40"
+                                    Height="40"
                                     VerticalAlignment="Center"
-                                    Orientation="Horizontal"
-                                    Spacing="6">
-                                    <!--  Restore button  -->
-                                    <!--  Remove a custom game or app from the Xbox app  -->
-                                    <Button
-                                        Width="40"
-                                        Height="40"
-                                        Click="RemoveCustomEntry_Click"
-                                        Style="{StaticResource FluentIconButton}"
-                                        Tag="{x:Bind}"
-                                        AutomationProperties.Name="Remove from the Xbox app"
-                                        ToolTipService.ToolTip="Remove from the Xbox app"
-                                        Visibility="{x:Bind RemoveButtonVisibility, Mode=OneWay}">
-                                        <FontIcon
-                                            FontFamily="Segoe MDL2 Assets"
-                                            FontSize="16"
-                                            Glyph="&#xE74D;" />
-                                    </Button>
-
-                                    <Button
-                                        Width="40"
-                                        Height="40"
-                                        Click="RestoreBackup_Click"
-                                        Style="{StaticResource FluentIconButton}"
-                                        Tag="{x:Bind}"
-                                        AutomationProperties.Name="Restore original cover"
-                                        ToolTipService.ToolTip="Restore original cover"
-                                        Visibility="{x:Bind RestoreButtonVisibility, Mode=OneWay}">
-                                        <FontIcon
-                                            FontFamily="Segoe MDL2 Assets"
-                                            FontSize="16"
-                                            Glyph="&#xE7A7;" />
-                                    </Button>
-
-                                    <!--  Edit/Search button container - ensures alignment  -->
-                                    <Grid Width="40" Height="40">
-                                        <!--  Search button (for games without direct match)  -->
-                                        <Button
-                                            Width="40"
-                                            Height="40"
-                                            Click="SearchGameImage_Click"
-                                            Style="{StaticResource FluentIconButton}"
-                                            Tag="{x:Bind}"
-                                            AutomationProperties.Name="Search for a cover"
-                                            ToolTipService.ToolTip="Search for a cover"
-                                            Visibility="{x:Bind SearchButtonVisibility, Mode=OneWay}">
-                                            <FontIcon
-                                                FontFamily="Segoe MDL2 Assets"
-                                                FontSize="16"
-                                                Glyph="&#xE721;" />
-                                        </Button>
-
-                                        <!--  Edit button  -->
-                                        <Button
-                                            Width="40"
-                                            Height="40"
-                                            Click="EditGameImage_Click"
-                                            Style="{StaticResource FluentIconButton}"
-                                            Tag="{x:Bind}"
-                                            AutomationProperties.Name="Change cover"
-                                            ToolTipService.ToolTip="Change cover"
-                                            Visibility="{x:Bind EditButtonVisibility, Mode=OneWay}">
-                                            <FontIcon
-                                                FontFamily="Segoe MDL2 Assets"
-                                                FontSize="16"
-                                                Glyph="&#xE104;" />
-                                        </Button>
-                                    </Grid>
-                                </StackPanel>
+                                    Style="{StaticResource FluentIconButton}"
+                                    AutomationProperties.Name="More options"
+                                    ToolTipService.ToolTip="More options">
+                                    <FontIcon
+                                        FontFamily="Segoe MDL2 Assets"
+                                        FontSize="16"
+                                        Glyph="&#xE712;" />
+                                    <Button.Flyout>
+                                        <MenuFlyout>
+                                            <MenuFlyoutItem
+                                                Click="EditGameImage_Click"
+                                                Tag="{x:Bind}"
+                                                Text="Change cover"
+                                                Visibility="{x:Bind EditButtonVisibility, Mode=OneWay}" />
+                                            <MenuFlyoutItem
+                                                Click="SearchGameImage_Click"
+                                                Tag="{x:Bind}"
+                                                Text="Search for a cover"
+                                                Visibility="{x:Bind SearchButtonVisibility, Mode=OneWay}" />
+                                            <MenuFlyoutItem
+                                                Click="RestoreBackup_Click"
+                                                Tag="{x:Bind}"
+                                                Text="Restore original cover"
+                                                Visibility="{x:Bind RestoreButtonVisibility, Mode=OneWay}" />
+                                            <MenuFlyoutItem
+                                                Click="RemoveCustomEntry_Click"
+                                                Tag="{x:Bind}"
+                                                Text="Remove from the Xbox app"
+                                                Visibility="{x:Bind RemoveButtonVisibility, Mode=OneWay}" />
+                                        </MenuFlyout>
+                                    </Button.Flyout>
+                                </Button>
                             </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>
@@ -455,7 +484,7 @@
             <Border
                 Grid.Row="3"
                 Padding="16,8"
-                Background="#252525"
+                Background="#1C1C1C"
                 BorderBrush="#333333"
                 BorderThickness="0,1,0,0">
                 <StackPanel Spacing="6">
@@ -481,7 +510,7 @@
         <!--  Grid Selection Panel - Full Screen Slide Up  -->
         <Grid
             x:Name="GridSelectionPanel"
-            Background="#1F1F1F"
+            Background="#141414"
             RenderTransformOrigin="0.5,0.5"
             Visibility="Collapsed">
             <Grid.RenderTransform>
@@ -498,7 +527,7 @@
             <Grid
                 Grid.Row="0"
                 Padding="16,12"
-                Background="#252525">
+                Background="#1C1C1C">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -637,7 +666,7 @@
             <Border
                 Grid.Row="2"
                 Padding="16,8"
-                Background="#252525"
+                Background="#1C1C1C"
                 BorderBrush="#333333"
                 BorderThickness="0,1,0,0">
                 <TextBlock
@@ -651,7 +680,7 @@
         <!--  Game Search Panel - Full Screen Slide Up  -->
         <Grid
             x:Name="GameSearchPanel"
-            Background="#1F1F1F"
+            Background="#141414"
             RenderTransformOrigin="0.5,0.5"
             Visibility="Collapsed">
             <Grid.RenderTransform>
@@ -668,7 +697,7 @@
             <Grid
                 Grid.Row="0"
                 Padding="16,12"
-                Background="#252525">
+                Background="#1C1C1C">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -713,7 +742,7 @@
                     Grid.Row="0"
                     Margin="16,16,16,8"
                     Padding="16,12"
-                    Background="#252525"
+                    Background="#1C1C1C"
                     CornerRadius="6">
                     <Grid x:Name="SearchCurrentGameDisplay">
                         <Grid.ColumnDefinitions>
@@ -934,7 +963,7 @@
             <Border
                 Grid.Row="2"
                 Padding="16,8"
-                Background="#252525"
+                Background="#1C1C1C"
                 BorderBrush="#333333"
                 BorderThickness="0,1,0,0">
                 <TextBlock

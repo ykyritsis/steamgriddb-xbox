@@ -77,7 +77,7 @@ namespace SteamGridDB.Xbox
 
         private const int manifestReadAttempts = 3;
 
-        private const string restartHint = "the Xbox app restarts to show it";
+        private const string restartHint = "press Force restart to show it";
 
         private static Dictionary<string, string> ubisoftGameLookupCache = null;
 
@@ -233,8 +233,8 @@ namespace SteamGridDB.Xbox
             GamesTabText.Text = gameCount > 0 ? $"Games ({gameCount})" : "Games";
             AppsTabText.Text = appCount > 0 ? $"Apps ({appCount})" : "Apps";
 
-            StyleTab(GamesTabButton, GamesTabText, !showingApps);
-            StyleTab(AppsTabButton, AppsTabText, showingApps);
+            StyleTab(GamesTabText, GamesTabUnderline, !showingApps);
+            StyleTab(AppsTabText, AppsTabUnderline, showingApps);
 
             // Only explain an empty tab once the library has actually loaded
             bool listShown = GameEntriesListView.Visibility == Visibility.Visible && !IsBusy;
@@ -245,14 +245,14 @@ namespace SteamGridDB.Xbox
             EmptyTabText.Visibility = listShown && DisplayedEntries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private static void StyleTab(Button button, TextBlock label, bool selected)
+        private static void StyleTab(TextBlock label, Border underline, bool selected)
         {
-            button.Background = new Windows.UI.Xaml.Media.SolidColorBrush(selected
-                ? Windows.UI.Color.FromArgb(0xFF, 0x4A, 0x4A, 0x4A)
-                : Windows.UI.Color.FromArgb(0x00, 0x00, 0x00, 0x00));
             label.Foreground = new Windows.UI.Xaml.Media.SolidColorBrush(selected
                 ? Windows.UI.Colors.White
                 : Windows.UI.Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF));
+            underline.Background = new Windows.UI.Xaml.Media.SolidColorBrush(selected
+                ? Windows.UI.Color.FromArgb(0xFF, 0x10, 0x7C, 0x10)
+                : Windows.UI.Colors.Transparent);
         }
 
         /// <summary>
