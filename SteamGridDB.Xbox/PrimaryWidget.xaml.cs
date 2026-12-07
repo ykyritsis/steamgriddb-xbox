@@ -77,7 +77,7 @@ namespace SteamGridDB.Xbox
 
         private const int manifestReadAttempts = 3;
 
-        private const string restartHint = "press Force restart to show it";
+        private const string restartHint = "press Refresh Xbox app to show it";
 
         private static Dictionary<string, string> ubisoftGameLookupCache = null;
 
@@ -267,6 +267,9 @@ namespace SteamGridDB.Xbox
 
         private async void RefreshButton_Click(object sender, RoutedEventArgs e)
         {
+            // Forget cached EA names so games installed since the last load are found
+            eaGameNamesTask = null;
+
             await LoadGameEntriesAsync();
         }
 

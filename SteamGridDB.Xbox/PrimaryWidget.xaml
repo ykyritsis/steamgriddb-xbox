@@ -135,7 +135,7 @@
                         x:Name="ForceRestartButton"
                         Click="ForceRestartButton_Click"
                         Style="{StaticResource PillButton}"
-                        AutomationProperties.Name="Force restart"
+                        AutomationProperties.Name="Refresh Xbox app"
                         ToolTipService.ToolTip="Close and reopen the Xbox app now so new covers show straight away">
                         <StackPanel
                             Orientation="Horizontal"
@@ -143,10 +143,10 @@
                             <FontIcon
                                 FontFamily="Segoe MDL2 Assets"
                                 FontSize="14"
-                                Glyph="&#xE7E8;" />
+                                Glyph="&#xE895;" />
                             <TextBlock
                                 x:Name="ForceRestartText"
-                                Text="Force restart" />
+                                Text="Refresh Xbox app" />
                         </StackPanel>
                     </Button>
                     <Button
