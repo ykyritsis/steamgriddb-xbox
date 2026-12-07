@@ -33,39 +33,74 @@ namespace SteamGridDB.Xbox
     // Applying, restoring and bulk-fixing artwork.
     public sealed partial class PrimaryWidget
     {
-        // The Xbox app reads a cover only when it starts, and covers are overwritten in place, so after any cover
-        // change the Xbox app is restarted (once, when the operation ends) to show it
+        // The Xbox app reads a cover only when it starts, and covers are overwritten in place. Once a cover has changed,
+        // the Force restart button is highlighted until the Xbox app is restarted to show it
         private static bool artworkChangedSinceXboxRestart;
 
-        private async Task RestartXboxForArtworkAsync()
+        /// <summary>
+        /// Closes and reopens the Xbox app so it reads the current covers. Only runs when the user asks for it.
+        /// </summary>
+        private async void ForceRestartButton_Click(object sender, RoutedEventArgs e)
         {
-            if (!artworkChangedSinceXboxRestart || IsBusy)
+            if (IsBusy)
+            {
+                StatusText.Text = "Please wait for the current operation to finish";
+
+                return;
+            }
+
+            ContentDialog confirm = CreateDialog(
+                "Restart the Xbox app?",
+                "The Xbox app closes and reopens so it shows the current covers. Anything open in it will close.",
+                "Restart");
+
+            if (await confirm.ShowAsync() != ContentDialogResult.Primary)
             {
                 return;
             }
 
-            artworkChangedSinceXboxRestart = false;
+            IsBusy = true;
 
-            // Not open: it reads the new covers when it starts
-            if (await CustomLibraryWriter.GetRunningProcessCountAsync() == 0)
+            try
             {
-                return;
+                StatusText.Text = "Restarting the Xbox app...";
+
+                if (await CustomLibraryWriter.GetRunningProcessCountAsync() > 0)
+                {
+                    await CustomLibraryWriter.TryCloseXboxAppAsync();
+
+                    // Windows can start the Xbox app again straight away in full screen mode, so close it once more if it did
+                    if (await CustomLibraryWriter.GetRunningProcessCountAsync() > 0)
+                    {
+                        await CustomLibraryWriter.TryCloseXboxAppAsync();
+                    }
+                }
+
+                bool launched = await CustomLibraryWriter.TryLaunchXboxAppAsync();
+
+                artworkChangedSinceXboxRestart = false;
+                StatusText.Text = launched
+                    ? "The Xbox app restarted and is showing the current covers"
+                    : "The Xbox app could not be reopened - open it from the Start menu";
             }
-
-            string previousStatus = StatusText.Text;
-            StatusText.Text = "Restarting the Xbox app to show the new artwork...";
-
-            await CustomLibraryWriter.TryCloseXboxAppAsync();
-
-            // Windows can start the Xbox app again straight away in full screen mode, so close it once more if it did
-            if (await CustomLibraryWriter.GetRunningProcessCountAsync() > 0)
+            catch (Exception ex)
             {
-                await CustomLibraryWriter.TryCloseXboxAppAsync();
+                StatusText.Text = $"Could not restart the Xbox app: {ex.Message}";
             }
+            finally
+            {
+                IsBusy = false;
+                UpdateForceRestartButton();
+            }
+        }
 
-            bool launched = await CustomLibraryWriter.TryLaunchXboxAppAsync();
-
-            StatusText.Text = launched ? previousStatus : $"{previousStatus} - open the Xbox app to see the new artwork";
+        /// <summary>
+        /// Highlights the Force restart button while covers have changed since the Xbox app last started.
+        /// </summary>
+        private void UpdateForceRestartButton()
+        {
+            ForceRestartButton.Style = (Windows.UI.Xaml.Style)Resources[artworkChangedSinceXboxRestart ? "AttentionPillButton" : "PillButton"];
+            ForceRestartText.Text = artworkChangedSinceXboxRestart ? "Show new covers" : "Force restart";
         }
 
         /// <summary>
@@ -587,9 +622,9 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private async void RestoreBackup_Click(object sender, RoutedEventArgs e)
         {
-            Button button = sender as Button;
+            FrameworkElement source = sender as FrameworkElement;
 
-            if (button?.Tag is GameEntry gameEntry)
+            if (source?.Tag is GameEntry gameEntry)
             {
                 await RestoreBackupAsync(gameEntry);
 

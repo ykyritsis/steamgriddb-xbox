@@ -38,11 +38,11 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private async void EditGameImage_Click(object sender, RoutedEventArgs e)
         {
-            Button button = sender as Button;
+            FrameworkElement source = sender as FrameworkElement;
 
-            if (button?.Tag is GameEntry gameEntry)
+            if (source?.Tag is GameEntry gameEntry)
             {
-                lastFocusedButton = button;
+                lastFocusedButton = sender as Button;
                 CurrentSelectedGame = gameEntry;
 
                 await LoadGridSelectionPanelAsync(gameEntry);

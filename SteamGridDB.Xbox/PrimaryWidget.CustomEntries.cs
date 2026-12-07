@@ -14,7 +14,7 @@ namespace SteamGridDB.Xbox
     {
         private async void RemoveCustomEntry_Click(object sender, RoutedEventArgs e)
         {
-            if (!((sender as Button)?.Tag is GameEntry entry) || !GamePlatformHelper.IsCustomLibrary(entry.Platform))
+            if (!((sender as FrameworkElement)?.Tag is GameEntry entry) || !GamePlatformHelper.IsCustomLibrary(entry.Platform))
             {
                 return;
             }
