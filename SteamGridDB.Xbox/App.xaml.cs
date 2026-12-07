@@ -24,6 +24,25 @@ namespace SteamGridDB.Xbox
         {
             this.InitializeComponent();
             this.Suspending += OnSuspending;
+            this.UnhandledException += OnUnhandledException;
+        }
+
+        // A widget that throws on the UI thread is closed and relaunched by Game Bar, so the same error repeats on every open.
+        // Keep it alive and write the exception to crash-log.txt in the widget's local folder so the cause can be read.
+        private async void OnUnhandledException(object sender, Windows.UI.Xaml.UnhandledExceptionEventArgs e)
+        {
+            e.Handled = true;
+
+            try
+            {
+                string line = DateTime.Now.ToString("s") + " " + e.Exception;
+                var file = await Windows.Storage.ApplicationData.Current.LocalFolder.CreateFileAsync("crash-log.txt", Windows.Storage.CreationCollisionOption.OpenIfExists);
+                await Windows.Storage.FileIO.AppendTextAsync(file, line + "\r\n\r\n");
+            }
+            catch (Exception)
+            {
+                // Logging must never throw
+            }
         }
 
         protected override void OnActivated(IActivatedEventArgs args)
