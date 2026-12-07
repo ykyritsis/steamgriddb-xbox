@@ -371,11 +371,21 @@ namespace SteamGridDB.Xbox
 
         private void SearchGamesBox_TextChanged(object sender, TextChangedEventArgs e)
         {
+            if (!pageReady)
+            {
+                return;
+            }
+
             RefreshDisplayedEntries();
         }
 
         private void SortBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            if (!pageReady)
+            {
+                return;
+            }
+
             AppSettings.LibrarySort = SortBox.SelectedIndex;
 
             RefreshDisplayedEntries();

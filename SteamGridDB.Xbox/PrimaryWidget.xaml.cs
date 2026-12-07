@@ -92,6 +92,9 @@ namespace SteamGridDB.Xbox
         // Set while the library is loading or a bulk operation runs, so they cannot overlap
         private bool busy;
 
+        // False until the constructor has finished: XAML events fire during InitializeComponent, before the named controls are set
+        private bool pageReady;
+
         private bool IsBusy
         {
             get => busy;
@@ -181,6 +184,9 @@ namespace SteamGridDB.Xbox
 
             // Restore the sort choice from last time (the change handler saves it again, which is harmless)
             SortBox.SelectedIndex = Math.Max(0, Math.Min(2, AppSettings.LibrarySort));
+
+            // The sort box fires its change event while InitializeComponent runs, before the tab controls exist
+            pageReady = true;
             Loaded += PrimaryWidget_Loaded;
         }
 
