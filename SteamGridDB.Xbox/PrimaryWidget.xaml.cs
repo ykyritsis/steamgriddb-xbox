@@ -178,6 +178,9 @@ namespace SteamGridDB.Xbox
             GameEntries = new ObservableCollection<GameEntry>();
             DisplayedEntries = new ObservableCollection<GameEntry>();
             InitializeComponent();
+
+            // Restore the sort choice from last time (the change handler saves it again, which is harmless)
+            SortBox.SelectedIndex = Math.Max(0, Math.Min(2, AppSettings.LibrarySort));
             Loaded += PrimaryWidget_Loaded;
         }
 
