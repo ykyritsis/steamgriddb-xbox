@@ -54,7 +54,7 @@ namespace SteamGridDB.Xbox
                 "The Xbox app closes and reopens so it shows the current covers. Anything open in it will close.",
                 "Refresh");
 
-            if (await confirm.ShowAsync() != ContentDialogResult.Primary)
+            if (!await ConfirmAsync(confirm))
             {
                 return;
             }

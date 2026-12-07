@@ -113,7 +113,7 @@ namespace SteamGridDB.Xbox
                     $"{preview}\n\nYour current covers are saved first, so you can undo this from the More menu.",
                     "Change covers");
 
-                if (await confirm.ShowAsync() != ContentDialogResult.Primary)
+                if (!await ConfirmAsync(confirm))
                 {
                     StatusText.Text = "Nothing was changed";
 
@@ -201,7 +201,18 @@ namespace SteamGridDB.Xbox
                 return;
             }
 
-            List<FixUndoJournal.UndoEntry> entries = await FixUndoJournal.LoadAsync();
+            List<FixUndoJournal.UndoEntry> entries;
+
+            try
+            {
+                entries = await FixUndoJournal.LoadAsync();
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"Could not read the undo information: {ex.Message}";
+
+                return;
+            }
 
             if (entries.Count == 0)
             {
@@ -215,7 +226,7 @@ namespace SteamGridDB.Xbox
                 $"{entries.Count} cover{(entries.Count == 1 ? string.Empty : "s")} go back to how {(entries.Count == 1 ? "it was" : "they were")} before that run.",
                 "Undo");
 
-            if (await confirm.ShowAsync() != ContentDialogResult.Primary)
+            if (!await ConfirmAsync(confirm))
             {
                 return;
             }
@@ -344,7 +355,7 @@ namespace SteamGridDB.Xbox
 
                 ContentDialog dialog = CreateDialog($"{problems.Count} cover problem{(problems.Count == 1 ? string.Empty : "s")}", list, "OK");
 
-                await dialog.ShowAsync();
+                await ConfirmAsync(dialog);
 
                 StatusText.Text = $"{problems.Count} cover problem{(problems.Count == 1 ? string.Empty : "s")} found - Fix my library or Change cover can replace them";
             }
@@ -395,6 +406,22 @@ namespace SteamGridDB.Xbox
                     e.Handled = true;
                     SearchGamesBox.Focus(FocusState.Programmatic);
                     break;
+            }
+        }
+
+        /// <summary>
+        /// Shows a confirmation dialog. Returns true only when the primary button was pressed. If another dialog is
+        /// already open, Windows refuses a second one, so this returns false instead of crashing the widget.
+        /// </summary>
+        private static async Task<bool> ConfirmAsync(ContentDialog dialog)
+        {
+            try
+            {
+                return await dialog.ShowAsync() == ContentDialogResult.Primary;
+            }
+            catch (InvalidOperationException)
+            {
+                return false;
             }
         }
 
