@@ -3,9 +3,7 @@
     Installs or updates SteamGridDB for Xbox (Community).
 
 .DESCRIPTION
-    Run it from an unzipped release (double-click Install.cmd), or straight from the web:
-
-        irm https://raw.githubusercontent.com/ykyritsis/steamgriddb-xbox/master/install.ps1 | iex
+    Run it from an unzipped release (double-click Install.cmd), or use the one-line install from the README.
 
     It picks the package for this PC's CPU, downloading the latest release when it is not next to the script,
     trusts the package's signing certificate (one administrator prompt, only the first time), installs any
@@ -69,8 +67,9 @@ function Install-Certificate($certificatePath) {
 
     Write-Host '  Windows will ask for administrator permission to trust the package certificate (one time only)' -ForegroundColor Yellow
 
+    # A visible administrator window that runs one command (execution policy does not apply to -Command)
     $command = "Import-Certificate -FilePath '$certificatePath' -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null"
-    $process = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $command
+    $process = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile', '-Command', $command
 
     if ($process.ExitCode -ne 0 -or -not (Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object Thumbprint -eq $certificate.Thumbprint)) {
         throw 'The certificate was not trusted, so Windows will not install the package. Run the installer again and accept the administrator prompt.'
@@ -129,9 +128,6 @@ try {
 
     $arch = Get-Architecture
     $folder = Get-PackageFolder $arch
-
-    # Files from a downloaded zip carry the "from the internet" mark
-    Get-ChildItem -Path $folder -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
 
     $msix = Get-ChildItem -Path $folder -Recurse -Filter '*.msix' | Select-Object -First 1
     $certificate = Get-ChildItem -Path $folder -Recurse -Filter '*.cer' | Select-Object -First 1
