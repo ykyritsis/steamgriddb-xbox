@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.3
+
+**New**
+- **Covers come back by themselves.** The widget keeps its own copy of every cover you chose and puts it back when the Xbox app resets it. Newly installed games without a cover get one. There is a switch for this in the Library settings.
+- **Undo after a crash.** When a game closes soon after an OptiHelper change, one button puts the settings that worked back, or takes OptiScaler out if it never worked there.
+- **Repair after a game update.** OptiHelper notices when an update removed or replaced OptiScaler's files, and puts them back with your settings.
+- **Opens where you need it:** on OptiHelper while a game is running, otherwise on Library.
+- **Setup guide** for the first time: file access, an optional SteamGridDB key, and your covers. You can open it again from the **?** at the top.
+- **Filters** for the Library: no cover, covers you chose, Xbox app covers, added by you, has OptiScaler.
+- **Button hints** at the bottom when you use a controller.
+- **Report a problem** under the **?** puts the logs in one file for a GitHub report. Your SteamGridDB key and Windows user name are left out.
+- **What's new** after an update.
+
+**Fixed**
+- The anti-cheat check is made again right before OptiScaler goes into a game. Before, an answer up to ten minutes old could be used.
+- Removing OptiScaler no longer leaves `fakenvapi.ini` behind.
+
 ## 2.2 – one widget, new name
 
 SteamGridDB (Community) is now **Xbox Library Manager**. The widget, OptiHelper and the task manager were three separate widgets. On a handheld that meant three things to pin and update, so they are now three tabs with one look.

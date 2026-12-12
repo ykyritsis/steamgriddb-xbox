@@ -79,6 +79,7 @@ namespace OptiHelper.Companion
         {
             var path = Path.Combine(r.Folder, f.Path);
             if (f.Path.EndsWith(LiveLink.AsiName, StringComparison.OrdinalIgnoreCase)) return false;   // put back on its own (EnsurePlugin)
+            if (f.Path.Equals("fakenvapi.ini", StringComparison.OrdinalIgnoreCase)) return false;   // written again when a setting changes
             if (!File.Exists(path)) return true;
             if (f.Path.EndsWith(".ini", StringComparison.OrdinalIgnoreCase)) return false;
             var mayBeTheGames = f.Backup != null || f.Path.Equals(r.Proxy, StringComparison.OrdinalIgnoreCase);
