@@ -558,7 +558,7 @@ namespace OptiHelper.Companion
         /// while the game runs. It reads whole numbers only: force_reflex 0 = the game decides, 1 = off, 2 = on;
         /// force_latencyflex 1 = LatencyFlex, 0 = the best the card has (Anti-Lag 2 on AMD, XeLL on Intel Arc).
         /// </summary>
-        private static void ApplyLatency(InstallRecord r)
+        private void ApplyLatency(InstallRecord r)
         {
             var l = r.Latency ?? "game";
             try
@@ -568,7 +568,11 @@ namespace OptiHelper.Companion
                 {
                     File.WriteAllText(path, "[fakenvapi]" + Environment.NewLine);
                     // Recorded, so that removing OptiScaler takes it along
-                    if (!r.Files.Any(f => f.Path.Equals("fakenvapi.ini", StringComparison.OrdinalIgnoreCase))) r.Files.Add(new PlacedFile { Path = "fakenvapi.ini", Sha256 = Sha(path) });
+                    if (!r.Files.Any(f => f.Path.Equals("fakenvapi.ini", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        r.Files.Add(new PlacedFile { Path = "fakenvapi.ini", Sha256 = Sha(path) });
+                        Save(r);
+                    }
                 }
                 var ini = new Ini(path);
                 ini.Set("fakenvapi", "force_reflex", l == "reflexoff" && r.FrameGen != "xefg" ? "1" : l == "game" ? "0" : "2");
@@ -592,7 +596,7 @@ namespace OptiHelper.Companion
         }
 
         /// <summary>Writes the player's choices into the game's OptiScaler.ini (keys from OptiScaler's own documented ini).</summary>
-        private static void Apply(InstallRecord r)
+        private void Apply(InstallRecord r)
         {
             var path = Path.Combine(r.Folder, "OptiScaler.ini");
             if (!File.Exists(path)) return;
