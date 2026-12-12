@@ -37,6 +37,8 @@
             <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#232428" />
             <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#4A4C52" />
             <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="#232428" />
+            <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="#00000000" />
+            <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="#00000000" />
             <Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
             <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
             <Thickness x:Key="ComboBoxBorderThemeThickness">1</Thickness>

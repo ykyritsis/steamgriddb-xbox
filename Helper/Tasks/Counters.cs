@@ -63,7 +63,7 @@ namespace TaskWidget.Agent
                     Marshal.ReleaseComObject(a);
                     var mb = d.DedicatedVideo.ToUInt64() / 1048576.0;
                     if ((d.Flags & 2) != 0 || mb <= best) continue;   // 2 = software renderer
-                    best = mb; VramTotal = mb; GpuName = d.Description.Trim();
+                    best = mb; VramTotal = mb; GpuName = System.Text.RegularExpressions.Regex.Replace(d.Description.Trim(), "\\s+", " ");
                     luid = string.Format(CultureInfo.InvariantCulture, "luid_0x{0:x8}_0x{1:x8}", d.LuidHigh, d.LuidLow);
                 }
                 Marshal.ReleaseComObject(f);

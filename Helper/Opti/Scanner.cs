@@ -98,7 +98,7 @@ namespace OptiHelper.Companion
                         {
                             var desc = (k == null ? null : k.GetValue("DriverDesc") as string) ?? "";
                             var d = desc.ToLowerInvariant();
-                            if (desc.Length > 0 && !d.Contains("basic") && !d.Contains("remote") && !d.Contains("virtual")) return desc;
+                            if (desc.Length > 0 && !d.Contains("basic") && !d.Contains("remote") && !d.Contains("virtual")) return System.Text.RegularExpressions.Regex.Replace(desc, "\\s+", " ").Trim();
                         }
                 }
             }

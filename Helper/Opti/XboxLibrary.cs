@@ -57,16 +57,33 @@ namespace OptiHelper.Companion
                 try
                 {
                     var name = Text(e, "executableName");
-                    var recomp = name.Equals("recomplauncher.exe", StringComparison.OrdinalIgnoreCase) ? RecompFolder(Text(e, "executableCommandArgs")) : null;
-                    var exe = recomp != null ? Library.GameExe(recomp) : Program(Text(e, "installLocation"), name, Text(e, "executableCommandArgs"));
+                    var started = LinkedFolder(name, Text(e, "executableCommandArgs"));   // the real folder of a game another launcher starts
+                    var exe = started != null ? Library.GameExe(started) : Program(Text(e, "installLocation"), name, Text(e, "executableCommandArgs"));
                     if (exe == null) continue;
                     var cover = Text(e, "imagePath");
-                    list.Add(new AddedGame { Title = Text(e, "title"), Exe = exe, Root = recomp ?? Games.RootOf(exe), Cover = File.Exists(cover) ? cover : null });
+                    list.Add(new AddedGame { Title = Text(e, "title"), Exe = exe, Root = started ?? Games.RootOf(exe), Cover = File.Exists(cover) ? cover : null });
                 }
                 catch (Exception ex) { Log.Write("xbox library: " + Text(e, "title") + ": " + ex.Message); }
             }
             _addedStamp = stamp;
             return _added = list;
+        }
+
+        /// <summary>The install folder of a game that is started through another launcher, or null.</summary>
+        private static string LinkedFolder(string program, string args)
+        {
+            if (program.Equals("recomplauncher.exe", StringComparison.OrdinalIgnoreCase)) return RecompFolder(args);
+            var ubisoft = Regex.Match(args, @"uplay://launch/(\d+)", RegexOptions.IgnoreCase);
+            if (ubisoft.Success)
+                using (var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs\" + ubisoft.Groups[1].Value))
+                {
+                    var dir = (key == null ? "" : key.GetValue("InstallDir") as string ?? "").Replace('/', '\\').TrimEnd('\\');
+                    return dir.Length > 3 && Directory.Exists(dir) ? dir : null;
+                }
+            var steam = Regex.Match(args, @"(?:-applaunch\s+|steam://(?:rungameid|run)/)(\d+)", RegexOptions.IgnoreCase);
+            if (!steam.Success) return null;
+            var game = Library.SteamGames().FirstOrDefault(g => g.Item3 == steam.Groups[1].Value);
+            return game == null ? null : game.Item1;
         }
 
         /// <summary>Where RecompLauncher installed the game it starts with "--play id" (a release with several games

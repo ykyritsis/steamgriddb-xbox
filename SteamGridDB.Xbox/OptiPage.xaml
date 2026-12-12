@@ -48,7 +48,7 @@
             <StackPanel Padding="14,0,14,14" Spacing="8" XYFocusKeyboardNavigation="Enabled">
                 <Grid Height="112" Background="{StaticResource Card}" CornerRadius="8">
                     <Image x:Name="BannerImage" Opacity="0.5" Stretch="UniformToFill" VerticalAlignment="Center" HorizontalAlignment="Center" />
-                    <Rectangle>
+                    <Rectangle x:Name="BannerShade">
                         <Rectangle.Fill>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                                 <GradientStop Offset="0" Color="#20141517" />

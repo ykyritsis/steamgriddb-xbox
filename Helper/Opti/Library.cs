@@ -129,12 +129,15 @@ namespace OptiHelper.Companion
                 return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(folder.ToLowerInvariant()))).Replace("-", "").Substring(0, 12).ToLowerInvariant();
         }
 
-        /// <summary>The game's main executable: Unreal's *-Shipping.exe, else the biggest plausible exe.</summary>
+        /// <summary>The game's main executable: Unreal's *-Shipping.exe, Unity's starter, else the biggest plausible exe.</summary>
         public static string GameExe(string root)
         {
             var exes = Scanner.Files(root, "*.exe", 6).Where(f => !NotGameExe.IsMatch(Path.GetFileNameWithoutExtension(f))).ToList();
             var shipping = exes.FirstOrDefault(f => f.EndsWith("-Shipping.exe", StringComparison.OrdinalIgnoreCase) && f.IndexOf("\\Engine\\", StringComparison.OrdinalIgnoreCase) < 0);
             if (shipping != null) return shipping;
+            // Unity: a small starter named after the game, next to <name>_Data
+            var unity = exes.FirstOrDefault(f => Directory.Exists(Path.Combine(Path.GetDirectoryName(f), Path.GetFileNameWithoutExtension(f) + "_Data")));
+            if (unity != null) return unity;
             return exes.Select(f => { long n = 0; try { n = new FileInfo(f).Length; } catch { } return Tuple.Create(f, n); })
                        .Where(t => t.Item2 > 2 * 1024 * 1024).OrderByDescending(t => t.Item2).Select(t => t.Item1).FirstOrDefault();
         }
