@@ -1,83 +1,139 @@
-# Xbox Library Manager
+<p align="center">
+  <img src="docs/hero.png" alt="Xbox Library Manager: the Library, OptiHelper and Task Manager tabs" width="100%">
+</p>
 
-One Xbox Game Bar widget with three tabs:
+<p align="center">
+  <a href="https://github.com/ykyritsis/steamgriddb-xbox/releases/latest"><img src="https://img.shields.io/github/v/release/ykyritsis/steamgriddb-xbox?label=download&color=107C10" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/x64%20%7C%20ARM64-555" alt="x64 and ARM64">
+  <a href="LICENSE.txt"><img src="https://img.shields.io/github/license/ykyritsis/steamgriddb-xbox?color=555" alt="Licence"></a>
+</p>
 
-- **Library:** covers for every game in the Xbox app, adding games it misses, and removing several at once.
-- **OptiHelper:** borderless, Lossless Scaling, and OptiScaler (upscaler, frame generation, anti-lag, stats overlay) for the game you are playing. Every setting says whether it is active or waits for a game restart. OptiScaler stays out of games with anti-cheat.
-- **Task Manager:** what uses your CPU, GPU, RAM and VRAM, and a way to end it.
+**Xbox Library Manager** is one Xbox Game Bar widget for looking after your PC games. It gives every game in the Xbox app a proper cover, adds the games the app misses, tunes the game you are playing, and shows what your PC is busy with. It is made for handhelds like the ROG Xbox Ally and works the same on a desktop.
 
-It was called **SteamGridDB (Community)** before version 2. Your settings and covers carry over, and the widget updates itself as before.
+[**Download**](https://github.com/ykyritsis/steamgriddb-xbox/releases/latest) · [Install](#install) · [What it does](#what-it-does) · [How it differs from the original](#how-it-differs-from-the-original) · [Is it safe?](#is-it-safe) · [Changelog](CHANGELOG.md)
 
-> **Community fork** of [lirrik/steamgriddb-xbox](https://github.com/lirrik/steamgriddb-xbox) (SteamGridDB for Xbox) with fixes for games going missing from the list and artwork changes not sticking, plus extra square artwork sources.
->
-> **Fixed**
-> - **Games missing or a different number found on every refresh** ([upstream #7](https://github.com/lirrik/steamgriddb-xbox/issues/7)): one unreadable manifest entry or locked image used to silently drop every remaining game from that store. Each entry is now handled on its own, manifests are re-read if the Xbox app is mid-write, and refreshes can no longer overlap.
-> - **Artwork changes not applying or being reset**: downloaded images (often JPEG, WebP or ICO) were saved as-is under a `.png` name. Every image is now decoded, cropped to a square and re-encoded properly. Customised files are also made read-only, so the Xbox app can no longer overwrite them (you can turn this off in Settings).
-> - The widget kept every cover image file open while it ran, which blocked the Xbox app from updating them. Images are now loaded into memory.
-> - Epic games matched on SteamGridDB but then showed no artwork, because the wrong ID was used for the artwork lookup. Lookups now use the SteamGridDB game ID.
-> - Backups for custom games with non-`.png` images overwrote the original.
-> - Without a `STEAMGRIDDB_API_KEY` environment variable, nothing loaded at all. There is now a Settings dialog for the key, and the list loads without one.
-> - SteamGridDB rate limiting during big library loads is retried, and name lookups run in parallel.
->
-> **New**
-> - **Square artwork from the Xbox Store (box art), PlayStation Store (master art) and IGN**, shown next to SteamGridDB results with a source badge. Search uses the same public endpoints as the Playnite [XboxMetadata / IgnMetadata](https://github.com/Jeshibu/PlayniteExtensions) extensions and the PlayStation Store website.
-> - "Fix my library" falls back to store artwork when SteamGridDB has nothing and the store title matches exactly.
-> - **Add games** tab: finds games the Xbox app doesn't list and adds the ones you tick to its library. It looks in Steam, Epic Games, the EA app, Ubisoft Connect, Battle.net and [RecompLauncher](https://github.com/elripalda/RecompLauncher), and in the game folders you choose for DRM-free games (GOG, itch.io and anything else with its own program) and `.url` shortcuts. It finds each game's program, full name and cover by itself, and asks you when it isn't sure. Games you added are listed below the new ones, where you can change their artwork, name and the `.exe`, `.bat`, `.cmd` or `.url` file they start with. When an update renames or moves a game, the widget says so and offers to point the Xbox app at the new file.
->   - **No duplicates:** games the Xbox app already lists (through their launcher, as a custom game, or with the same name) are kept out of the new ones and listed under *Already in your library*, and so is a second copy of the same game. The Xbox app hides some games it did detect, for example EA SPORTS FC 27; tick it there to add it anyway.
->   - Steam, Ubisoft and Epic games start through their launcher, EA and Battle.net games with the program their launcher uses, and recomps with `recomplauncher.exe --play <id>`, so achievements and play time keep working.
->   - The Xbox app is restarted while its library is updated, because it would save over the change otherwise, and the previous library file is backed up first. The custom library format follows [xbox-rom-manager](https://github.com/izzyjade06/xbox-rom-manager). It is not officially documented, so future Xbox app updates may change it.
-> - **Edit artwork for custom games** (games and apps added in the Xbox app or by this widget): every custom game gets an Edit button, using the closest SteamGridDB match for its name plus store art. Custom games with no image get a cover created for them.
-> - **Custom apps** from the Xbox app's new Apps tab (apps you added with +) are listed on their own Apps tab (next to Games), and their icons can be changed the same way. For apps no artwork site knows (Task Manager, driver tools...), the widget builds a cover from the app's own icon on your PC, centred on a dark or colour-matched tile like the Xbox app's built-in launchers. The built-in launcher tiles on that tab (Steam, Battle.net, EA app, Epic, GOG, Ubisoft Connect, Edge) ship inside the Xbox app itself and can't be changed.
-> - **Built-in updater:** when a newer release exists, an *Update* button appears at the top of the widget, whichever tab is open; one click downloads and installs it.
-> - **Xbox app 2701 cover names:** supports the new `_v2` cover files and moves covers you had already customised over to them.
-> - **New Steam installs** show up in the widget before the Xbox app lists them, so their covers can be set in advance.
-> - **Use your own image** for any game, from a link or (where Game Bar allows it) an image file on your PC. Use **Search another name** if the closest match is the wrong game.
-> - Manual search has a "store artwork only" result, so it works even without a SteamGridDB key.
-> - Games whose name is known (custom games, Epic, Ubisoft) are matched to SteamGridDB by exact name.
-> - Steam games SteamGridDB doesn't know by ID yet (new releases) get their name from the Steam store, so they no longer show as Unknown.
-> - The list reloads automatically when the Xbox app adds or removes games while the widget is open.
-> - Faster and lighter: game lookups are cached between sessions, covers are decoded at display size, store searches are cached, and "Fix my library" processes several games at once.
->
+> Were you using **SteamGridDB (Community)**? This is the same widget with a new name. It updates in place and keeps your covers and settings.
+
+## Why this exists
+
+The Xbox app and full screen mode put the games of every store in one place, but they leave gaps. Covers are missing, blurry or the wrong shape. Some installed games never show up. And once you are in a game on a handheld, changing upscaling or closing a stuck program means leaving full screen for a desktop and a mouse.
+
+This started as a fork of [SteamGridDB for Xbox](https://github.com/lirrik/steamgriddb-xbox), to fix covers that would not stick and games that vanished from the list. It grew from there, one gap at a time, until the name no longer fitted.
+
+## What it does
+
+### Library
+
+<img src="docs/library.png" alt="The Library tab with a cover for every game" width="330" align="right">
+
+- **Fix my library** finds covers for every game that needs one, in one press. You can review them and undo.
+- **Square art from more places:** SteamGridDB, plus the Xbox, PlayStation and Nintendo stores and IGN. It works without a SteamGridDB key too.
+- **Your own image** from a link or a file.
+- **Covers that stay:** the Xbox app can't overwrite the ones you picked.
+- **Add games** the Xbox app misses, from Steam, Epic, EA, Ubisoft Connect, Battle.net, [RecompLauncher](https://github.com/elripalda/RecompLauncher) or any folder of DRM-free games. Name, program and cover are found for you.
+- **No duplicates:** games you already have are listed separately, not offered again.
+- **Remove several** added games at once, or repair ones that moved.
+- **Apps too:** icons for the custom apps on the Xbox app's Apps tab.
+
+<br clear="right">
+
+### OptiHelper
+
+<img src="docs/optihelper-restart.png" alt="The OptiHelper tab, showing which settings are active and which wait for a restart" width="330" align="right">
+
+Tuning for the game in front of you, without leaving it.
+
+- **[OptiScaler](https://github.com/optiscaler/OptiScaler)** in one press, for games that ship DLSS, FSR or XeSS. It is downloaded from its official releases, original files are backed up, and removing it puts them back.
+  - **Upscaler:** FSR 4, FSR 3.1, FSR 2 or XeSS.
+  - **Frame generation:** FSR or XeSS, with a fix for ghosting HUDs.
+  - **Anti-lag:** Anti-Lag 2, XeLL or LatencyFlex. Anti-Lag 2 and LatencyFlex can be switched while you play.
+  - **Stats overlay** that names the anti-lag method in use.
+- **Clear status:** every setting says *Active* or *Restart game*, and one line lists what is waiting.
+- **Borderless** for any windowed game, applied again every time it starts.
+- **Lossless Scaling** profiles per game, using your own copy from Steam.
+
+<br clear="right">
+
+### Task Manager
+
+<img src="docs/task-manager.png" alt="The Task Manager tab with CPU, GPU, RAM and VRAM graphs" width="330" align="right">
+
+- **CPU, GPU, RAM and VRAM** at a glance, with the numbers in GB.
+- **Live graphs** of the last minute, disk included.
+- **End a task** or change its priority with a controller. Programs Windows needs are protected.
+- **Nothing runs** while the tab is closed.
+
+<br clear="right">
+
 ## Install
->
-> **Option 1:** go to the [latest release](https://github.com/ykyritsis/steamgriddb-xbox/releases/latest), download the zip for your PC (**x64** for most PCs and the ROG Ally / Xbox Ally, **ARM64** for Snapdragon), unzip it and double-click **`Install.cmd`**.
->
-> **Option 2:** paste this into PowerShell (it picks the right download for your PC automatically):
->
-> ```powershell
-> irm https://raw.githubusercontent.com/ykyritsis/steamgriddb-xbox/master/install.ps1 | iex
-> ```
->
-> The installer asks for administrator permission **once** to trust the package's signing certificate, then installs the widget and anything it needs. Run it again any time to update; updates don't need the admin prompt. It replaces any older version, and removes the separate OptiHelper and Task Manager widgets after taking over their games and settings.
->
-> **After installing:**
-> 1. Turn on **Xbox Library Manager** under *Settings > Privacy & security > File system* (the installer opens this page).
-> 2. Open Game Bar (**Win+G**), open the widget menu and pick **Xbox Library Manager**.
-> 3. Click the gear icon and paste your free [SteamGridDB API key](https://www.steamgriddb.com/profile/preferences/api).
->
-> This build is standalone: you don't need the Microsoft Store version. If you have it, you can keep it or uninstall it.
 
+**Easiest:** get the zip from the [latest release](https://github.com/ykyritsis/steamgriddb-xbox/releases/latest) (**x64** for most PCs and the ROG Ally, **ARM64** for Snapdragon), unzip it and double-click **`Install.cmd`**.
 
-Xbox Game Bar widget to customise Xbox PC app game artwork with images from [SteamGridDB](https://www.steamgriddb.com/). Replace wrong, low-resolution or missing images for games from third-party stores (Steam, GOG, Epic Games Store, EA App, Ubisoft Connect or manually added games) with high-quality artwork submitted by community.
+**Or** paste this into PowerShell, which picks the right one for your PC:
 
-Automatically detects correct artwork for Steam games and most popular GOG titles through SteamGridDB's platform ID matching. For all other games use the built-in search feature to manually select the correct game - game names will be pre-populated where possible by using other external APIs.
+```powershell
+irm https://raw.githubusercontent.com/ykyritsis/steamgriddb-xbox/master/install.ps1 | iex
+```
 
-Battle.net is unlikely to be ever supported because the Xbox app does not store images for Battle.net games in the same way as the other stores, and games from Battle.net usually already have high-quality cover art in the Xbox app.
+Then:
 
-The widget requires user to enable File system access under ***Settings > Privacy & security > File system > Let apps access your file system***, because by default it runs in a sandboxed environment where it is not allowed to access data of the other apps such as the Xbox app - this is the only way to enable such functionality. The only files being accessed are the Xbox app images downloaded for games installed from the third-party libraries.
+1. Turn on **Xbox Library Manager** under *Settings > Privacy & security > File system*. The installer opens this page.
+2. Open Game Bar (**Win+G** or the Xbox button) and pick **Xbox Library Manager** from the widget menu.
+3. Optional: press the gear on the Library tab and paste a free [SteamGridDB API key](https://www.steamgriddb.com/profile/preferences/api) for the widest choice of covers.
 
-### Currently known issues and/or limitations
-- Demos are not supported for automatic matching, even from Steam - their ID is different from the main game, but their artwork can still be changed with manual search.
-- The widget is specifically looking for square grids (512x512 or 1024x1024) or icons (which are always square), because the Xbox app is designed to show square artwork. That is why results from SteamGridDB are filtered and do not show all available images.
-- Freshly uploaded SteamGridDB artwork might not show up in the widget immediately due to SteamGridDB API caching.
-- Currently, there is no source to resolve names for games from the EA App.
-- Sometimes the Xbox app leaves behind manifest entries for removed games, causing them to appear in the widget. Conversely, some installed games can be missing from the manifest and not show up in the widget. To solve this, delete the `ThirdPartyLibraries` folder (located in `C:\Users\{yourWindowsUsername}\AppData\Local\Packages\Microsoft.GamingApp_8wekyb3d8bbwe\LocalState\`) or the manifest files (in `ThirdPartyLibraries` subfolders for corresponding stores) — the Xbox app will recreate them correctly.
-- Only first 50 square grids and first 50 icons are loaded from SteamGridDB (paging is not implemented yet).
+**Updates** appear at the top of the widget: press **Update** and open it again. Running the installer again works too. It replaces older versions, and takes over from the separate OptiHelper and Task Manager widgets if you had them.
 
-If you are building the project yourself, you will need your own SteamGridDB API key that can be obtained [here](https://www.steamgriddb.com/profile/preferences/api).
+## How it differs from the original
 
-Powered by SteamGridDB API and GOG API. Not affiliated with SteamGridDB, Xbox, Steam, GOG, Epic Games, Electronic Arts, Ubisoft or their subsidiaries. All trademarks are property of their respective owners.
+| | SteamGridDB for Xbox, when forked (May 2026) | Xbox Library Manager |
+|---|---|---|
+| **Cover sources** | SteamGridDB | SteamGridDB, Xbox, PlayStation, Nintendo, IGN, your own image |
+| **Without an API key** | Nothing loads | Works, with store covers |
+| **Covers** | Saved as downloaded, could be overwritten | Converted to the right format, cropped square, protected |
+| **Missing games** | One bad entry hid the rest of that store | Every entry is read on its own |
+| **Games the Xbox app misses** | – | Found and added, with name, program and cover |
+| **Games and apps you added** | Covers, if they had one already | Covers, icons, edit, repair, remove one or several |
+| **Game tuning** | – | OptiScaler, Lossless Scaling, borderless |
+| **System monitor** | – | Task Manager tab |
 
-Credit to https://github.com/nachoaldamav/items-tracker for Epic Games Store database.
+The full list, with the reasons, is in the [changelog](CHANGELOG.md).
 
-Credit to https://github.com/Haoose/UPLAY_GAME_ID for Ubisoft Connect database. 
+## Is it safe?
+
+- **Anti-cheat:** OptiScaler works by placing files that the game loads, so the widget never installs it where it finds anti-cheat. Detection covers the common systems but can't promise to know every one, so don't use OptiScaler in competitive online games. Borderless and Lossless Scaling stay outside the game.
+- **What it changes:** the Xbox app's cover images and its list of custom games, files of games you install OptiScaler in, and Lossless Scaling's settings. It backs up what it replaces.
+- **Why file system access:** Game Bar widgets run in a sandbox. Without this permission the widget can't see the Xbox app's covers or your games.
+- **What it sends:** game names and IDs, to the art and store services above, to find names and covers. It asks GitHub for updates. There is no account and no tracking.
+- **Antivirus warnings:** the package is signed with the project's own certificate, so Windows asks you to trust it once. A single scanner may flag the helper program, because it ends tasks and edits game files. All the source is here, and releases are built from it by [GitHub Actions](.github/workflows/build.yml).
+
+## Known limits
+
+- The Xbox app may need **Refresh Xbox app** before it shows a new cover.
+- The built-in launcher tiles (Steam, Battle.net, EA app and so on) are part of the Xbox app and can't be changed.
+- The Xbox app's custom game list has no official documentation, so an update to the app could break adding games until this widget catches up.
+- SteamGridDB results show the first 50 square covers and 50 icons. Demos need a manual search.
+- 3x and 4x XeSS frame generation need an Intel Arc GPU.
+
+## Building
+
+Push to a fork and run the **Build** workflow, or build `SteamGridDB.Xbox.sln` in Visual Studio with the Universal Windows Platform and C++ desktop workloads. It builds the helper and the plugin by itself.
+
+| Folder | What it is |
+|---|---|
+| `SteamGridDB.Xbox/` | The widget (UWP, C#) |
+| `Helper/` | The small program that does what the sandbox can't (.NET Framework 4.8) |
+| `Live/` | The OptiScaler plugin behind live switching and the overlay label (C++) |
+| `tools/` | Side-by-side test install and UI checks |
+
+## Credits
+
+- **[lirrik](https://github.com/lirrik/steamgriddb-xbox)** for SteamGridDB for Xbox, which this is built on, and **[SteamGridDB](https://www.steamgriddb.com/)** and its artists for the covers.
+- **[OptiScaler](https://github.com/optiscaler/OptiScaler)** and its team, and **[decky-optiscaler](https://github.com/saboya/decky-optiscaler)**, which the live plugin is ported from.
+- **[PlayniteExtensions](https://github.com/Jeshibu/PlayniteExtensions)** for how to search the Xbox and IGN catalogues, **[xbox-rom-manager](https://github.com/izzyjade06/xbox-rom-manager)** for the custom library format, **[items-tracker](https://github.com/nachoaldamav/items-tracker)** for Epic names and **[UPLAY_GAME_ID](https://github.com/Haoose/UPLAY_GAME_ID)** for Ubisoft names.
+
+## Licence
+
+[MIT](LICENSE.txt), except `Live/`, which is [GPL-3.0](Live/LICENSE) because it is built on OptiScaler's source. See [Live/README.md](Live/README.md).
+
+Not affiliated with Microsoft, Xbox, SteamGridDB, Valve, Epic Games, Electronic Arts, Ubisoft, AMD, Intel or NVIDIA. All trademarks belong to their owners.
