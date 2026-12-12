@@ -194,7 +194,7 @@ namespace OptiHelper.Companion
             if (key != null)
             {
                 Field f;
-                if (key == "framegen") { if (!Regex.IsMatch(value ?? "", "^(off|x2|x3|x4|adaptive)$")) return "Unknown frame generation setting"; }
+                if (key == "framegen") { if (!Regex.IsMatch(value ?? "", "^(off|adaptive|x([2-9]|1[0-9]|20))$")) return "Unknown frame generation setting"; }
                 else if (!Fields.TryGetValue(key, out f) || !f.Allowed.IsMatch(value ?? "")) return "Unknown Lossless Scaling setting";
             }
             lock (QueueGate)

@@ -1587,6 +1587,14 @@ static void FfxVersionList(const char names[FFX_FG_MAX][FFX_FG_NAME_MAX], int co
         used += (size_t) n;
     }
 }
+/** Generated frames per rendered one XeSS FG offers on this card (1 = 2x), 0 while State is not located. */
+static int XefgMax(void) {
+    if (!g_backends.table) return 0;
+    const unsigned char* at = (const unsigned char*) g_backends.table + offsetof(state_tail, xefgMaxInterpolationCount);
+    int max = Readable(at, sizeof(int32_t)) ? *(const int32_t*) at : 0;
+    return max >= 1 && max <= 8 ? max : 0;
+}
+
 
 static void WriteStatus(const char* status) {
     SampleFps();
@@ -1640,6 +1648,7 @@ static void WriteStatus(const char* status) {
                      "swapchain_api %d\n"
                      "show_fps %d\n"
                      "fps_overlay %d\n"
+                     "xefg_max %d\n"
                      "error %s\n",
                      status, g_seq, g_lastApplied, (void*) g_config, (void*) g_state.base,
                      (void*) g_backends.table, (void*) g_newBackend, (void*) g_frameCount,
@@ -1648,7 +1657,7 @@ static void WriteStatus(const char* status) {
                      (void*) g_fgFlags.fgChanged, ReadIntField("FfxFGIndex"), ffxFg,
                      ReadIntField("FfxUpscalerIndex"), ffxUpscaler,
                      g_renderedMs, g_presentedMs, ReadApi(0), ReadApi(1), ReadBoolField("ShowFps"),
-                     ReadUIntField("FpsOverlayType"), g_error);
+                     ReadUIntField("FpsOverlayType"), XefgMax(), g_error);
     if (n < 0) return;
     HANDLE h = CreateFileW(g_statusPath, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS,
                            FILE_ATTRIBUTE_NORMAL, NULL);

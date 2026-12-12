@@ -42,23 +42,6 @@ namespace SteamGridDB.Xbox
             await RunRemovalAsync(entry.Name, () => CustomLibraryWriter.RemoveEntriesAsync(new[] { entry.XboxPlatformId }, entry.Platform == GamePlatform.App));
         }
 
-        /// <summary>
-        /// Removes every Steam game added from the Add games tab, after confirming.
-        /// </summary>
-        private async Task RemoveAddedSteamGamesAsync(int count)
-        {
-            ContentDialog confirm = CreateDialog(
-                "Remove added Steam games",
-                $"Remove the {count} Steam game{(count == 1 ? string.Empty : "s")} this widget added to the Xbox app? " +
-                "Games the Xbox app found itself, and custom games you added in the Xbox app, are kept.",
-                "Remove");
-
-            if (await confirm.ShowAsync() == ContentDialogResult.Primary)
-            {
-                await RunRemovalAsync($"{count} Steam game{(count == 1 ? string.Empty : "s")}", CustomLibraryWriter.RemoveSteamEntriesAsync);
-            }
-        }
-
         private async Task RunRemovalAsync(string what, Func<Task<int>> remove)
         {
             IsBusy = true;

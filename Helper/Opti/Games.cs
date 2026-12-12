@@ -21,7 +21,7 @@ namespace OptiHelper.Companion
         // Whatever comes to the front while the player looks at Game Bar or the desktop must not replace the game.
         private static readonly HashSet<string> NotGames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "explorer", "GameBar", "GameBarFTServer", "GameBarElevatedFT_Alias", "XboxGameBarWidgets", "OptiHelper", "OptiHelperCompanion", "SteamGridDB.Xbox", "GameHubHelper", "TaskManagerWidget",
+            "explorer", "GameBar", "GameBarFTServer", "GameBarElevatedFT_Alias", "XboxGameBarWidgets", "OptiHelper", "OptiHelperCompanion", "SteamGridDB.Xbox", "GameHubHelper", "LoadoutHelper", "TaskManagerWidget",
             "ApplicationFrameHost", "ShellExperienceHost", "StartMenuExperienceHost", "SearchHost", "SearchApp", "TextInputHost",
             "LockApp", "dwm", "Taskmgr", "SystemSettings", "WindowsTerminal", "OpenConsole", "conhost", "cmd", "powershell", "pwsh",
             "steam", "steamwebhelper", "EpicGamesLauncher", "EADesktop", "Battle.net", "upc", "UbisoftConnect", "GalaxyClient",

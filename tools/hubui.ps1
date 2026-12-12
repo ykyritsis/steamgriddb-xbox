@@ -13,9 +13,9 @@ public static class W {
 '@
 [void][W]::SetProcessDpiAwarenessContext([IntPtr]-4)
 $A = [Windows.Automation.AutomationElement]; $C = [Windows.Automation.TreeScope]
-$proc = Get-Process SteamGridDB.Xbox | Where-Object Path -like 'C:\Dev\installed\GameHubTest\*'
+$proc = Get-Process SteamGridDB.Xbox | Where-Object Path -like 'C:\Dev\installed\LoadoutTest\*'
 $win = $A::RootElement.FindAll($C::Children, [Windows.Automation.Condition]::TrueCondition) | Where-Object {
-  $_.Current.ClassName -eq 'ApplicationFrameWindow' -and $_.Current.Name -eq 'Game Hub Test' } | Select-Object -First 1
+  $_.Current.ClassName -eq 'ApplicationFrameWindow' -and $_.Current.Name -eq 'Loadout Test' } | Select-Object -First 1
 if (-not $win) { 'window not found'; return }
 $h = [IntPtr]$win.Current.NativeWindowHandle
 function Find($name) {

@@ -87,7 +87,7 @@ namespace SteamGridDB.Xbox
                 {
                     CountText.Text = NativeFiles.FolderExists(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))
                         ? "The Xbox app was not found. Open it once, then open this widget again."
-                        : "Allow file access first: Settings > Privacy & security > File system > Game Hub. Then open this widget again.";
+                        : "Allow file access first: Settings > Privacy & security > File system > Loadout. Then open this widget again.";
 
                     return;
                 }
@@ -694,6 +694,14 @@ namespace SteamGridDB.Xbox
         {
             var button = (Button)sender;
             await EditAddedGameAsync((AddedGameRow)button.Tag, button);
+        }
+
+        private async void RemoveSeveralButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (!busy && !dialogOpen)
+            {
+                await host.RemoveGamesAsync();
+            }
         }
 
         private async void RemoveAddedButton_Click(object sender, RoutedEventArgs e)

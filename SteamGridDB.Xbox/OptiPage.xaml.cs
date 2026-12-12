@@ -138,24 +138,35 @@ namespace SteamGridDB.Xbox
             t.Choices.Add((value, label, item));
         }
 
-        /// <summary>Greys out a choice the GPU cannot run, and says so in its dropdown line.</summary>
-        private static void SetSupported(Tile t, Func<string, bool> supported, string gpu)
+        /// <summary>Greys out choices that cannot work here and says why in their dropdown line (null = it works).</summary>
+        private static void SetSupported(Tile t, Func<string, string> whyNot)
         {
             foreach (var c in t.Choices)
             {
-                var ok = supported(c.Value);
-                var baseText = c.Item.Tag as string ?? c.Item.Text;
-                c.Item.IsEnabled = ok;
-                c.Item.Text = ok ? baseText : baseText + "  (not on your GPU)";
+                var why = whyNot(c.Value);
+                var text = why == null ? c.Item.Tag as string ?? c.Text : c.Text + "  (" + why + ")";
+                if (c.Item.Text != text) c.Item.Text = text;
+                c.Item.IsEnabled = why == null;
             }
         }
 
-        private static bool FrameGenSupported(string v, string gpu) { return true; }
-        private static bool LatencySupported(string v, string gpu)
+        private static string LatencyWhyNot(string v, string gpu, string fg)
         {
-            if (v == "antilag2") return gpu == "amd";
-            return v != "reflexon" || gpu == "nvidia" || gpu == "amd";
+            if (v == "game") return null;
+            if (gpu == "nvidia") return "NVIDIA cards use the game's own Reflex";
+            if (fg == "xefg" && v != "xell") return "XeSS frame gen always uses XeLL";
+            return v == "antilag2" && gpu != "amd" ? "AMD only" : null;
         }
+
+        private static string MultiWhyNot(string v, string gpu, string fg, int max)
+        {
+            if (v == "2") return null;
+            if (gpu != "intel") return "Intel Arc only";
+            if (fg != "xefg") return "XeSS frame gen only";
+            return max > 0 && int.Parse(v) > max ? "not on your GPU" : null;
+        }
+
+        private static string LatencyName(string v) => v == "antilag2" ? "Anti-Lag 2" : v == "xell" ? "XeLL" : v == "latencyflex" ? "LatencyFlex" : "";
 
         private void AddChoice(Tile t, string value, string text, Action<string> onPick)
         {
@@ -213,7 +224,7 @@ namespace SteamGridDB.Xbox
         private bool hasGame;
         private string libraryStamp;
 
-        private readonly Tile borderless, upscaler, frameGen, fgInput, hudFix, stats, install, overlay, latency;
+        private readonly Tile borderless, upscaler, frameGen, fgMulti, fgInput, hudFix, stats, install, overlay, latency;
         private readonly Tile lsOn, lsFrameGen, lsTarget, lsScaling, lsSharp, lsFlow, lsFit, lsFps, lsPerf, lsSync, lsCapture;
         private readonly List<Tile> optiTiles, lsTiles;
 
@@ -232,6 +243,12 @@ namespace SteamGridDB.Xbox
                 ("fsrfg", "FSR frame gen", "adds about 2x the frames. Works on most GPUs."),
                 ("xefg", "XeSS frame gen", "Intel's ML version, about 2x. Works on AMD and NVIDIA too."),
             }, v => CompanionLink.Send("set", r => r["frameGen"] = JsonValue.CreateStringValue(v)));
+            fgMulti = MakeHintTile("\uE8EF", "Multiplier", new[]
+            {
+                ("2", "2x", "one extra frame for every real one."),
+                ("3", "3x", "two extra frames."),
+                ("4", "4x", "three extra frames."),
+            }, v => CompanionLink.Send("set", r => r["fgMulti"] = JsonValue.CreateNumberValue(int.Parse(v))));
             fgInput = MakeHintTile("", "Frame gen input", new[]
             {
                 ("upscaler", "OptiFG", "works in any game. Keep HUD fix on."),
@@ -247,19 +264,19 @@ namespace SteamGridDB.Xbox
                 onPick: v => CompanionLink.Send("set", r => r["stats"] = JsonValue.CreateStringValue(v)));
             overlay = MakeTile("", "Overlay size", choices: new[] { ("1", "1x"), ("1.5", "1.5x"), ("2", "2x (max)") },
                 onPick: v => CompanionLink.Send("set", r => r["overlay"] = JsonValue.CreateStringValue(v)));
-            latency = MakeHintTile("", "Anti-lag / Reflex", new[]
+            latency = MakeHintTile("", "Anti-lag", new[]
             {
-                ("game", "Game default", "the game's own setting. Safe choice."),
-                ("antilag2", "Force Anti-Lag 2", "AMD: cuts input lag in games with Reflex or Anti-Lag 2."),
-                ("reflexon", "Reflex on", "cuts input lag. NVIDIA, and AMD RDNA 1+ (Anti-Lag 2 in games that have it)."),
-                ("reflexoff", "Reflex off", "turns it off if it causes stutter."),
-                ("latencyflex", "LatencyFlex", "lower-lag option that works on any GPU."),
+                ("game", "Game's setting", "follows Reflex in the game's own menu."),
+                ("antilag2", "Anti-Lag 2", "AMD's method. Best choice on Radeon."),
+                ("xell", "XeLL", "Intel's method. Comes with XeSS frame gen, so that turns on too."),
+                ("latencyflex", "LatencyFlex", "works on any card. Try it if the others stutter."),
+                ("reflexoff", "Off", "no lag reduction."),
             }, v => CompanionLink.Send("set", r => r["latency"] = JsonValue.CreateStringValue(v)));
             install = MakeTile("", "OptiScaler", onTap: InstallOrRemove);
             SetTextGlyph(install, "OPTI");
 
             lsOn = MakeTile("", "Lossless Scaling", onTap: ToggleLossless);
-            lsFrameGen = MakeTile("", "Frame gen", choices: new[] { ("off", "Off"), ("x2", "2x"), ("x3", "3x"), ("x4", "4x"), ("adaptive", "Adaptive") },
+            lsFrameGen = MakeTile("", "Multiplier", choices: new[] { ("off", "Off"), ("x2", "2x"), ("x3", "3x"), ("x4", "4x"), ("x5", "5x"), ("x6", "6x"), ("x8", "8x"), ("x10", "10x"), ("adaptive", "Adaptive") },
                 onPick: v => SendLs("framegen", v));
             lsTarget = MakeTile("", "Adaptive target", choices: new[] { ("60", "60 fps"), ("90", "90 fps"), ("120", "120 fps"), ("144", "144 fps") },
                 onPick: v => SendLs("target", v));
@@ -276,7 +293,7 @@ namespace SteamGridDB.Xbox
             lsSync = MakeTile("", "Sync", choices: new[] { ("OFF", "Off"), ("DEFAULT", "Default"), ("VSYNC1", "V-Sync") }, onPick: v => SendLs("sync", v));
             lsCapture = MakeTile("", "Capture", choices: new[] { ("DXGI", "DXGI"), ("WGC", "WGC") }, onPick: v => SendLs("capture", v));
 
-            optiTiles = new List<Tile> { upscaler, frameGen, fgInput, hudFix, stats, overlay, latency, install };
+            optiTiles = new List<Tile> { upscaler, frameGen, fgMulti, fgInput, hudFix, latency, stats, overlay, install };
             lsTiles = new List<Tile> { lsOn, lsFrameGen, lsTarget, lsScaling, lsSharp, lsFlow, lsFit, lsFps, lsPerf, lsSync, lsCapture };
             Arrange(DisplayTiles, new[] { borderless });
             Arrange(OptiTiles, optiTiles);
@@ -456,15 +473,29 @@ namespace SteamGridDB.Xbox
             stats.SetChoice(CompanionLink.Str(game, "stats") ?? "off");
             overlay.SetChoice(CompanionLink.Str(game, "overlay") ?? "2");
             var gpuKind = CompanionLink.Str(state, "gpu") ?? "";
-            SetSupported(frameGen, v => FrameGenSupported(v, gpuKind), gpuKind);
-            SetSupported(latency, v => LatencySupported(v, gpuKind), gpuKind);
+            var fgKind = CompanionLink.Str(game, "frameGen") ?? "off";
+            var multiMax = (int)CompanionLink.Num(game, "fgMultiMax");
+            SetSupported(latency, v => LatencyWhyNot(v, gpuKind, fgKind));
+            SetSupported(fgMulti, v => MultiWhyNot(v, gpuKind, fgKind, multiMax));
+            var multi = ((int)CompanionLink.Num(game, "fgMulti")).ToString();
+            fgMulti.SetChoice(MultiWhyNot(multi, gpuKind, fgKind, multiMax) == null && multi != "0" ? multi : "2");
             latency.SetChoice(CompanionLink.Str(game, "latency") ?? "game");
             var optiDot = live == "active" ? Green : installed && running ? Orange : Grey;
-            foreach (var t in new[] { upscaler, frameGen, fgInput, hudFix, stats, overlay, latency }) { t.Visible = canUpscale || installed; t.SetDot(installed ? optiDot : null); }
+            foreach (var t in new[] { upscaler, frameGen, fgMulti, fgInput, hudFix, stats, overlay, latency }) { t.Visible = canUpscale || installed; t.SetDot(installed ? optiDot : null); }
             if (CompanionLink.Bool(game, "liveUpscalerPending") && running && CompanionLink.Bool(game, "liveLink"))
             {
                 upscaler.Value.Text = (upscaler.Choices.FirstOrDefault(c => c.Value == (CompanionLink.Str(game, "upscaler") ?? "")).Text ?? "Auto") + "  (switching...)";
                 upscaler.SetDot(Orange);
+            }
+            // fakenvapi says which method it is really using: show that, and flag a choice the game has not picked up.
+            var method = CompanionLink.Str(game, "liveLatency");
+            if (running && installed && method != null && !latency.Held)
+            {
+                var chosen = latency.Current;
+                if (method == "") { if (chosen != "game" && chosen != "reflexoff") { latency.Value.Text += "  (turn on Reflex in the game)"; latency.SetDot(Orange); } }
+                else if (chosen == "game") latency.Value.Text = "Game's setting  ·  " + LatencyName(method);
+                else if (chosen != "reflexoff" && chosen != method) { latency.Value.Text = LatencyName(chosen) + "  (now " + LatencyName(method) + ")"; latency.SetDot(Orange); }
+                else latency.SetDot(Green);
             }
             // The game reports the overlay it is actually showing: flag a choice it has not picked up yet.
             var wanted = CompanionLink.Str(game, "stats") ?? "off";
@@ -482,6 +513,7 @@ namespace SteamGridDB.Xbox
             frameGen.Visible = (canUpscale || installed) && CompanionLink.Bool(game, "canFrameGen");
             // The input and HUD fix only matter with frame gen, so they follow the frame gen tile.
             fgInput.Visible = frameGen.Visible;
+            fgMulti.Visible = frameGen.Visible && fgKind != "off";
             hudFix.Visible = frameGen.Visible;
 
             install.Visible = (canUpscale || installed) && string.IsNullOrEmpty(other);
