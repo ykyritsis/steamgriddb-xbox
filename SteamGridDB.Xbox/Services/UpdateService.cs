@@ -33,9 +33,10 @@ namespace SteamGridDB.Xbox.Services
     /// </remarks>
     public static class UpdateService
     {
-        private const string repository = "ykyritsis/steamgriddb-xbox";
-        private const string latestReleaseUrl = "https://api.github.com/repos/" + repository + "/releases/latest";
-        private const string downloadUrlPrefix = "https://github.com/" + repository + "/releases/download/";
+        // ykyritsis/steamgriddb-xbox by its number, which stays the same if the repository is ever renamed. The download
+        // link carries the name of the day, so only the owner in it is checked.
+        private const string latestReleaseUrl = "https://api.github.com/repositories/1431660827/releases/latest";
+        private const string downloadUrlPrefix = "https://github.com/ykyritsis/";
         private const string userAgent = "SteamGridDB-Xbox-Community";
         private const string packageFileName = "update.msix";
 
@@ -93,9 +94,9 @@ namespace SteamGridDB.Xbox.Services
                     JsonObject asset = value.GetObject();
                     string url = asset.GetNamedString("browser_download_url", string.Empty);
 
-                    // Only ever download from this repository's own releases
+                    // Only ever download from the owner's own releases
                     if (asset.GetNamedString("name", string.Empty).EndsWith(suffix, StringComparison.OrdinalIgnoreCase) &&
-                        url.StartsWith(downloadUrlPrefix, StringComparison.OrdinalIgnoreCase))
+                        url.StartsWith(downloadUrlPrefix, StringComparison.OrdinalIgnoreCase) && url.Contains("/releases/download/"))
                     {
                         return new UpdateInfo { Version = latest, PackageUri = new Uri(url) };
                     }

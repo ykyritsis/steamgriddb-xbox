@@ -59,6 +59,7 @@ namespace OptiHelper.Companion
         [DataMember(Name = "latency")] public string Latency;
         [DataMember(Name = "liveLatency")] public string LiveLatency; // the method running in the game: antilag2, xell, latencyflex, "" (the game has not asked for one) or null
         [DataMember(Name = "fgMulti")] public int FgMulti;            // 2, 3 or 4
+        [DataMember(Name = "needsRestart")] public List<string> NeedsRestart; // settings the running game has not got yet
         [DataMember(Name = "fgMultiMax")] public int FgMultiMax;      // what XeSS frame gen said this card can do, 0 when unknown
         [DataMember(Name = "fgInput")] public string FgInput;       // upscaler (OptiFG), dlssg, fsrfg
         [DataMember(Name = "hudFix")] public string HudFix;         // on, off
@@ -163,6 +164,21 @@ namespace OptiHelper.Companion
         [DataMember(Name = "liveSeq")] public long LiveSeq;         // last command sent to the live plugin
         [DataMember(Name = "launchedAt")] public long LaunchedAt;   // start time of the run LaunchFg belongs to
         [DataMember(Name = "launchFg")] public string LaunchFg;     // frame generation the game was started with
+        [DataMember(Name = "inUse")] public UsedSettings InUse;     // what the running game really uses
+    }
+
+    /// <summary>The settings a running game was started with, kept up to date as changes reach it while it runs.</summary>
+    [DataContract]
+    public sealed class UsedSettings
+    {
+        [DataMember(Name = "upscaler")] public string Upscaler;
+        [DataMember(Name = "frameGen")] public string FrameGen;
+        [DataMember(Name = "fgMulti")] public int FgMulti;
+        [DataMember(Name = "fgInput")] public string FgInput;
+        [DataMember(Name = "hudFix")] public string HudFix;
+        [DataMember(Name = "latency")] public string Latency;
+        [DataMember(Name = "stats")] public string Stats;
+        [DataMember(Name = "overlay")] public string Overlay;
     }
 
     internal static class Json

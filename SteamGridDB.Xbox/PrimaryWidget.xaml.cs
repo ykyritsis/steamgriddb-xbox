@@ -115,6 +115,9 @@ namespace SteamGridDB.Xbox
         // False until the constructor has finished: XAML events fire during InitializeComponent, before the named controls are set
         private bool pageReady;
 
+        /// <summary>Whether something is running that an update must not cut off.</summary>
+        internal bool IsWorking => IsBusy;
+
         private bool IsBusy
         {
             get => busy;
@@ -272,9 +275,6 @@ namespace SteamGridDB.Xbox
                 StatusText.Text = "Could not load your library: " + ex.Message + ". Press Refresh to try again.";
                 System.Diagnostics.Debug.WriteLine(ex.ToString());
             }
-
-            // In the background: offer the update button if a newer release exists
-            var _ = CheckForUpdateAsync();
 
             // Set default focus to Fix my library button for controller navigation
             FixLibraryButton.Focus(FocusState.Programmatic);

@@ -1,6 +1,14 @@
-# SteamGridDB for Xbox
+# Xbox Library Manager
 
-> **Community fork (1.7.15)** of [lirrik/steamgriddb-xbox](https://github.com/lirrik/steamgriddb-xbox) with fixes for games going missing from the list and artwork changes not sticking, plus extra square artwork sources.
+One Xbox Game Bar widget with three tabs:
+
+- **Library:** covers for every game in the Xbox app, adding games it misses, and removing several at once.
+- **OptiHelper:** borderless, Lossless Scaling, and OptiScaler (upscaler, frame generation, anti-lag, stats overlay) for the game you are playing. Every setting says whether it is active or waits for a game restart. OptiScaler stays out of games with anti-cheat.
+- **Task Manager:** what uses your CPU, GPU, RAM and VRAM, and a way to end it.
+
+It was called **SteamGridDB (Community)** before version 2. Your settings and covers carry over, and the widget updates itself as before.
+
+> **Community fork** of [lirrik/steamgriddb-xbox](https://github.com/lirrik/steamgriddb-xbox) (SteamGridDB for Xbox) with fixes for games going missing from the list and artwork changes not sticking, plus extra square artwork sources.
 >
 > **Fixed**
 > - **Games missing or a different number found on every refresh** ([upstream #7](https://github.com/lirrik/steamgriddb-xbox/issues/7)): one unreadable manifest entry or locked image used to silently drop every remaining game from that store. Each entry is now handled on its own, manifests are re-read if the Xbox app is mid-write, and refreshes can no longer overlap.
@@ -20,7 +28,7 @@
 >   - The Xbox app is restarted while its library is updated, because it would save over the change otherwise, and the previous library file is backed up first. The custom library format follows [xbox-rom-manager](https://github.com/izzyjade06/xbox-rom-manager). It is not officially documented, so future Xbox app updates may change it.
 > - **Edit artwork for custom games** (games and apps added in the Xbox app or by this widget): every custom game gets an Edit button, using the closest SteamGridDB match for its name plus store art. Custom games with no image get a cover created for them.
 > - **Custom apps** from the Xbox app's new Apps tab (apps you added with +) are listed on their own Apps tab (next to Games), and their icons can be changed the same way. For apps no artwork site knows (Task Manager, driver tools...), the widget builds a cover from the app's own icon on your PC, centred on a dark or colour-matched tile like the Xbox app's built-in launchers. The built-in launcher tiles on that tab (Steam, Battle.net, EA app, Epic, GOG, Ubisoft Connect, Edge) ship inside the Xbox app itself and can't be changed.
-> - **Built-in updater:** when a newer release exists, an *Update* button appears in the widget; one click downloads and installs it.
+> - **Built-in updater:** when a newer release exists, an *Update* button appears at the top of the widget, whichever tab is open; one click downloads and installs it.
 > - **Xbox app 2701 cover names:** supports the new `_v2` cover files and moves covers you had already customised over to them.
 > - **New Steam installs** show up in the widget before the Xbox app lists them, so their covers can be set in advance.
 > - **Use your own image** for any game, from a link or (where Game Bar allows it) an image file on your PC. Use **Search another name** if the closest match is the wrong game.
@@ -43,8 +51,8 @@
 > The installer asks for administrator permission **once** to trust the package's signing certificate, then installs the widget and anything it needs. Run it again any time to update; updates don't need the admin prompt.
 >
 > **After installing:**
-> 1. Turn on **SteamGridDB for Xbox (Community)** under *Settings > Privacy & security > File system* (the installer opens this page).
-> 2. Open Game Bar (**Win+G**), open the widget menu and pick **SteamGridDB (Community)**.
+> 1. Turn on **Xbox Library Manager** under *Settings > Privacy & security > File system* (the installer opens this page).
+> 2. Open Game Bar (**Win+G**), open the widget menu and pick **Xbox Library Manager**.
 > 3. Click the gear icon and paste your free [SteamGridDB API key](https://www.steamgriddb.com/profile/preferences/api).
 >
 > This build is standalone: you don't need the Microsoft Store version. If you have it, you can keep it or uninstall it.

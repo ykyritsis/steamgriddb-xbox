@@ -8,9 +8,9 @@
     <TargetFramework>net48</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <AssemblyName>LoadoutHelper</AssemblyName>
-    <RootNamespace>Loadout</RootNamespace>
-    <StartupObject>Loadout.Entry</StartupObject>
+    <AssemblyName>LibraryManagerHelper</AssemblyName>
+    <RootNamespace>LibraryManager</RootNamespace>
+    <StartupObject>LibraryManager.Entry</StartupObject>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

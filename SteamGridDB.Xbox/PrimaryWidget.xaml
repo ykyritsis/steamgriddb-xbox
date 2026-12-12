@@ -90,20 +90,6 @@
                         </Button.Flyout>
                     </Button>
                 </StackPanel>
-                <!--  Shown when a newer release is available  -->
-                <Button
-                    x:Name="UpdateButton"
-                    Grid.Row="1"
-                    Grid.ColumnSpan="2"
-                    Margin="0,10,4,0"
-                    HorizontalAlignment="Stretch"
-                    Background="{StaticResource AccentRow}"
-                    Click="UpdateButton_Click"
-                    Style="{StaticResource SecondaryButton}"
-                    ToolTipService.ToolTip="Download and install the new version"
-                    Visibility="Collapsed">
-                    <TextBlock x:Name="UpdateButtonText" FontSize="13" Text="Update" />
-                </Button>
             </Grid>
 
             <!--  Filter and sort, for the Games and Apps tabs  -->
@@ -182,7 +168,7 @@
                     <TextBlock
                         HorizontalAlignment="Center"
                         Foreground="{StaticResource Muted}"
-                        Text="Please grant file system access to Loadout to view your Xbox app library (Settings &gt; Privacy &amp; security &gt; File system &gt; Let apps access your file system)"
+                        Text="Please grant file system access to Xbox Library Manager to view your Xbox app library (Settings &gt; Privacy &amp; security &gt; File system &gt; Let apps access your file system)"
                         TextAlignment="Center"
                         TextWrapping="Wrap" />
                 </StackPanel>

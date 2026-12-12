@@ -264,8 +264,8 @@ namespace OptiHelper.Companion
         {
             var r = Record(folder);
             if (r == null) return "saved";
-            var oldUp = r.Upscaler; var oldFg = r.FrameGen; var oldStats = r.Stats; var oldOverlay = r.Overlay; var oldLatency = r.Latency;
-            var oldInput = r.FgInput; var oldHud = r.HudFix;
+            var before = Chosen(r);
+            var oldUp = r.Upscaler; var oldFg = r.FrameGen; var oldStats = r.Stats; var oldOverlay = r.Overlay;
             if (overlay != null) r.Overlay = overlay;
             if (latency != null)
             {
@@ -284,15 +284,16 @@ namespace OptiHelper.Companion
             PlacePlugin(r);   // a running game picks it up on its next launch
             var live = running ? LiveLink.Status(folder) : null;
             var cmds = new List<string>();
-            var needsRestart = false;
+            if (r.InUse == null) r.InUse = before;
+            var used = r.InUse;
             if (LiveLink.Ready(live))
             {
                 if (upscaler != null && upscaler != oldUp)
                 {
                     var code = Backend(upscaler, LiveLink.Api(live));
-                    if (code == null) needsRestart = true;   // "auto" is decided at launch
-                    else
+                    if (code != null)   // "auto" is decided at launch
                     {
+                        used.Upscaler = upscaler;
                         var major = FfxMajor(upscaler);
                         if (major != null)
                         {
@@ -308,28 +309,58 @@ namespace OptiHelper.Companion
                 {
                     // Frame generation can be switched on and off live, but its kind (FSR or XeSS) is picked at launch.
                     var launchedWith = r.LaunchFg ?? "off";
-                    if (frameGen == "off") cmds.Add("set FGEnabled bool 0");
-                    else if (launchedWith == frameGen) cmds.Add("set FGEnabled bool 1");
-                    else needsRestart = true;
+                    if (frameGen == "off") { cmds.Add("set FGEnabled bool 0"); used.FrameGen = "off"; }
+                    else if (launchedWith == frameGen) { cmds.Add("set FGEnabled bool 1"); used.FrameGen = frameGen; }
                 }
                 if (stats != null && stats != oldStats)
                 {
                     cmds.Add("set ShowFps bool " + (stats == "off" ? "0" : "1"));
                     if (stats != "off") cmds.Add("set FpsOverlayType i32 " + StatsType(stats));
+                    used.Stats = stats;
                 }
-                if (overlay != null && overlay != oldOverlay) cmds.Add("set FpsScale f32 " + overlay);
-                if (r.FgMulti != oldMulti) cmds.Add("set FGXeFGInterpolationCount i32 " + (r.FgMulti - 1));
+                if (overlay != null && overlay != oldOverlay) { cmds.Add("set FpsScale f32 " + overlay); used.Overlay = overlay; }
+                if (r.FgMulti != oldMulti) { cmds.Add("set FGXeFGInterpolationCount i32 " + (r.FgMulti - 1)); used.FgMulti = r.FgMulti; }
                 if (cmds.Count > 0) r.LiveSeq = LiveLink.Send(folder, cmds);
             }
-            else if (running && (latency == null || frameGen != null)) needsRestart = true;
             // The latency method changes live: fakenvapi re-reads its ini (written by Apply below).
-            var latencyLive = running && latency != null && latency != oldLatency && File.Exists(Path.Combine(folder, "fakenvapi.log"));
-            // The frame gen input and the HUD fix are set up when the game starts (OptiScaler reads them at launch).
-            if ((fgInput != null && fgInput != oldInput) || (hudFix != null && hudFix != oldHud)) needsRestart = true;
-            if (needsRestart) r.Changed = Json.Now();
+            if (running && latency != null && File.Exists(Path.Combine(folder, "fakenvapi.log"))) used.Latency = latency;
+            // The frame gen input and the HUD fix stay as they were: OptiScaler reads them when the game starts.
             Save(r);
             Apply(r);
-            return needsRestart ? "restart" : cmds.Count > 0 || latencyLive ? "live" : "saved";
+            if (!running) return "saved";
+            var waiting = NeedsRestart(r, Scanner.Gpu());
+            var waits = upscaler != null && waiting.Contains("upscaler") || frameGen != null && waiting.Contains("frameGen") || fgMulti > 0 && waiting.Contains("fgMulti")
+                || fgInput != null && waiting.Contains("fgInput") || hudFix != null && waiting.Contains("hudFix") || latency != null && waiting.Contains("latency")
+                || stats != null && waiting.Contains("stats") || overlay != null && waiting.Contains("overlay");
+            return waits ? "restart" : "live";
+        }
+
+        private static UsedSettings Chosen(InstallRecord r)
+        {
+            return new UsedSettings { Upscaler = r.Upscaler, FrameGen = r.FrameGen, FgMulti = r.FgMulti, FgInput = r.FgInput, HudFix = r.HudFix, Latency = r.Latency, Stats = r.Stats, Overlay = r.Overlay };
+        }
+
+        /// <summary>
+        /// The chosen settings the running game has not got. Putting a setting back takes it off this list again, and
+        /// frame generation's own settings only count while frame generation is on.
+        /// </summary>
+        public static List<string> NeedsRestart(InstallRecord r, string gpu)
+        {
+            var list = new List<string>();
+            var u = r == null ? null : r.InUse;
+            if (u == null) return list;
+            if ((r.Upscaler ?? "auto") != (u.Upscaler ?? "auto")) list.Add("upscaler");
+            if ((r.FrameGen ?? "off") != (u.FrameGen ?? "off")) list.Add("frameGen");
+            if ((r.FrameGen ?? "off") != "off")
+            {
+                if (Math.Max(2, r.FgMulti) != Math.Max(2, u.FgMulti)) list.Add("fgMulti");
+                if ((r.FgInput ?? "upscaler") != (u.FgInput ?? "upscaler")) list.Add("fgInput");
+                if ((r.HudFix ?? "on") != (u.HudFix ?? "on")) list.Add("hudFix");
+            }
+            if (LatencyOf(r.Latency, r.FrameGen, gpu) != LatencyOf(u.Latency, u.FrameGen, gpu)) list.Add("latency");
+            if ((r.Stats ?? "off") != (u.Stats ?? "off")) list.Add("stats");
+            if ((r.Overlay ?? "2") != (u.Overlay ?? "2")) list.Add("overlay");
+            return list;
         }
 
         /// <summary>Brings an install made by an older OptiHelper up to date (live plugin, ini values). Game closed only.</summary>
@@ -349,6 +380,7 @@ namespace OptiHelper.Companion
             if (r == null || r.LaunchedAt == ms) return;
             r.LaunchedAt = ms;
             r.LaunchFg = r.FrameGen ?? "off";
+            r.InUse = Chosen(r);
             Save(r);
         }
 
@@ -363,7 +395,7 @@ namespace OptiHelper.Companion
             var loaded = Loaded(Path.Combine(r.Folder, r.Proxy));
             if (loaded == false) return "notloaded";
             var startedMs = new DateTimeOffset(started).ToUnixTimeMilliseconds();
-            if (r.Changed > startedMs + 5000) return "restart";
+            if (r.LaunchedAt == startedMs && NeedsRestart(r, Scanner.Gpu()).Count > 0) return "restart";
             var live = LiveLink.Status(r.Folder);
             if (r.LiveSeq > startedMs && LiveLink.Ready(live) && LiveLink.Applied(live) < r.LiveSeq) return "applying";
             return "active";
@@ -389,7 +421,7 @@ namespace OptiHelper.Companion
             return want != null && now.Length > 0 && now != want;
         }
 
-        /// <summary>The stats overlay as the game reports it right now (off, fps, simple, detailed), or null when unknown.</summary>
+        /// <summary>The stats overlay as the game reports it right now (off, fps, simple, detailed, latency), or null when unknown.</summary>
         public static string LiveStats(string folder)
         {
             var live = LiveLink.Status(folder);
@@ -399,7 +431,8 @@ namespace OptiHelper.Companion
             {
                 case "0": return "fps";
                 case "1": return "simple";
-                case "2": case "3": case "4": case "5": case "6": return "detailed";
+                case "2": case "3": case "4": case "5": return "detailed";
+                case "6": return "latency";
                 default: return null;
             }
         }
@@ -427,7 +460,7 @@ namespace OptiHelper.Companion
             switch (choice) { case "fsr4": case "fsr4lite": return "4"; case "fsr31": case "ffx": return "3"; case "fsr2": return "2"; default: return null; }
         }
 
-        private static string StatsType(string stats) { return stats == "simple" ? "1" : stats == "fps" ? "0" : "2"; }
+        private static string StatsType(string stats) { return stats == "simple" ? "1" : stats == "fps" ? "0" : stats == "latency" ? "6" : "2"; }
 
         /// <summary>Puts the live plugin in the game's plugins folder. Safe while the game runs: OptiScaler only loads
         /// plugins when the game starts, so a running game picks it up on its next launch.</summary>
@@ -514,12 +547,14 @@ namespace OptiHelper.Companion
         }
 
         /// <summary>The latency choice in today's terms: older versions offered "reflexon", the best method forced on.</summary>
-        public static string LatencyOf(InstallRecord r, string gpu)
+        public static string LatencyOf(InstallRecord r, string gpu) { return LatencyOf(r.Latency, r.FrameGen, gpu); }
+
+        private static string LatencyOf(string latency, string frameGen, string gpu)
         {
-            var l = r.Latency ?? "game";
+            var l = latency ?? "game";
             if (l == "reflexon") l = gpu == "intel" ? "xell" : "antilag2";
             // XeSS frame generation brings XeLL with it, whatever was chosen before.
-            return r.FrameGen == "xefg" ? "xell" : l == "xell" && gpu != "intel" ? "antilag2" : l;
+            return frameGen == "xefg" ? "xell" : l == "xell" && gpu != "intel" ? "antilag2" : l;
         }
 
         /// <summary>

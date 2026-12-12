@@ -1767,6 +1767,18 @@ static void DiscoverStateExtras() {
                          g_ffxUpscalerNames, &g_ffxUpscalerCount);
 }
 
+/** dst = dir + "\\" + leaf, truncating rather than overflowing. */
+static void JoinPath(wchar_t* dst, const wchar_t* dir, const wchar_t* leaf) {
+    size_t i = 0;
+    while (dir[i] && i < MAX_PATH - 2) { dst[i] = dir[i]; i++; }
+    if (i && dst[i - 1] != L'\\' && i < MAX_PATH - 2) dst[i++] = L'\\';
+    size_t j = 0;
+    while (leaf[j] && i < MAX_PATH - 1) dst[i++] = leaf[j++];
+    dst[i] = 0;
+}
+
+#include "overlay.h"
+
 /** Poll ticks between status rewrites; the loop sleeps 200ms per tick. */
 #define HEARTBEAT_TICKS 20  /* ~1s at the 50 ms loop */
 
@@ -1780,6 +1792,8 @@ static DWORD WINAPI Worker(LPVOID) {
     // Say we exist before doing anything slow, so "did OptiScaler load it at
     // all?" is answerable without waiting for discovery to finish or fail.
     WriteStatus("loaded");
+    // The overlay is patched first, long before OptiScaler draws its first frame.
+    if (HMODULE early = FindOptiScalerModule()) PatchOverlay(early);
     // Let OptiScaler finish its own startup, and let the loader lock go, before
     // walking module memory.
     Sleep(3000);
@@ -1812,6 +1826,7 @@ static DWORD WINAPI Worker(LPVOID) {
         DiscoverStateExtras();
         if (g_config && g_state.base && g_backends.table) break;
         WriteStatus("searching");
+        UpdateAntiLag();
         Sleep(1000);
     }
 
@@ -1866,6 +1881,7 @@ static DWORD WINAPI Worker(LPVOID) {
         // Each of these two slots holds one frame's interval, so they are read
         // at the loop's own rate and smoothed, not sampled once every heartbeat.
         SampleFrameTimes();
+        UpdateAntiLag();
 
         WIN32_FILE_ATTRIBUTE_DATA info;
         if (GetFileAttributesExW(g_cmdPath, GetFileExInfoStandard, &info)) {
@@ -1885,16 +1901,6 @@ static DWORD WINAPI Worker(LPVOID) {
 }
 
 // ------------------------------------------------------------------ exports --
-
-/** dst = dir + "\\" + leaf, truncating rather than overflowing. */
-static void JoinPath(wchar_t* dst, const wchar_t* dir, const wchar_t* leaf) {
-    size_t i = 0;
-    while (dir[i] && i < MAX_PATH - 2) { dst[i] = dir[i]; i++; }
-    if (i && dst[i - 1] != L'\\' && i < MAX_PATH - 2) dst[i++] = L'\\';
-    size_t j = 0;
-    while (leaf[j] && i < MAX_PATH - 1) dst[i++] = leaf[j++];
-    dst[i] = 0;
-}
 
 static void SetUpPaths(HMODULE self) {
     wchar_t path[MAX_PATH];

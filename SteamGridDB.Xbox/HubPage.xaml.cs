@@ -69,6 +69,7 @@ namespace SteamGridDB.Xbox
 
             string last = ApplicationData.Current.LocalSettings.Values[tabSetting] as string;
             Open(tabs.FirstOrDefault(t => t.Key == last) ?? tabs[0]);
+            StartUpdateChecks();
 
             // Borderless and Lossless Scaling are applied by OptiHelper's helper as games start, so bring it up with the
             // widget for people who use OptiHelper. Others never have it running.

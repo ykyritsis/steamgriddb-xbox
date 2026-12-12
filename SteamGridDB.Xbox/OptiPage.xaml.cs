@@ -38,7 +38,7 @@ namespace SteamGridDB.Xbox
             public Brush Off, Lit;         // background when off and on
             public Button Button;
             public Ellipse Dot;
-            public TextBlock Title, Value;
+            public TextBlock Title, Value, State;
             public FontIcon Glyph;
             public MenuFlyout Menu;
             public List<(string Value, string Text, ToggleMenuFlyoutItem Item)> Choices = new List<(string, string, ToggleMenuFlyoutItem)>();
@@ -66,10 +66,13 @@ namespace SteamGridDB.Xbox
                 Button.Background = on ? Lit : Off;
             }
 
-            public void SetDot(SolidColorBrush color)
+            /// <summary>The light in the corner, and what it means in a word or two.</summary>
+            public void SetDot(SolidColorBrush color, string state = "")
             {
                 Dot.Visibility = color == null ? Visibility.Collapsed : Visibility.Visible;
-                if (color != null) Dot.Fill = color;
+                if (color != null) { Dot.Fill = color; State.Foreground = color; }
+                State.Text = color == null ? "" : state;
+                Windows.UI.Xaml.Automation.AutomationProperties.SetHelpText(Button, (Value.Text + " " + State.Text).Trim());
             }
         }
 
@@ -90,9 +93,13 @@ namespace SteamGridDB.Xbox
             t.Dot = new Ellipse { Width = 8, Height = 8, Fill = Grey, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             t.Title = new TextBlock { Text = title, FontSize = 12, Foreground = MutedText, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 8, 0, 0) };
             t.Value = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = White, TextTrimming = TextTrimming.CharacterEllipsis };
+            t.State = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            var light = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
+            light.Children.Add(t.State);
+            light.Children.Add(t.Dot);
             var top = new Grid();
             top.Children.Add(t.Glyph);
-            top.Children.Add(t.Dot);
+            top.Children.Add(light);
             var body = new StackPanel();
             body.Children.Add(top);
             body.Children.Add(t.Title);
@@ -134,7 +141,7 @@ namespace SteamGridDB.Xbox
                 t.HoldUntil = DateTime.UtcNow.AddSeconds(4);
                 onPick?.Invoke(value);
             };
-            t.Menu.Items.Add(item);
+            t.Menu.Items.Insert(t.Choices.Count, item);
             t.Choices.Add((value, label, item));
         }
 
@@ -178,8 +185,15 @@ namespace SteamGridDB.Xbox
                 t.HoldUntil = DateTime.UtcNow.AddSeconds(4);
                 onPick?.Invoke(value);
             };
-            t.Menu.Items.Add(item);
+            t.Menu.Items.Insert(t.Choices.Count, item);
             t.Choices.Add((value, text, item));
+        }
+
+        /// <summary>The last line of a tile's dropdown: whether a choice works right away or waits for a restart.</summary>
+        private static void AddNote(Tile t, string text)
+        {
+            t.Menu.Items.Add(new MenuFlyoutSeparator());
+            t.Menu.Items.Add(new MenuFlyoutItem { Text = text, IsEnabled = false });
         }
 
         private static void SetName(UIElement e, string name) => Windows.UI.Xaml.Automation.AutomationProperties.SetName(e, name);
@@ -260,7 +274,7 @@ namespace SteamGridDB.Xbox
                 ("on", "On", "stops menus and HUD from ghosting in frame gen. Turn off if the game crashes."),
                 ("off", "Off", "no fix. HUD may ghost or smear when frame gen is on."),
             }, v => CompanionLink.Send("set", r => r["hudFix"] = JsonValue.CreateStringValue(v)));
-            stats = MakeTile("", "Stats overlay", choices: new[] { ("off", "Off"), ("fps", "FPS"), ("simple", "FPS + frame time"), ("detailed", "Detailed") },
+            stats = MakeTile("", "Stats overlay", choices: new[] { ("off", "Off"), ("fps", "FPS"), ("simple", "FPS + frame time"), ("detailed", "Detailed"), ("latency", "Detailed + anti-lag timing") },
                 onPick: v => CompanionLink.Send("set", r => r["stats"] = JsonValue.CreateStringValue(v)));
             overlay = MakeTile("\uE8E9", "Overlay size", choices: new[] { ("1", "1x"), ("1.5", "1.5x"), ("2", "2x (max)") },
                 onPick: v => CompanionLink.Send("set", r => r["overlay"] = JsonValue.CreateStringValue(v)));
@@ -292,6 +306,13 @@ namespace SteamGridDB.Xbox
             lsPerf = MakeTile("", "Performance mode", onTap: () => ToggleLs(lsPerf, "perf", "PERFORMANCE", "BALANCED"));
             lsSync = MakeTile("\uE895", "Sync", choices: new[] { ("OFF", "Off"), ("DEFAULT", "Default"), ("VSYNC1", "V-Sync") }, onPick: v => SendLs("sync", v));
             lsCapture = MakeTile("", "Capture", choices: new[] { ("DXGI", "DXGI"), ("WGC", "WGC") }, onPick: v => SendLs("capture", v));
+
+            foreach (var (tile, when) in new[]
+            {
+                (upscaler, "Changes right away. Auto: after a game restart"), (frameGen, "On and off right away. Another type: after a game restart"), (fgMulti, "Changes right away"),
+                (fgInput, "Changes after a game restart"), (hudFix, "Changes after a game restart"), (latency, "Changes right away. To or from XeLL: after a game restart"),
+                (stats, "Changes right away. Also shows the anti-lag method in use"), (overlay, "Changes right away")
+            }) AddNote(tile, when);
 
             optiTiles = new List<Tile> { upscaler, frameGen, fgMulti, fgInput, hudFix, latency, stats, overlay, install };
             lsTiles = new List<Tile> { lsOn, lsFrameGen, lsTarget, lsScaling, lsSharp, lsFlow, lsFit, lsFps, lsPerf, lsSync, lsCapture };
@@ -441,8 +462,12 @@ namespace SteamGridDB.Xbox
             var note = CompanionLink.Str(game, "borderlessNote");
             borderless.SetOn(CompanionLink.Bool(game, "borderless"));
             borderless.Button.IsEnabled = running;
-            borderless.SetDot(!borderless.On ? Grey : !running ? Orange : window == "borderless" || window == "fullscreen" ? Green : !string.IsNullOrEmpty(note) ? Red : Orange);
             if (!string.IsNullOrEmpty(note) && !borderless.Held) borderless.Value.Text = "Can't apply";
+            if (!borderless.On) borderless.SetDot(Grey);
+            else if (!running) borderless.SetDot(Grey, "Next launch");
+            else if (window == "borderless" || window == "fullscreen") borderless.SetDot(Green, "Active");
+            else if (!string.IsNullOrEmpty(note)) borderless.SetDot(Red, "Not working");
+            else borderless.SetDot(Orange, "Applying");
 
             // ---- OptiScaler
             var antiCheat = Names(CompanionLink.Arr(game, "antiCheat"));
@@ -480,36 +505,39 @@ namespace SteamGridDB.Xbox
             var multi = ((int)CompanionLink.Num(game, "fgMulti")).ToString();
             fgMulti.SetChoice(MultiWhyNot(multi, gpuKind, fgKind, multiMax) == null && multi != "0" ? multi : "2");
             latency.SetChoice(CompanionLink.Str(game, "latency") ?? "game");
-            var optiDot = live == "active" ? Green : installed && running ? Orange : Grey;
-            foreach (var t in new[] { upscaler, frameGen, fgMulti, fgInput, hudFix, stats, overlay, latency }) { t.Visible = canUpscale || installed; t.SetDot(installed ? optiDot : null); }
-            if (CompanionLink.Bool(game, "liveUpscalerPending") && running && CompanionLink.Bool(game, "liveLink"))
+            // Every tile says where its setting stands: in use, waiting for a restart, or on its way. With the game closed
+            // the line above the tiles says it once for all of them.
+            var waiting = Names(CompanionLink.Arr(game, "needsRestart"));
+            var loaded = installed && running && live != "notloaded";
+            foreach (var (t, key) in new[] { (upscaler, "upscaler"), (frameGen, "frameGen"), (fgMulti, "fgMulti"), (fgInput, "fgInput"), (hudFix, "hudFix"), (stats, "stats"), (overlay, "overlay"), (latency, "latency") })
             {
-                upscaler.Value.Text = (upscaler.Choices.FirstOrDefault(c => c.Value == (CompanionLink.Str(game, "upscaler") ?? "")).Text ?? "Auto") + "  (switching...)";
-                upscaler.SetDot(Orange);
+                t.Visible = canUpscale || installed;
+                if (!loaded) t.SetDot(null);
+                else if (waiting.Contains(key)) t.SetDot(Orange, "Restart game");
+                else if (t.Held && live == "applying") t.SetDot(Orange, "Switching");
+                else if (t.Current == "off" || t.Current == "reflexoff" || ((t == fgInput || t == hudFix || t == fgMulti) && fgKind == "off") || (t == overlay && stats.Current == "off")) t.SetDot(Grey);
+                else t.SetDot(Green, "Active");
             }
-            // fakenvapi says which method it is really using: show that, and flag a choice the game has not picked up.
+            if (loaded && liveLink && !waiting.Contains("upscaler") && CompanionLink.Bool(game, "liveUpscalerPending")) upscaler.SetDot(Orange, "Switching");
+            // fakenvapi says which method it is really using, the plugin which overlay is on screen.
             var method = CompanionLink.Str(game, "liveLatency");
-            if (running && installed && method != null && !latency.Held)
+            var needsReflex = false;
+            if (loaded && method != null && !latency.Held && !waiting.Contains("latency"))
             {
                 var chosen = latency.Current;
-                if (method == "") { if (chosen != "game" && chosen != "reflexoff") { latency.Value.Text += "  (turn on Reflex in the game)"; latency.SetDot(Orange); } }
-                else if (chosen == "game") latency.Value.Text = "Game's setting  ·  " + LatencyName(method);
-                else if (chosen != "reflexoff" && chosen != method) { latency.Value.Text = LatencyName(chosen) + "  (now " + LatencyName(method) + ")"; latency.SetDot(Orange); }
-                else latency.SetDot(Green);
+                if (method == "") { if (chosen != "reflexoff") { latency.SetDot(Orange, "Needs Reflex"); needsReflex = chosen != "game"; if (chosen == "game") latency.SetDot(Grey); } }
+                else if (chosen == "game") latency.Value.Text = "Game's setting (" + LatencyName(method) + ")";
+                else if (chosen != "reflexoff" && chosen != method) latency.SetDot(Orange, "Using " + LatencyName(method));
             }
-            // The game reports the overlay it is actually showing: flag a choice it has not picked up yet.
-            var wanted = CompanionLink.Str(game, "stats") ?? "off";
             var shownInGame = CompanionLink.Str(game, "liveStats");
-            if (running && liveLink && shownInGame != null)
-            {
-                if (shownInGame != wanted && !stats.Held)
-                {
-                    var label = stats.Choices.FirstOrDefault(c => c.Value == wanted).Text ?? wanted;
-                    stats.Value.Text = label + "  (not in game yet)";
-                    stats.SetDot(Orange);
-                }
-                else if (shownInGame == wanted) stats.SetDot(Green);
-            }
+            if (loaded && liveLink && shownInGame != null && !stats.Held && !waiting.Contains("stats") && shownInGame != (CompanionLink.Str(game, "stats") ?? "off")) stats.SetDot(Orange, "Changed in game");
+
+            var notes = new List<string>();
+            if (installed && running && live == "notloaded") notes.Add("Restart the game once to load OptiScaler. After that, most changes happen while you play.");
+            else if (loaded && waiting.Count > 0) notes.Add("Restart the game to use: " + string.Join(", ", optiTiles.Where(x => x.Visible && waiting.Contains(KeyOf(x))).Select(x => x.Title.Text)));
+            if (needsReflex) notes.Add("Anti-lag is waiting: turn on Reflex in the game's own settings.");
+            RestartBanner.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            RestartText.Text = string.Join("\n", notes);
             frameGen.Visible = (canUpscale || installed) && CompanionLink.Bool(game, "canFrameGen");
             // The input and HUD fix only matter with frame gen, so they follow the frame gen tile.
             fgInput.Visible = frameGen.Visible;
@@ -531,11 +559,11 @@ namespace SteamGridDB.Xbox
             else if (pending == "install") Status(OptiDot, OptiStatus, Orange, "Installs when the game closes");
             else if (pending == "remove") Status(OptiDot, OptiStatus, Orange, "Comes out when the game closes");
             else if (!installed) Status(OptiDot, OptiStatus, Grey, tech.Count == 0 ? "No DLSS, FSR or XeSS here" : "Not installed");
-            else if (!running) Status(OptiDot, OptiStatus, Green, "Ready for the next launch");
-            else if (live == "notloaded") Status(OptiDot, OptiStatus, Orange, "Loads on the game's next launch");
-            else if (live == "restart") Status(OptiDot, OptiStatus, Orange, "Restart the game for that change");
+            else if (!running) Status(OptiDot, OptiStatus, Green, "Ready. Starts with the game");
+            else if (live == "notloaded") Status(OptiDot, OptiStatus, Orange, "Restart the game once");
+            else if (live == "restart") Status(OptiDot, OptiStatus, Orange, "Restart needed");
             else if (live == "applying") Status(OptiDot, OptiStatus, Orange, "Switching...");
-            else Status(OptiDot, OptiStatus, Green, liveLink ? "Active, switches live" : "Active");
+            else Status(OptiDot, OptiStatus, Green, "Active");
 
             // ---- Lossless Scaling
             var ls = CompanionLink.Obj(game, "lossless");
@@ -562,7 +590,7 @@ namespace SteamGridDB.Xbox
             lsSharp.Visible = shown && scaling != "Off" && scaling != "Integer" && scaling != "Nearest";
             lsOn.Visible = lsInstalled;
             var lsActive = CompanionLink.Bool(ls, "active");
-            lsOn.SetDot(!lsOn.On ? Grey : lsActive ? Green : Orange);
+            lsOn.SetDot(!lsOn.On ? Grey : lsActive ? Green : Orange, !lsOn.On ? "" : lsActive ? "Active" : "Waiting");
             Arrange(LsTiles, lsTiles);
 
             if (!lsInstalled) Status(LsDot, LsStatus, Red, "Not installed (sold on Steam)");
@@ -574,6 +602,9 @@ namespace SteamGridDB.Xbox
             else if (!CompanionLink.Bool(ls, "running")) Status(LsDot, LsStatus, Red, "Lossless Scaling is not running");
             else Status(LsDot, LsStatus, Orange, "Starts when the game is in front");
         }
+
+        private string KeyOf(Tile t) => t == upscaler ? "upscaler" : t == frameGen ? "frameGen" : t == fgMulti ? "fgMulti" : t == fgInput ? "fgInput" : t == hudFix ? "hudFix"
+            : t == latency ? "latency" : t == stats ? "stats" : t == overlay ? "overlay" : "";
 
         private static void Status(Ellipse dot, TextBlock text, SolidColorBrush color, string what) { dot.Fill = color; text.Text = what; }
 
