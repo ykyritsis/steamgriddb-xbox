@@ -1,9 +1,9 @@
-param([string]$Msix, [string]$Folder = 'C:\Dev\installed\LibraryManagerTest', [switch]$Remove, [string]$Version)
+param([string]$Msix, [string]$Folder = 'C:\Dev\installed\LibraryManagerTest', [switch]$Remove, [switch]$Keep, [string]$Version)
 # A throwaway side-by-side copy for UI checks: own identity, no Game Bar entry. Never touches the installed widget.
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 # Only ever the test copy: matched on its fixed folder, never on what Windows reports (that can be empty)
 Get-Process SteamGridDB.Xbox, LibraryManagerHelper -ErrorAction SilentlyContinue | Where-Object { $_.Path -like 'C:\Dev\installed\LibraryManagerTest\*' } | Stop-Process -Force
-if ($Remove -or (Get-AppxPackage LibraryManager.Test)) { Get-AppxPackage LibraryManager.Test | Remove-AppxPackage }
+if ($Remove -or -not $Keep -and (Get-AppxPackage LibraryManager.Test)) { Get-AppxPackage LibraryManager.Test | Remove-AppxPackage }
 if ($Remove) { Get-AppxPackage LibraryManager.Test | Remove-AppxPackage; Remove-Item $Folder -Recurse -Force -ErrorAction SilentlyContinue; 'removed'; return }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $target = Join-Path $Folder (Get-Date -Format 'HHmmss')

@@ -228,9 +228,9 @@ namespace SteamGridDB.Xbox
 
                 string looked = await LookAfterCoversAsync();
 
-                if (looked != null)
+                if (movedCovers == 0 || looked != null)
                 {
-                    StatusText.Text = $"{status}. {looked}";
+                    StatusText.Text = looked == null ? status : $"{status}. {looked}";
                 }
 
                 await WatchManifestsAsync(thirdPartyFolder);
