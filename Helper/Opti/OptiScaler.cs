@@ -207,7 +207,7 @@ namespace OptiHelper.Companion
             if (other != null) return "This game already has OptiScaler from another tool (" + other + "). Remove that first: two copies crash the game";
             var version = Cached;
             if (version == null) return "OptiScaler is not downloaded yet";
-            var ac = AntiCheat.InFolder(root);
+            var ac = AntiCheat.InFolder(root, fresh: true);
             if (ac.Count > 0) return "Not installed: " + string.Join(", ", ac) + " would flag it";
             if (!Scanner.Upscalers(root).Any(t => t == "DLSS" || t == "XeSS" || t.StartsWith("FSR"))) return "This game has no DLSS, FSR or XeSS for OptiScaler to use";
             var src = Path.Combine(VersionsDir, version);

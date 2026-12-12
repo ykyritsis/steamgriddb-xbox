@@ -98,7 +98,7 @@ namespace OptiHelper.Companion
         {
             var r = Record(folder);
             if (r == null) return "OptiScaler is not installed in this game";
-            var ac = AntiCheat.InFolder(root);
+            var ac = AntiCheat.InFolder(root, fresh: true);
             if (ac.Count > 0) return "Not repaired: the game now has " + string.Join(", ", ac) + ", which would flag it. Remove OptiScaler instead";
             if (Loaded(Path.Combine(folder, r.Proxy)) == true) return "locked";
             var version = r.Version != null && File.Exists(Path.Combine(VersionsDir, r.Version, ".ready")) ? r.Version : Cached;

@@ -158,10 +158,12 @@ namespace OptiHelper.Companion
 
         private static readonly ConcurrentDictionary<string, Tuple<List<string>, DateTime>> Cache = new ConcurrentDictionary<string, Tuple<List<string>, DateTime>>(StringComparer.OrdinalIgnoreCase);
 
-        public static List<string> InFolder(string root)
+        /// <summary>The anti-cheats in a game's folder. Always ask for a fresh look before placing files: an update may
+        /// have brought one since the last answer.</summary>
+        public static List<string> InFolder(string root, bool fresh = false)
         {
             Tuple<List<string>, DateTime> hit;
-            if (Cache.TryGetValue(root, out hit) && DateTime.UtcNow - hit.Item2 < TimeSpan.FromMinutes(10)) return hit.Item1;
+            if (!fresh && Cache.TryGetValue(root, out hit) && DateTime.UtcNow - hit.Item2 < TimeSpan.FromMinutes(10)) return hit.Item1;
             var found = new List<string>();
             foreach (var e in Scanner.Entries(root, 4))
             {
