@@ -1,32 +1,46 @@
-﻿<Application
+<Application
     x:Class="SteamGridDB.Xbox.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:SteamGridDB.Xbox">
     <Application.Resources>
-        <!--  Xbox green instead of the Windows accent colour  -->
-        <Color x:Key="SystemAccentColor">#107C10</Color>
-        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#107C10" />
-        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#138A13" />
-        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#0C5F0C" />
-        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#107C10" />
-        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#138A13" />
-        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="#0C5F0C" />
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
 
-        <!--  Flat, borderless input boxes  -->
-        <SolidColorBrush x:Key="TextControlBackground" Color="#262626" />
-        <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#2E2E2E" />
-        <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#1B1B1B" />
-        <SolidColorBrush x:Key="TextControlBorderBrush" Color="#00000000" />
-        <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#00000000" />
-        <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#107C10" />
-        <SolidColorBrush x:Key="ComboBoxBackground" Color="#262626" />
-        <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#2E2E2E" />
-        <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#1B1B1B" />
-        <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#00000000" />
-        <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#00000000" />
-        <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#107C10" />
-        <Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
-        <Thickness x:Key="ComboBoxBorderThemeThickness">1</Thickness>
+            <!--  Windows' own controls in the widget's colours; Xbox green instead of the Windows accent  -->
+            <Color x:Key="SystemAccentColor">#107C10</Color>
+            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#107C10" />
+            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#138A13" />
+            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#0C5F0C" />
+            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#107C10" />
+            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#138A13" />
+            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="#0C5F0C" />
+
+            <SolidColorBrush x:Key="TextControlBackground" Color="#00000000" />
+            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#0FFFFFFF" />
+            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#1B1C1F" />
+            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="TextControlButtonForeground" Color="#9A9CA1" />
+            <SolidColorBrush x:Key="TextControlBorderBrush" Color="#4A4C52" />
+            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#6A6C73" />
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#6CCB6E" />
+            <SolidColorBrush x:Key="ComboBoxBackground" Color="#00000000" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#0FFFFFFF" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#1FFFFFFF" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#4A4C52" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#6A6C73" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#6A6C73" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#232428" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#4A4C52" />
+            <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#232428" />
+            <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#4A4C52" />
+            <SolidColorBrush x:Key="FlyoutPresenterBackground" Color="#232428" />
+            <Thickness x:Key="TextControlBorderThemeThickness">1</Thickness>
+            <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
+            <Thickness x:Key="ComboBoxBorderThemeThickness">1</Thickness>
+            <CornerRadius x:Key="OverlayCornerRadius">8</CornerRadius>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

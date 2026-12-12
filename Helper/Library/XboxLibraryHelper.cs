@@ -36,7 +36,7 @@ internal static class XboxLibraryHelper
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetCurrentPackageFamilyName(ref int length, StringBuilder name);
 
-    private static int Main(string[] args)
+    internal static int Start(string[] args)
     {
         string workFolder = null;
 

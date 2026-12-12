@@ -106,9 +106,21 @@
     </Compile>
     <Compile Include="Converters\InverseBooleanToVisibilityConverter.cs" />
     <Compile Include="Models\GridImageItem.cs" />
-    <Compile Include="MainPage.xaml.cs">
-      <DependentUpon>MainPage.xaml</DependentUpon>
+    <Compile Include="HubPage.xaml.cs">
+      <DependentUpon>HubPage.xaml</DependentUpon>
     </Compile>
+    <Compile Include="OptiPage.xaml.cs">
+      <DependentUpon>OptiPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="TasksPage.xaml.cs">
+      <DependentUpon>TasksPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="PrimaryWidget.Opti.cs">
+      <DependentUpon>PrimaryWidget.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Services\AgentLink.cs" />
+    <Compile Include="Services\CompanionLink.cs" />
+    <Compile Include="Services\Palette.cs" />
     <Compile Include="Models\GameEntry.cs" />
     <Compile Include="Models\GamePlatform.cs" />
     <Compile Include="PrimaryWidget.xaml.cs">
@@ -257,7 +269,19 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </ApplicationDefinition>
-    <Page Include="MainPage.xaml">
+    <Page Include="HubPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="OptiPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="TasksPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Theme.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
@@ -279,16 +303,23 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
-    <!-- FullTrustProcessLauncher, used to start the XboxLibraryHelper companion -->
+    <!-- FullTrustProcessLauncher, used to start the helper -->
     <SDKReference Include="WindowsDesktop, Version=$(TargetPlatformVersion)">
       <Name>Windows Desktop Extensions for the UWP</Name>
     </SDKReference>
-    <Content Include="XboxLibraryHelper\XboxLibraryHelper.exe" />
   </ItemGroup>
-  <!-- The companion is a tiny .NET Framework program; build it with the C# compiler included in Windows -->
-  <Target Name="BuildXboxLibraryHelper" BeforeTargets="BeforeBuild" Inputs="..\XboxLibraryHelper\XboxLibraryHelper.cs" Outputs="XboxLibraryHelper\XboxLibraryHelper.exe">
-    <MakeDir Directories="XboxLibraryHelper" />
-    <Exec Command="&quot;$(WINDIR)\Microsoft.NET\Framework64\v4.0.30319\csc.exe&quot; /nologo /optimize /target:winexe /platform:anycpu /out:XboxLibraryHelper\XboxLibraryHelper.exe ..\XboxLibraryHelper\XboxLibraryHelper.cs" />
+  <ItemGroup>
+    <!-- Built by the target below before every build -->
+    <Content Include="Helper\GameHubHelper.exe" />
+    <Content Include="Helper\GameHubHelper.exe.config" />
+    <Content Include="Helper\optihelper_live.asi" />
+  </ItemGroup>
+  <!-- The helper is a small .NET Framework 4.8 program (in every Windows), built with the .NET SDK -->
+  <Target Name="BuildHelper" BeforeTargets="BeforeBuild">
+    <Exec Command="dotnet build &quot;..\Helper\Helper.csproj&quot; -c Release -o &quot;$(MSBuildProjectDirectory)\Helper&quot; -nologo -v:q" />
+    <!-- The live plugin OptiScaler loads in a game (x64: games are x64 on ARM64 PCs too) -->
+    <Exec Command="cmd /c &quot;$(MSBuildProjectDirectory)\..\Live\build.cmd&quot;" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\..\Live\out\optihelper_live.asi" DestinationFolder="$(MSBuildProjectDirectory)\Helper" />
   </Target>
   <PropertyGroup>
     <XboxGameBar-Platform Condition="'$(Platform)' == 'x86'">win32</XboxGameBar-Platform>

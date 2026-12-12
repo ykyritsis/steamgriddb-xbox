@@ -44,7 +44,7 @@ namespace SteamGridDB.Xbox
         {
             Text = text,
             FontSize = 12,
-            Foreground = new SolidColorBrush(Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF)),
+            Foreground = new SolidColorBrush(Color.FromArgb(0xFF, 0x9A, 0x9C, 0xA1)),
             TextWrapping = TextWrapping.Wrap
         };
 

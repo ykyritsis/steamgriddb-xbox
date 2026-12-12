@@ -87,7 +87,7 @@ namespace SteamGridDB.Xbox
                 {
                     CountText.Text = NativeFiles.FolderExists(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))
                         ? "The Xbox app was not found. Open it once, then open this widget again."
-                        : "Allow file access first: Settings > Privacy & security > File system > SteamGridDB for Xbox. Then open this widget again.";
+                        : "Allow file access first: Settings > Privacy & security > File system > Game Hub. Then open this widget again.";
 
                     return;
                 }

@@ -423,7 +423,7 @@ namespace SteamGridDB.Xbox.Services.Xbox
                     pending = await work.CreateFileAsync(apps ? "apps.manifest" : "games.manifest", CreationCollisionOption.ReplaceExisting);
                     await FileIO.WriteTextAsync(pending, json);
 
-                    await Windows.ApplicationModel.FullTrustProcessLauncher.LaunchFullTrustProcessForCurrentAppAsync();
+                    await Windows.ApplicationModel.FullTrustProcessLauncher.LaunchFullTrustProcessForCurrentAppAsync("Library");
 
                     // The companion normally finishes in about a second
                     for (int attempt = 0; attempt < 80; attempt++)

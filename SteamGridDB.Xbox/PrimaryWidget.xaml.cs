@@ -384,9 +384,9 @@ namespace SteamGridDB.Xbox
             GamesTabText.Text = gameCount > 0 ? $"Games ({gameCount})" : "Games";
             AppsTabText.Text = appCount > 0 ? $"Apps ({appCount})" : "Apps";
 
-            StyleTab(GamesTabText, GamesTabUnderline, selectedTab == LibraryTab.Games);
-            StyleTab(AppsTabText, AppsTabUnderline, ShowingApps);
-            StyleTab(AddGamesTabText, AddGamesTabUnderline, selectedTab == LibraryTab.AddGames);
+            StyleTab(GamesTabButton, selectedTab == LibraryTab.Games);
+            StyleTab(AppsTabButton, ShowingApps);
+            StyleTab(AddGamesTabButton, selectedTab == LibraryTab.AddGames);
 
             // Only explain an empty tab once the library has actually loaded
             bool listShown = GameEntriesListView.Visibility == Visibility.Visible && !IsBusy;
@@ -399,14 +399,10 @@ namespace SteamGridDB.Xbox
             EmptyTabText.Visibility = listShown && DisplayedEntries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private static void StyleTab(TextBlock label, Border underline, bool selected)
+        private static void StyleTab(Button tab, bool selected)
         {
-            label.Foreground = new Windows.UI.Xaml.Media.SolidColorBrush(selected
-                ? Windows.UI.Colors.White
-                : Windows.UI.Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF));
-            underline.Background = new Windows.UI.Xaml.Media.SolidColorBrush(selected
-                ? Windows.UI.Color.FromArgb(0xFF, 0x10, 0x7C, 0x10)
-                : Windows.UI.Colors.Transparent);
+            tab.Foreground = Palette.Get(selected ? "White" : "Muted");
+            tab.Background = Palette.Get(selected ? "Pill" : "Clear");
         }
 
         /// <summary>
@@ -438,10 +434,10 @@ namespace SteamGridDB.Xbox
                 SecondaryButtonText = secondaryButtonText,
                 CloseButtonText = "Cancel",
                 RequestedTheme = ElementTheme.Dark,
-                Style = Resources["DarkContentDialogStyle"] as Style,
-                PrimaryButtonStyle = Resources["ContentDialogButtonStyle"] as Style,
-                SecondaryButtonStyle = Resources["ContentDialogButtonStyle"] as Style,
-                CloseButtonStyle = Resources["ContentDialogButtonStyle"] as Style
+                Style = Palette.Style("DarkContentDialogStyle"),
+                PrimaryButtonStyle = Palette.Style("ContentDialogButtonStyle"),
+                SecondaryButtonStyle = Palette.Style("ContentDialogButtonStyle"),
+                CloseButtonStyle = Palette.Style("ContentDialogButtonStyle")
             };
 
             // Set XamlRoot for proper dialog display

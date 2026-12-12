@@ -1,0 +1,112 @@
+<Page
+    x:Class="SteamGridDB.Xbox.TasksPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    RequestedTheme="Dark">
+
+    <Grid x:Name="Root">
+        <Grid Padding="14,10,14,10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <StackPanel Orientation="Horizontal" Spacing="2">
+                <Button x:Name="ProcessesTab" Style="{StaticResource PillTab}" Content="Processes" Click="ProcessesTab_Click" />
+                <Button x:Name="PerformanceTab" Style="{StaticResource PillTab}" Content="Performance" Click="PerformanceTab_Click" />
+            </StackPanel>
+
+            <!-- CPU, GPU, RAM, VRAM at a glance -->
+            <Grid x:Name="Stats" Grid.Row="1" ColumnSpacing="8" Margin="0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition /><ColumnDefinition /><ColumnDefinition /><ColumnDefinition />
+                </Grid.ColumnDefinitions>
+            </Grid>
+
+            <!-- Processes -->
+            <Grid x:Name="ProcessesView" Grid.Row="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="Search" PlaceholderText="Search processes..." Height="34" VerticalContentAlignment="Center" Padding="11,6,6,0" Background="Transparent"
+                             BorderBrush="{StaticResource Outline}" BorderThickness="1" CornerRadius="8" IsSpellCheckEnabled="False" TextChanged="Search_TextChanged" />
+                    <Button x:Name="Sort" AutomationProperties.Name="Sort by" Grid.Column="1" Style="{StaticResource Flat}" Height="34" MinWidth="136" CornerRadius="17" BorderBrush="{StaticResource Outline}" BorderThickness="1"
+                            HorizontalContentAlignment="Stretch" Padding="14,0,12,0">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="SortText" VerticalAlignment="Center" />
+                            <FontIcon Grid.Column="1" FontFamily="Segoe MDL2 Assets" Glyph="&#xE70D;" FontSize="11" Foreground="{StaticResource Muted}" />
+                        </Grid>
+                    </Button>
+                </Grid>
+
+                <Grid Grid.Row="1" Margin="0,12,10,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="54" />
+                        <ColumnDefinition Width="54" />
+                        <ColumnDefinition Width="74" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Name" Style="{StaticResource Head}" />
+                    <TextBlock Grid.Column="1" Text="CPU" Style="{StaticResource Head}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="2" Text="GPU" Style="{StaticResource Head}" HorizontalAlignment="Right" />
+                    <TextBlock Grid.Column="3" Text="RAM" Style="{StaticResource Head}" HorizontalAlignment="Right" />
+                </Grid>
+
+                <ScrollViewer x:Name="Scroller" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled" PointerMoved="List_Touched" PointerWheelChanged="List_Touched">
+                    <StackPanel Padding="2,2,2,8">
+                        <StackPanel x:Name="AppRows" Spacing="4" />
+                        <TextBlock x:Name="BackgroundTitle" Text="Background" Style="{StaticResource Head}" Margin="0,14,0,6" />
+                        <StackPanel x:Name="BackgroundRows" Spacing="4" />
+                        <Button x:Name="More" Style="{StaticResource Flat}" Foreground="{StaticResource Muted}" Height="36" Margin="0,4,0,0" HorizontalAlignment="Stretch" Click="More_Click" />
+                        <TextBlock x:Name="Nothing" Style="{StaticResource Head}" HorizontalAlignment="Center" Margin="0,24,0,0" Visibility="Collapsed" />
+                    </StackPanel>
+                </ScrollViewer>
+
+                <StackPanel Grid.Row="3">
+                    <Rectangle Height="1" Fill="{StaticResource Line}" />
+                    <Grid Margin="0,10,0,8" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="Summary" Style="{StaticResource Head}" VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                        <Button x:Name="Priority" Grid.Column="1" Style="{StaticResource Flat}" Content="Set priority" Background="{StaticResource Neutral}" Height="36" IsEnabled="False" />
+                        <Button x:Name="EndTask" Grid.Column="2" Style="{StaticResource Flat}" Content="End task" Background="{StaticResource Danger}" Height="36" MinWidth="84" IsEnabled="False" Click="EndTask_Click" />
+                    </Grid>
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <Border Width="20" Height="20" CornerRadius="10" Background="{StaticResource Neutral}"><TextBlock Text="A" FontSize="11" Foreground="#7BD07D" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+                            <TextBlock Text="Select" Style="{StaticResource Head}" VerticalAlignment="Center" />
+                            <Border Width="20" Height="20" CornerRadius="10" Background="{StaticResource Neutral}" Margin="6,0,0,0"><TextBlock Text="B" FontSize="11" Foreground="#EF7272" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
+                            <TextBlock Text="Back" Style="{StaticResource Head}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Right">
+                            <Ellipse x:Name="LiveDot" Width="7" Height="7" Fill="{StaticResource Accent}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="LiveText" Text="Starting" Style="{StaticResource Head}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Grid>
+
+            <!-- Performance: the last minute -->
+            <ScrollViewer x:Name="PerformanceView" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled" Visibility="Collapsed" IsTabStop="True">
+                <StackPanel x:Name="Graphs" Spacing="8" Padding="0,0,0,8" />
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</Page>
