@@ -432,7 +432,7 @@ namespace SteamGridDB.Xbox
                     e.Handled = true;
                     ForceRestartButton_Click(ForceRestartButton, new RoutedEventArgs());
                     break;
-                case VirtualKey.GamepadView:
+                case VirtualKey.GamepadView when selectedTab != LibraryTab.AddGames:
                     e.Handled = true;
                     SearchGamesBox.Focus(FocusState.Programmatic);
                     break;

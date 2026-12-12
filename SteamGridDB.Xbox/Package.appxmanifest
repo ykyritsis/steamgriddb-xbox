@@ -14,7 +14,7 @@
   <Identity
     Name="SteamGridDBforXbox.Community"
     Publisher="CN=SteamGridDB for Xbox Community Build"
-    Version="1.8.1.0" />
+    Version="1.9.0.0" />
 
   <mp:PhoneIdentity PhoneProductId="556a41b4-fae4-4e6f-925e-cd8945b576d5" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
@@ -73,33 +73,6 @@
             </uap3:Properties>
           </uap3:AppExtension>
         </uap3:Extension>
-        <uap3:Extension Category="windows.appExtension">
-          <uap3:AppExtension Name="microsoft.gameBarUIExtension"
-                             Id="LibraryManagerWidget"
-                             DisplayName="Xbox Library Manager"
-                             Description="Add DRM-free games, recomps and games from other launchers to the Xbox app"
-                             PublicFolder="Assets">
-            <uap3:Properties>
-              <GameBarWidget Type="Standard">
-                <HomeMenuVisible>true</HomeMenuVisible>
-                <PinningSupported>true</PinningSupported>
-                <Window>
-                  <AllowForegroundTransparency>true</AllowForegroundTransparency>
-                  <Size>
-                    <Height>640</Height>
-                    <Width>480</Width>
-                    <MinHeight>480</MinHeight>
-                    <MinWidth>400</MinWidth>
-                  </Size>
-                  <ResizeSupported>
-                    <Horizontal>true</Horizontal>
-                    <Vertical>true</Vertical>
-                  </ResizeSupported>
-                </Window>
-              </GameBarWidget>
-            </uap3:Properties>
-          </uap3:AppExtension>
-        </uap3:Extension>
         <!-- Companion that restarts the Xbox app around changes to its custom library (see XboxLibraryHelper.cs) -->
         <desktop:Extension Category="windows.fullTrustProcess" Executable="XboxLibraryHelper\XboxLibraryHelper.exe" />
       </Extensions>
@@ -147,7 +120,7 @@
 
   <Capabilities>
     <rescap:Capability Name="broadFileSystemAccess" />
-    <!-- Lets "Add missing Steam games" close the Xbox app so it does not overwrite its custom library while it is updated -->
+    <!-- Lets the Add games tab close the Xbox app so it does not overwrite its custom library while it is updated -->
     <rescap:Capability Name="appDiagnostics" />
     <!-- Needed to run the XboxLibraryHelper companion, which the sandboxed widget cannot replace -->
     <rescap:Capability Name="runFullTrust" />

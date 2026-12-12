@@ -6,35 +6,38 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
-using Microsoft.Gaming.XboxGameBar;
-
-using Windows.Data.Json;
 using Windows.Storage;
-using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
-using Windows.UI.Xaml.Navigation;
 
 using SteamGridDB.Xbox.Models;
 using SteamGridDB.Xbox.Services;
 using SteamGridDB.Xbox.Services.LibraryManager;
+using SteamGridDB.Xbox.Services.Steam;
 using SteamGridDB.Xbox.Services.SteamGridDB;
+using SteamGridDB.Xbox.Services.Stores;
 using SteamGridDB.Xbox.Services.Xbox;
 
 namespace SteamGridDB.Xbox
 {
     /// <summary>
-    /// Finds games that are not in the Xbox app (DRM-free games, recomps, shortcuts of other launchers) and adds them.
+    /// The Add games tab: finds games the Xbox app does not list (DRM-free games, recomps, and games of Steam, Epic,
+    /// EA, Ubisoft and Battle.net it missed) and adds them to its library.
     /// </summary>
-    public sealed partial class LibraryManagerWidget : Page
+    public sealed partial class AddGamesPanel : UserControl
     {
         private const int titleLookupConcurrency = 4;
         private static readonly TimeSpan rescanInterval = TimeSpan.FromSeconds(30);
 
         private readonly SemaphoreSlim titleLookups = new SemaphoreSlim(titleLookupConcurrency, titleLookupConcurrency);
         private LibraryManagerStore store;
-        private XboxGameBarWidget widget;
+        private PrimaryWidget host;
+        private XboxLibraryIndex xboxLibrary;
+        private List<string> scannedKeys = new List<string>();
+        private string missingFolders = string.Empty;
+        private bool showListed;
+        private int listedCount;
         private bool busy;
         private DateTime lastScan = DateTime.MinValue;
 
@@ -42,33 +45,29 @@ namespace SteamGridDB.Xbox
 
         public ObservableCollection<string> LibraryFolders { get; } = new ObservableCollection<string>();
 
-        public LibraryManagerWidget()
+        /// <summary>Raised with the number of games that can be added.</summary>
+        public event Action<int> CountChanged;
+
+        public bool IncludeLaunchers => store?.IncludeLaunchers ?? true;
+
+        public AddGamesPanel()
         {
             InitializeComponent();
-            Loaded += LibraryManagerWidget_Loaded;
         }
 
-        protected override void OnNavigatedTo(NavigationEventArgs e)
+        /// <summary>
+        /// Called once, after the main page has loaded the Xbox app's library.
+        /// </summary>
+        public async Task StartAsync(PrimaryWidget page)
         {
-            widget = e.Parameter as XboxGameBarWidget;
-
-            if (widget != null)
+            if (host != null)
             {
-                widget.VisibleChanged += Widget_VisibleChanged;
+                return;
             }
-        }
 
-        protected override void OnNavigatedFrom(NavigationEventArgs e)
-        {
-            if (widget != null)
-            {
-                widget.VisibleChanged -= Widget_VisibleChanged;
-            }
-        }
-
-        private async void LibraryManagerWidget_Loaded(object sender, RoutedEventArgs e)
-        {
-            Loaded -= LibraryManagerWidget_Loaded;
+            host = page;
+            FolderBox.GotFocus += host.GameSearchBox_GotFocus;
+            FolderBox.LostFocus += host.GameSearchBox_LostFocus;
 
             await RunAsync(async () =>
             {
@@ -97,16 +96,47 @@ namespace SteamGridDB.Xbox
             });
         }
 
-        // Game Bar keeps the widget loaded while it is hidden, so look again when it comes back
-        private async void Widget_VisibleChanged(XboxGameBarWidget sender, object args)
+        /// <summary>
+        /// Looks again when the widget comes back on screen, unless it just did.
+        /// </summary>
+        public async Task RescanIfStaleAsync()
         {
-            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () =>
+            if (store != null && store.DetectNewGames && !busy && !dialogOpen && DateTime.UtcNow - lastScan > rescanInterval)
             {
-                if (sender.Visible && !busy && !dialogOpen && store != null && store.DetectNewGames && DateTime.UtcNow - lastScan > rescanInterval)
-                {
-                    await RunAsync(() => ScanAsync(true));
-                }
-            });
+                await RunAsync(() => ScanAsync(true));
+            }
+        }
+
+        public async Task RescanAsync()
+        {
+            if (store != null && !dialogOpen)
+            {
+                await RunAsync(() => ScanAsync(false));
+            }
+        }
+
+        public async Task ApplySettingsAsync(bool includeLaunchers, bool forgetChoices)
+        {
+            if (store == null || (includeLaunchers == store.IncludeLaunchers && !forgetChoices))
+            {
+                return;
+            }
+
+            store.IncludeLaunchers = includeLaunchers;
+
+            if (forgetChoices)
+            {
+                store.Games.Clear();
+            }
+
+            await store.SaveAsync();
+            await RescanAsync();
+        }
+
+        private void ShowStatus(string text)
+        {
+            StatusText.Text = text;
+            StatusText.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>
@@ -120,8 +150,9 @@ namespace SteamGridDB.Xbox
             }
 
             busy = true;
-            BusyBar.Visibility = Visibility.Visible;
+            ScanBar.Visibility = Visibility.Visible;
             ScanButton.IsEnabled = false;
+            ListedButton.IsEnabled = false;
             UpdateAddButton();
 
             try
@@ -130,14 +161,15 @@ namespace SteamGridDB.Xbox
             }
             catch (Exception ex)
             {
-                StatusText.Text = $"Something went wrong: {ex.Message}";
+                ShowStatus($"Something went wrong: {ex.Message}");
                 System.Diagnostics.Debug.WriteLine($"Library manager: {ex}");
             }
             finally
             {
                 busy = false;
-                BusyBar.Visibility = Visibility.Collapsed;
+                ScanBar.Visibility = Visibility.Collapsed;
                 ScanButton.IsEnabled = true;
+                ListedButton.IsEnabled = true;
                 UpdateAddButton();
             }
         }
@@ -154,11 +186,6 @@ namespace SteamGridDB.Xbox
             }
 
             FoldersList.Visibility = store.Folders.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        }
-
-        private static List<string> GetDrives()
-        {
-            return Enumerable.Range('C', 'Z' - 'C' + 1).Select(c => (char)c + ":\\").Where(d => NativeFiles.FolderExists(d)).ToList();
         }
 
         private async void ScanButton_Click(object sender, RoutedEventArgs e) => await ScanTypedFolderAsync();
@@ -195,7 +222,7 @@ namespace SteamGridDB.Xbox
 
                     if (!await Task.Run(() => NativeFiles.FolderExists(folder)))
                     {
-                        StatusText.Text = $"The folder {folder} was not found";
+                        ShowStatus($"The folder {folder} was not found");
 
                         return;
                     }
@@ -210,7 +237,7 @@ namespace SteamGridDB.Xbox
                     FolderBox.Text = string.Empty;
                 }
 
-                StatusText.Text = string.Empty;
+                ShowStatus(string.Empty);
                 await ScanAsync(false);
             });
         }
@@ -239,7 +266,8 @@ namespace SteamGridDB.Xbox
         }
 
         /// <summary>
-        /// Looks for games in every library folder and in RecompLauncher, then looks their titles up.
+        /// Looks for games in the launchers and in every library folder, leaves out what the Xbox app already lists,
+        /// then looks up the titles of the rest.
         /// </summary>
         /// <param name="onlyIfChanged">Leave the list alone when the same games are found again.</param>
         private async Task ScanAsync(bool onlyIfChanged)
@@ -250,56 +278,110 @@ namespace SteamGridDB.Xbox
             }
 
             List<string> folders = store.Folders.ToList();
-            bool includeRecomp = store.IncludeRecompLauncher;
-            ScanResult scan = await Task.Run(() => Scan(folders, includeRecomp));
-            List<CustomGameEntry> existing = await CustomLibraryWriter.GetEntriesAsync();
-            HashSet<string> gogIds = await GetListedGogIdsAsync();
+            bool includeLaunchers = store.IncludeLaunchers;
+            List<ScannedGame> launcherGames = includeLaunchers ? await GetSteamGamesAsync() : new List<ScannedGame>();
+            List<CustomGameEntry> customGames = await CustomLibraryWriter.GetEntriesAsync();
+            List<string> listedTitles = host.ListedTitles;
+            ScanResult scan = null;
 
-            List<ScannedGame> newGames = scan.Games.Where(g => !IsInXboxApp(g, existing) && !(g.StoreId != null && gogIds.Contains(g.StoreId))).ToList();
-            int alreadyAdded = scan.Games.Count - newGames.Count;
+            await Task.Run(() =>
+            {
+                scan = Scan(launcherGames, folders, includeLaunchers);
+                xboxLibrary = new XboxLibraryIndex(CustomLibraryWriter.LocalStatePath, customGames, listedTitles, scan.Games);
+            });
+
             lastScan = DateTime.UtcNow;
 
-            if (onlyIfChanged && newGames.Select(g => g.Key).OrderBy(k => k).SequenceEqual(Rows.Select(r => r.Game.Key).OrderBy(k => k)))
+            List<ScannedGame> listed = scan.Games.Where(g => xboxLibrary.Contains(g) || HasListedTitle(g, g.RawName)).ToList();
+            List<string> keys = scan.Games.Except(listed).Select(g => g.Key).OrderBy(k => k, StringComparer.Ordinal).ToList();
+
+            if (onlyIfChanged && keys.SequenceEqual(scannedKeys))
             {
                 return;
             }
 
-            var existingTitles = new HashSet<string>(existing.Select(e => Services.Stores.StoreArtworkClient.NormaliseTitle(e.Title)));
+            scannedKeys = keys;
+            listedCount = listed.Count;
+            missingFolders = string.Join(", ", scan.MissingFolders);
             Rows.Clear();
 
-            foreach (ScannedGame game in newGames.OrderBy(g => g.RawName, StringComparer.CurrentCultureIgnoreCase))
+            foreach (ScannedGame game in scan.Games.Except(listed).OrderBy(g => g.RawName, StringComparer.CurrentCultureIgnoreCase))
             {
                 Rows.Add(CreateRow(game));
             }
 
-            string missing = scan.MissingFolders.Count > 0 ? $" - {string.Join(", ", scan.MissingFolders)} not found" : string.Empty;
-            string added = alreadyAdded > 0 ? $" ({alreadyAdded} already in the Xbox app)" : string.Empty;
+            List<LibraryGameRow> newRows = Rows.ToList();
 
-            CountText.Text = folders.Count == 0 && scan.Games.Count == 0
-                ? "Choose the folder your games are installed in"
-                : $"{(newGames.Count == 0 ? "No new games" : newGames.Count == 1 ? "1 game" : $"{newGames.Count} games")} detected{added}{missing}";
+            if (showListed)
+            {
+                foreach (ScannedGame game in listed.OrderBy(g => g.RawName, StringComparer.CurrentCultureIgnoreCase))
+                {
+                    LibraryGameRow row = CreateRow(game);
+                    row.IsTitleSure = true;
+                    row.IsLookingUp = false;
+                    MarkListed(row);
+                    Rows.Add(row);
+                }
+            }
+
+            ShowCounts();
 
             using (SteamGridDbClient client = CreateSteamGridDbClient())
             {
-                await Task.WhenAll(Rows.ToList().Select(r => ResolveTitleAsync(r, client, existingTitles)));
+                await Task.WhenAll(newRows.Select(r => ResolveTitleAsync(r, client)));
             }
 
+            UntickRepeatedGames();
+            ShowCounts();
             await store.SaveAsync();
         }
 
-        private static ScanResult Scan(List<string> folders, bool includeRecompLauncher)
+        private static async Task<List<ScannedGame>> GetSteamGamesAsync()
+        {
+            StorageFolder steamFolder = await SteamLibraryScanner.FindSteamFolderAsync(AppSettings.SteamPath);
+
+            if (steamFolder == null)
+            {
+                return new List<ScannedGame>();
+            }
+
+            return (await SteamLibraryScanner.GetInstalledGamesAsync(steamFolder)).Select(g => new ScannedGame
+            {
+                Key = "steam:" + g.AppId,
+                StoreIds = { "steam:" + g.AppId },
+                RawName = g.Name,
+                TitleIsKnown = true,
+                Source = "Steam",
+                InstallFolder = g.InstallFolder,
+                LauncherPath = steamFolder.Path.TrimEnd('\\') + @"\steam.exe",
+                LauncherArguments = CustomLibraryWriter.SteamLaunchPrefix + g.AppId,
+                ExecutableIsSure = true
+            }).ToList();
+        }
+
+        private static ScanResult Scan(List<ScannedGame> steamGames, List<string> folders, bool includeLaunchers)
         {
             var result = new ScanResult();
-            var recompFolders = new List<string>();
+            var coveredFolders = new List<string>();
 
-            if (includeRecompLauncher && RecompLauncherLibrary.IsInstalled)
+            result.Games.AddRange(steamGames);
+
+            if (includeLaunchers)
             {
-                result.Games.AddRange(RecompLauncherLibrary.Read(out recompFolders));
+                result.Games.AddRange(LauncherLibraries.Read());
+
+                if (RecompLauncherLibrary.IsInstalled)
+                {
+                    result.Games.AddRange(RecompLauncherLibrary.Read(out coveredFolders));
+                }
             }
+
+            // A launcher's game inside a library folder is the same game, not a second one
+            coveredFolders.AddRange(result.Games.Where(g => g.InstallFolder != null).Select(g => g.InstallFolder));
 
             foreach (string folder in folders)
             {
-                List<ScannedGame> found = GameFolderScanner.Scan(folder, recompFolders);
+                List<ScannedGame> found = GameFolderScanner.Scan(folder, coveredFolders);
 
                 if (found == null)
                 {
@@ -316,41 +398,62 @@ namespace SteamGridDB.Xbox
         }
 
         /// <summary>
-        /// Whether a custom library entry already starts this game.
+        /// Whether the Xbox app has a game with this title. A recomp is a different version of its game, so it is
+        /// still offered.
         /// </summary>
-        private static bool IsInXboxApp(ScannedGame game, List<CustomGameEntry> existing)
+        private bool HasListedTitle(ScannedGame game, string title) => game.Source != RecompLauncherLibrary.SourceName && xboxLibrary.HasTitle(title);
+
+        private static void MarkListed(LibraryGameRow row)
         {
-            foreach (CustomGameEntry entry in existing)
-            {
-                string program = Path.Combine(entry.InstallLocation, entry.ExecutableName).ToLowerInvariant();
-
-                if (game.LauncherPath != null)
-                {
-                    if (program == game.LauncherPath.ToLowerInvariant() &&
-                        string.Equals(entry.ExecutableCommandArgs.Replace("\"", string.Empty).Trim(), game.LauncherArguments.Replace("\"", string.Empty), StringComparison.OrdinalIgnoreCase))
-                    {
-                        return true;
-                    }
-                }
-                else if (program == game.Key || program.StartsWith(game.Key + "\\", StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            row.IsListed = true;
+            row.IsTicked = false;
+            row.Note = "already in the Xbox app";
         }
 
         /// <summary>
-        /// GOG games the Xbox app already lists through GOG Galaxy, as "gog:id".
+        /// When the same game was found twice (in a launcher and in a folder, say), only the first stays ticked.
         /// </summary>
-        private static async Task<HashSet<string>> GetListedGogIdsAsync()
+        private void UntickRepeatedGames()
         {
-            string json = await Task.Run(() => NativeFiles.ReadText(CustomLibraryWriter.LocalStatePath + @"\ThirdPartyLibraries\gog\gog.manifest"));
+            var titles = new HashSet<string>();
 
-            return JsonObject.TryParse(json ?? string.Empty, out JsonObject root) && root.TryGetValue("gameCache", out IJsonValue cache) && cache.ValueType == JsonValueType.Object
-                ? new HashSet<string>(cache.GetObject().Keys, StringComparer.OrdinalIgnoreCase)
-                : new HashSet<string>();
+            foreach (LibraryGameRow row in Rows.Where(r => !r.IsListed && !r.NeedsChoice).OrderBy(r => r.Game.StoreIds.Count > 0 ? 0 : 1).ToList())
+            {
+                if (!titles.Add(StoreArtworkClient.NormaliseTitle(row.Title)))
+                {
+                    row.Note = "found more than once";
+                    row.IsTicked = row.IsTicked && store.GetChoice(row.Game.Key).Ticked == true;
+                }
+            }
+
+            UpdateAddButton();
+        }
+
+        private void ShowCounts()
+        {
+            int count = Rows.Count(r => !r.IsListed);
+            string missing = missingFolders.Length > 0 ? $" - {missingFolders} not found" : string.Empty;
+
+            CountText.Text = count == 0 && store.Folders.Count == 0
+                ? "No missing games found. Choose a folder to look for DRM-free games."
+                : $"{(count == 0 ? "No new games" : count == 1 ? "1 game" : $"{count} games")} detected{missing}";
+
+            ListedButton.Visibility = listedCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ListedButton.Content = showListed
+                ? "Hide games already in the Xbox app"
+                : $"Can't see a game in the Xbox app? Show the {listedCount} it already has";
+
+            CountChanged?.Invoke(count);
+        }
+
+        // The Xbox app hides some games it did detect (EA SPORTS FC 27, for example), so they can still be added by hand
+        private async void ListedButton_Click(object sender, RoutedEventArgs e)
+        {
+            await RunAsync(async () =>
+            {
+                showListed = !showListed;
+                await ScanAsync(false);
+            });
         }
 
         private LibraryGameRow CreateRow(ScannedGame game)
@@ -375,7 +478,7 @@ namespace SteamGridDB.Xbox
             };
         }
 
-        private async Task ResolveTitleAsync(LibraryGameRow row, SteamGridDbClient client, HashSet<string> existingTitles)
+        private async Task ResolveTitleAsync(LibraryGameRow row, SteamGridDbClient client)
         {
             GameChoice choice = store.GetChoice(row.Game.Key);
 
@@ -411,11 +514,32 @@ namespace SteamGridDB.Xbox
                 row.IsLookingUp = false;
             }
 
+            // "BO4" only turns out to be a game the Xbox app lists once its full name is known
+            if (row.IsTitleSure && HasListedTitle(row.Game, row.Title))
+            {
+                listedCount++;
+
+                if (showListed)
+                {
+                    MarkListed(row);
+                }
+                else
+                {
+                    Rows.Remove(row);
+                }
+
+                return;
+            }
+
             if (row.Game.ManagedBy != null)
             {
                 row.Note = $"the Xbox app may already list it through {row.Game.ManagedBy}";
             }
-            else if (existingTitles.Contains(Services.Stores.StoreArtworkClient.NormaliseTitle(row.Title)))
+            else if (xboxLibrary.IsPending(row.Game))
+            {
+                row.Note = "new - press Refresh Xbox app first, it may add this itself";
+            }
+            else if (xboxLibrary.HasTitle(row.Title))
             {
                 row.Note = "the Xbox app already has a game with this name";
             }
@@ -491,7 +615,24 @@ namespace SteamGridDB.Xbox
             await store.SaveAsync();
         }
 
-        private async void AddButton_Click(object sender, RoutedEventArgs e) => await RunAsync(AddTickedGamesAsync);
+        private async void AddButton_Click(object sender, RoutedEventArgs e) => await RunAsync(async () =>
+        {
+            if (!host.TryBeginLibraryChange())
+            {
+                ShowStatus("Please wait for the current operation to finish");
+
+                return;
+            }
+
+            try
+            {
+                await AddTickedGamesAsync();
+            }
+            finally
+            {
+                host.EndLibraryChange();
+            }
+        });
 
         private async Task AddTickedGamesAsync()
         {
@@ -511,7 +652,7 @@ namespace SteamGridDB.Xbox
             {
                 foreach (LibraryGameRow row in selected)
                 {
-                    StatusText.Text = $"Preparing {row.Title} ({entries.Count + 1}/{selected.Count})...";
+                    ShowStatus($"Preparing {row.Title} ({entries.Count + 1}/{selected.Count})...");
 
                     string program = row.Executable?.Path ?? row.Game.LauncherPath;
 
@@ -521,31 +662,24 @@ namespace SteamGridDB.Xbox
                         InstallLocation = Path.GetDirectoryName(program).TrimEnd('\\') + "\\",
                         ExecutableName = Path.GetFileName(program),
                         ExecutableCommandArgs = row.Executable != null ? row.Executable.Arguments : row.Game.LauncherArguments,
-                        ImagePath = await LibraryCoverProvider.SaveCoverAsync(row.Title, row.Game.CoverUrl, program, store.RetrieveArtwork, client, imagesFolder)
+                        ImagePath = await LibraryCoverProvider.SaveCoverAsync(row.Game, row.Title, program, store.RetrieveArtwork, client, imagesFolder)
                     });
                 }
             }
 
-            bool reopen = false;
-
             // The companion restarts the Xbox app around the change itself; without it, close the app first
-            if (!CustomLibraryWriter.IsHelperAvailable)
+            if (!CustomLibraryWriter.IsHelperAvailable && !await host.EnsureXboxAppClosedAsync())
             {
-                reopen = await CustomLibraryWriter.GetRunningProcessCountAsync() > 0;
+                ShowStatus("No games were added");
 
-                if (reopen && !await CustomLibraryWriter.TryCloseXboxAppAsync())
-                {
-                    StatusText.Text = "Close the Xbox app completely, including its icon in the system tray, then try again";
-
-                    return;
-                }
+                return;
             }
 
-            StatusText.Text = "Updating the Xbox app's library...";
+            ShowStatus("Updating the Xbox app's library...");
 
             List<string> addedIds = await CustomLibraryWriter.AddEntriesAsync(entries);
             bool usedHelper = CustomLibraryWriter.LastCommitUsedHelper;
-            bool reopened = usedHelper ? CustomLibraryWriter.LastCommitReopenedXboxApp : reopen && await CustomLibraryWriter.TryLaunchXboxAppAsync();
+            bool reopened = usedHelper ? CustomLibraryWriter.LastCommitReopenedXboxApp : await host.ReopenXboxAppAsync();
             int kept = 0;
 
             // Watch for a while: an overwrite shows up within seconds of the Xbox app starting
@@ -564,15 +698,15 @@ namespace SteamGridDB.Xbox
 
             if (kept < addedIds.Count)
             {
-                StatusText.Text = $"The Xbox app overwrote the change ({kept} of {addedIds.Count} kept). Close it completely and try again.";
+                ShowStatus($"The Xbox app overwrote the change ({kept} of {addedIds.Count} kept). Close it completely and try again.");
             }
             else if (!usedHelper && CustomLibraryWriter.IsHelperAvailable)
             {
-                StatusText.Text = $"Saved {games}, but the widget's helper did not respond, so the Xbox app may undo it. Restart the PC and try again if they do not appear.";
+                ShowStatus($"Saved {games}, but the widget's helper did not respond, so the Xbox app may undo it. Restart the PC and try again if they do not appear.");
             }
             else
             {
-                StatusText.Text = $"Added {games} to the Xbox app - {(reopened ? "it has been reopened" : "open it to see them")}";
+                ShowStatus($"Added {games} to the Xbox app{(reopened ? ", which has been reopened" : string.Empty)}. If anything is missing there, press Refresh Xbox app.");
             }
 
             await ScanAsync(false);

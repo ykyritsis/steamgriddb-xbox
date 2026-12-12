@@ -39,8 +39,11 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
 
         public string Source { get; set; } = string.Empty;
 
-        /// <summary>The store's id as the Xbox app writes it ("gog:1207658924"), when known.</summary>
-        public string StoreId { get; set; }
+        /// <summary>The store's ids as the Xbox app writes them ("gog:1207658924"), when known.</summary>
+        public List<string> StoreIds { get; set; } = new List<string>();
+
+        /// <summary>Where the game is installed, when that is known apart from its program.</summary>
+        public string InstallFolder { get; set; }
 
         /// <summary>Set when a launcher whose games the Xbox app lists by itself installed the game.</summary>
         public string ManagedBy { get; set; }
@@ -64,6 +67,9 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
     /// </summary>
     public static class GameFolderScanner
     {
+        /// <summary>Opens links of other launchers (heroic://..., com.epicgames.launcher://...).</summary>
+        public const string LinkOpener = @"C:\Windows\explorer.exe";
+
         private const int maxDepth = 4;
         private const int maxFoldersPerGame = 400;
         private const double sureMargin = 15;
@@ -138,6 +144,17 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
             ScanContainer(items, excluded, games, isDriveRoot ? 0 : 1);
 
             return games;
+        }
+
+        /// <summary>
+        /// Looks at one game's own folder. Returns null when there is no program in it.
+        /// </summary>
+        public static ScannedGame ScanGame(string folder)
+        {
+            var games = new List<ScannedGame>();
+            AddGame(games, folder, NativeFiles.List(folder) ?? new List<FileItem>());
+
+            return games.FirstOrDefault();
         }
 
         private static void ScanContainer(List<FileItem> items, HashSet<string> excluded, List<ScannedGame> games, int groupLevels)
@@ -439,7 +456,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
                 }
 
                 game.Source = "GOG";
-                game.StoreId = "gog:" + Text(root, "gameId");
+                game.StoreIds.Add("gog:" + Text(root, "gameId"));
 
                 if (!root.TryGetValue("playTasks", out IJsonValue tasks) || tasks.ValueType != JsonValueType.Array)
                 {
@@ -551,7 +568,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
             }
 
             game.Source = scheme == "com.epicgames.launcher" ? "Epic Games" : scheme;
-            game.LauncherPath = @"C:\Windows\explorer.exe";
+            game.LauncherPath = LinkOpener;
             game.LauncherArguments = $"\"{target}\"";
 
             return game;

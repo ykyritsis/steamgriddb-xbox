@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 
 using Microsoft.Win32.SafeHandles;
@@ -13,6 +14,8 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
         public string Path { get; set; }
         public bool IsFolder { get; set; }
         public long Size { get; set; }
+        public DateTime Created { get; set; }
+        public DateTime Modified { get; set; }
 
         // Shown as is by the folder browser's list
         public override string ToString() => Name;
@@ -91,13 +94,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
                         continue;
                     }
 
-                    items.Add(new FileItem
-                    {
-                        Name = data.FileName,
-                        Path = root + "\\" + data.FileName,
-                        IsFolder = isFolder,
-                        Size = ((long)data.SizeHigh << 32) | data.SizeLow
-                    });
+                    items.Add(CreateItem(data, root + "\\" + data.FileName));
                 }
                 while (FindNextFileW(handle, out data));
             }
@@ -108,6 +105,35 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
 
             return items;
         }
+
+        /// <summary>
+        /// Details of one file or folder. Null when it does not exist or cannot be read.
+        /// </summary>
+        public static FileItem Find(string path)
+        {
+            IntPtr handle = FindFirstFileExFromAppW(path.TrimEnd('\\'), 1, out FindData data, 0, IntPtr.Zero, 0);
+
+            if (handle == invalidHandle)
+            {
+                return null;
+            }
+
+            FindClose(handle);
+
+            return CreateItem(data, path);
+        }
+
+        private static FileItem CreateItem(FindData data, string path) => new FileItem
+        {
+            Name = data.FileName,
+            Path = path,
+            IsFolder = (data.Attributes & FILE_ATTRIBUTE_DIRECTORY) != 0,
+            Size = ((long)data.SizeHigh << 32) | data.SizeLow,
+            Created = DateTime.FromFileTimeUtc(((long)data.CreationHigh << 32) | data.CreationLow),
+            Modified = DateTime.FromFileTimeUtc(((long)data.WriteHigh << 32) | data.WriteLow)
+        };
+
+        public static List<string> GetDrives() => Enumerable.Range('C', 'Z' - 'C' + 1).Select(c => (char)c + ":\\").Where(FolderExists).ToList();
 
         public static bool FolderExists(string folder) => !string.IsNullOrWhiteSpace(folder) && List(folder) != null;
 

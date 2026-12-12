@@ -41,7 +41,7 @@ namespace SteamGridDB.Xbox.Services.Xbox
         private const string backupFolderName = "CustomLibraryBackups";
         private const int backupsToKeep = 10;
 
-        // Both widgets change the same files, and every change reads, edits and writes back the whole library
+        // Every change reads, edits and writes back the whole library
         private static readonly SemaphoreSlim writeGate = new SemaphoreSlim(1, 1);
 
         private static async Task<T> RunExclusiveAsync<T>(Func<Task<T>> change)

@@ -40,7 +40,7 @@ namespace SteamGridDB.Xbox
         }
 
         /// <summary>
-        /// Removes every Steam game added with "Add missing Steam games", after confirming.
+        /// Removes every Steam game added from the Add games tab, after confirming.
         /// </summary>
         private async Task RemoveAddedSteamGamesAsync(int count)
         {

@@ -7,6 +7,7 @@ using Windows.Storage;
 using Windows.Storage.Streams;
 using Windows.Web.Http;
 
+using SteamGridDB.Xbox.Models;
 using SteamGridDB.Xbox.Services.Artwork;
 using SteamGridDB.Xbox.Services.SteamGridDB;
 using SteamGridDB.Xbox.Services.SteamGridDB.Models;
@@ -27,13 +28,13 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
         /// </summary>
         /// <param name="online">False to only use the program's icon.</param>
         /// <returns>The image path, or an empty string when there is nothing to use.</returns>
-        public static async Task<string> SaveCoverAsync(string title, string launcherCoverUrl, string exePath, bool online, SteamGridDbClient client, StorageFolder imagesFolder)
+        public static async Task<string> SaveCoverAsync(ScannedGame game, string title, string exePath, bool online, SteamGridDbClient client, StorageFolder imagesFolder)
         {
             IBuffer cover = null;
 
             if (online)
             {
-                cover = await TryAsync(async () => await DownloadAsync(await FindSteamGridDbCoverAsync(title, client)));
+                cover = await TryAsync(async () => await DownloadAsync(await FindSteamGridDbCoverAsync(game, title, client)));
 
                 if (cover == null && AppSettings.UseStoreSources)
                 {
@@ -42,7 +43,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
 
                 if (cover == null)
                 {
-                    cover = await TryAsync(() => DownloadAsync(launcherCoverUrl));
+                    cover = await TryAsync(() => DownloadAsync(game.CoverUrl));
                 }
             }
 
@@ -71,16 +72,39 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
             return file.Path;
         }
 
-        private static async Task<string> FindSteamGridDbCoverAsync(string title, SteamGridDbClient client)
+        private static async Task<string> FindSteamGridDbCoverAsync(ScannedGame scanned, string title, SteamGridDbClient client)
         {
-            SteamGridDbGame game = client == null ? null : await client.FindGameByExactNameAsync(title);
-
-            if (game == null)
+            if (client == null)
             {
                 return null;
             }
 
-            List<SteamGridDbGrid> grids = await client.GetSquareGridsByGameIdAsync(game.Id);
+            var grids = new List<SteamGridDbGrid>();
+            string[] storeId = scanned.StoreIds.FirstOrDefault()?.Split(':');
+            string platform = storeId == null ? null : GamePlatformHelper.GamePlatformToSGDBApiString(GamePlatformHelper.FromXboxDirectory(storeId[0]));
+
+            // Exact for a store's own ID; by name when SteamGridDB does not know it
+            if (platform != null)
+            {
+                try
+                {
+                    grids = await client.GetSquareGridsByPlatformIdAsync(platform, storeId.Last());
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"No cover by ID for {title}: {ex.Message}");
+                }
+            }
+
+            if (grids.Count == 0)
+            {
+                SteamGridDbGame game = await client.FindGameByExactNameAsync(title);
+
+                if (game != null)
+                {
+                    grids = await client.GetSquareGridsByGameIdAsync(game.Id);
+                }
+            }
 
             return grids.OrderByDescending(g => g.Score).FirstOrDefault()?.Url;
         }

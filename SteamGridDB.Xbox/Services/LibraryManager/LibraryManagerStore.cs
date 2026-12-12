@@ -25,7 +25,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
     }
 
     /// <summary>
-    /// Settings and remembered choices of the Xbox Library Manager widget.
+    /// Settings and remembered choices of the Add games tab.
     /// </summary>
     public class LibraryManagerStore
     {
@@ -35,7 +35,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
         public Dictionary<string, GameChoice> Games { get; } = new Dictionary<string, GameChoice>();
         public bool RetrieveArtwork { get; set; } = true;
         public bool DetectNewGames { get; set; } = true;
-        public bool IncludeRecompLauncher { get; set; } = true;
+        public bool IncludeLaunchers { get; set; } = true;
 
         public static async Task<LibraryManagerStore> LoadAsync()
         {
@@ -55,7 +55,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
 
             store.RetrieveArtwork = Flag(root, "retrieveArtwork") ?? true;
             store.DetectNewGames = Flag(root, "detectNewGames") ?? true;
-            store.IncludeRecompLauncher = Flag(root, "includeRecompLauncher") ?? true;
+            store.IncludeLaunchers = Flag(root, "includeLaunchers") ?? true;
 
             if (root.TryGetValue("folders", out IJsonValue folders) && folders.ValueType == JsonValueType.Array)
             {
@@ -125,7 +125,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
                 ["folders"] = folders,
                 ["retrieveArtwork"] = JsonValue.CreateBooleanValue(RetrieveArtwork),
                 ["detectNewGames"] = JsonValue.CreateBooleanValue(DetectNewGames),
-                ["includeRecompLauncher"] = JsonValue.CreateBooleanValue(IncludeRecompLauncher),
+                ["includeLaunchers"] = JsonValue.CreateBooleanValue(IncludeLaunchers),
                 ["games"] = games
             }.Stringify();
 

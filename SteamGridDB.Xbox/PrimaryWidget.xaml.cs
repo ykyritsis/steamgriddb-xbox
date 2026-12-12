@@ -8,15 +8,19 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
+using Microsoft.Gaming.XboxGameBar;
+
 using Windows.Data.Json;
 using Windows.Storage;
 using Windows.Storage.Search;
 using Windows.Storage.Streams;
+using Windows.UI.Core;
 using Windows.UI.ViewManagement.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media.Animation;
 using Windows.UI.Xaml.Media.Imaging;
+using Windows.UI.Xaml.Navigation;
 using Windows.Web.Http;
 
 using SteamGridDB.Xbox.Models;
@@ -52,7 +56,23 @@ namespace SteamGridDB.Xbox
             get; set;
         }
 
-        private bool showingApps = AppSettings.ShowAppsTab;
+        private enum LibraryTab
+        {
+            Games,
+            Apps,
+            AddGames
+        }
+
+        private LibraryTab selectedTab = AppSettings.ShowAppsTab ? LibraryTab.Apps : LibraryTab.Games;
+
+        private bool ShowingApps => selectedTab == LibraryTab.Apps;
+
+        private XboxGameBarWidget gameBarWidget;
+
+        /// <summary>
+        /// Titles of the games the Xbox app listed at the last load, so the Add games tab does not offer them again.
+        /// </summary>
+        internal List<string> ListedTitles { get; private set; } = new List<string>();
 
         private readonly string thirdPartyLibrariesPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             @"AppData\Local\Packages\Microsoft.GamingApp_8wekyb3d8bbwe\LocalState\ThirdPartyLibraries");
@@ -190,6 +210,52 @@ namespace SteamGridDB.Xbox
             Loaded += PrimaryWidget_Loaded;
         }
 
+        protected override void OnNavigatedTo(NavigationEventArgs e)
+        {
+            gameBarWidget = e.Parameter as XboxGameBarWidget;
+
+            if (gameBarWidget != null)
+            {
+                gameBarWidget.VisibleChanged += GameBarWidget_VisibleChanged;
+            }
+        }
+
+        // Game Bar keeps the widget loaded while it is hidden, so look for new games when it comes back
+        private async void GameBarWidget_VisibleChanged(XboxGameBarWidget sender, object args)
+        {
+            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, async () =>
+            {
+                if (sender.Visible && !IsBusy)
+                {
+                    await AddGames.RescanIfStaleAsync();
+                }
+            });
+        }
+
+        /// <summary>
+        /// Reserves the Xbox app's library for a change by the Add games tab. False while something else is running.
+        /// </summary>
+        internal bool TryBeginLibraryChange()
+        {
+            if (IsBusy)
+            {
+                return false;
+            }
+
+            IsBusy = true;
+
+            return true;
+        }
+
+        internal void EndLibraryChange()
+        {
+            IsBusy = false;
+
+            // Show the added games on the Games tab too
+            manifestReloadPending = true;
+            ReloadIfPending();
+        }
+
         private async void PrimaryWidget_Loaded(object sender, RoutedEventArgs e)
         {
             RefreshDisplayedEntries();
@@ -211,25 +277,50 @@ namespace SteamGridDB.Xbox
 
             // Set default focus to Fix my library button for controller navigation
             FixLibraryButton.Focus(FocusState.Programmatic);
+
+            // After the library has loaded, because games it lists are not offered again
+            AddGames.CountChanged += AddGames_CountChanged;
+            await AddGames.StartAsync(this);
         }
 
         private void GamesTab_Click(object sender, RoutedEventArgs e)
         {
-            SelectTab(false);
+            SelectTab(LibraryTab.Games);
         }
 
         private void AppsTab_Click(object sender, RoutedEventArgs e)
         {
-            SelectTab(true);
+            SelectTab(LibraryTab.Apps);
         }
 
-        private void SelectTab(bool apps)
+        private async void AddGamesTab_Click(object sender, RoutedEventArgs e)
         {
-            if (showingApps != apps)
+            SelectTab(LibraryTab.AddGames);
+
+            if (!IsBusy)
             {
-                showingApps = apps;
-                AppSettings.ShowAppsTab = apps;
+                await AddGames.RescanIfStaleAsync();
             }
+        }
+
+        private void AddGames_CountChanged(int count)
+        {
+            AddGamesTabText.Text = count > 0 ? $"Add games ({count})" : "Add games";
+        }
+
+        private void SelectTab(LibraryTab tab)
+        {
+            selectedTab = tab;
+
+            if (tab != LibraryTab.AddGames)
+            {
+                AppSettings.ShowAppsTab = ShowingApps;
+            }
+
+            bool adding = tab == LibraryTab.AddGames;
+            AddGames.Visibility = adding ? Visibility.Visible : Visibility.Collapsed;
+            LibraryListPanel.Visibility = adding ? Visibility.Collapsed : Visibility.Visible;
+            FilterPanel.Visibility = LibraryListPanel.Visibility;
 
             RefreshDisplayedEntries();
         }
@@ -241,7 +332,7 @@ namespace SteamGridDB.Xbox
         {
             DisplayedEntries.Clear();
 
-            IEnumerable<GameEntry> items = GameEntries.Where(g => (g.Platform == GamePlatform.App) == showingApps);
+            IEnumerable<GameEntry> items = GameEntries.Where(g => (g.Platform == GamePlatform.App) == ShowingApps);
             string filter = SearchGamesBox?.Text?.Trim() ?? string.Empty;
 
             if (filter.Length > 0)
@@ -275,15 +366,16 @@ namespace SteamGridDB.Xbox
             GamesTabText.Text = gameCount > 0 ? $"Games ({gameCount})" : "Games";
             AppsTabText.Text = appCount > 0 ? $"Apps ({appCount})" : "Apps";
 
-            StyleTab(GamesTabText, GamesTabUnderline, !showingApps);
-            StyleTab(AppsTabText, AppsTabUnderline, showingApps);
+            StyleTab(GamesTabText, GamesTabUnderline, selectedTab == LibraryTab.Games);
+            StyleTab(AppsTabText, AppsTabUnderline, ShowingApps);
+            StyleTab(AddGamesTabText, AddGamesTabUnderline, selectedTab == LibraryTab.AddGames);
 
             // Only explain an empty tab once the library has actually loaded
             bool listShown = GameEntriesListView.Visibility == Visibility.Visible && !IsBusy;
 
             EmptyTabText.Text = filter.Length > 0
                 ? $"No games match \"{filter}\"."
-                : showingApps
+                : ShowingApps
                     ? "No custom apps yet. Add apps in the Xbox app's Apps tab with the + button, and they will show up here so you can change their icons."
                     : "No games found.";
             EmptyTabText.Visibility = listShown && DisplayedEntries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -316,19 +408,22 @@ namespace SteamGridDB.Xbox
             await EaNameCache.ClearAsync();
 
             await LoadGameEntriesAsync();
+            await AddGames.RescanAsync();
         }
 
-        private ContentDialog CreateDialog(string title, object content, string primaryButtonText)
+        internal ContentDialog CreateDialog(string title, object content, string primaryButtonText, string secondaryButtonText = "")
         {
             ContentDialog dialog = new ContentDialog
             {
                 Title = title,
                 Content = content,
                 PrimaryButtonText = primaryButtonText,
+                SecondaryButtonText = secondaryButtonText,
                 CloseButtonText = "Cancel",
                 RequestedTheme = ElementTheme.Dark,
                 Style = Resources["DarkContentDialogStyle"] as Style,
                 PrimaryButtonStyle = Resources["ContentDialogButtonStyle"] as Style,
+                SecondaryButtonStyle = Resources["ContentDialogButtonStyle"] as Style,
                 CloseButtonStyle = Resources["ContentDialogButtonStyle"] as Style
             };
 
@@ -403,7 +498,7 @@ namespace SteamGridDB.Xbox
         /// unintentionally when the user clicks or taps the search box.</remarks>
         /// <param name="sender">The source of the event, expected to be a TextBox representing the game search box.</param>
         /// <param name="e">The event data associated with the GotFocus event.</param>
-        private async void GameSearchBox_GotFocus(object sender, RoutedEventArgs e)
+        internal async void GameSearchBox_GotFocus(object sender, RoutedEventArgs e)
         {
             // Position cursor at the end of the text
             if (sender is TextBox textBox)
@@ -437,7 +532,7 @@ namespace SteamGridDB.Xbox
         /// </summary>
         /// <param name="sender">The source of the event, typically the game search box control.</param>
         /// <param name="e">The event data associated with the LostFocus event.</param>
-        private void GameSearchBox_LostFocus(object sender, RoutedEventArgs e)
+        internal void GameSearchBox_LostFocus(object sender, RoutedEventArgs e)
         {
             // Hide virtual keyboard when focus is lost
             try

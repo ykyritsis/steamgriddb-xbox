@@ -1,0 +1,274 @@
+<UserControl
+    x:Class="SteamGridDB.Xbox.AddGamesPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:models="using:SteamGridDB.Xbox.Models"
+    RequestedTheme="Dark"
+    mc:Ignorable="d">
+
+    <UserControl.Resources>
+        <!--  Xbox green instead of the Windows accent colour  -->
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#107C10" />
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#138A13" />
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#0C5F0C" />
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#107C10" />
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#138A13" />
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="#0C5F0C" />
+
+        <Style x:Key="GreenButton" TargetType="Button">
+            <Setter Property="Background" Value="#107C10" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="16,0" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="IconButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Background="#141414">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!--  Detected games  -->
+        <ListView
+            Padding="12,0"
+            ItemsSource="{x:Bind Rows}"
+            SelectionMode="None">
+            <ListView.Header>
+                <!--  Library folders; they scroll with the list  -->
+                <StackPanel
+                    Padding="12,10,12,8"
+                    Spacing="8">
+                    <TextBlock
+                        FontSize="13"
+                        Foreground="#CCFFFFFF"
+                        Text="Game folders (games from your launchers are found without one)"
+                        TextWrapping="Wrap" />
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox
+                            x:Name="FolderBox"
+                            Height="36"
+                            Padding="10,7,6,5"
+                            AutomationProperties.Name="Game folder"
+                            CornerRadius="4"
+                            IsSpellCheckEnabled="False"
+                            KeyDown="FolderBox_KeyDown"
+                            PlaceholderText="Type or browse to a folder" />
+                        <Button
+                            Grid.Column="1"
+                            AutomationProperties.Name="Browse for a folder"
+                            Background="#2D2D2D"
+                            Click="BrowseButton_Click"
+                            Style="{StaticResource IconButton}"
+                            ToolTipService.ToolTip="Browse">
+                            <FontIcon
+                                FontFamily="Segoe MDL2 Assets"
+                                FontSize="16"
+                                Glyph="&#xE838;" />
+                        </Button>
+                        <Button
+                            x:Name="ScanButton"
+                            Grid.Column="2"
+                            Click="ScanButton_Click"
+                            Content="Scan folder"
+                            Style="{StaticResource GreenButton}" />
+                    </Grid>
+
+                    <!--  The folders the user chose  -->
+                    <ItemsControl
+                        x:Name="FoldersList"
+                        ItemsSource="{x:Bind LibraryFolders}"
+                        Visibility="Collapsed">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Grid
+                                    Margin="0,0,0,4"
+                                    Padding="10,0,0,0"
+                                    Background="#1F1F1F"
+                                    CornerRadius="4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        FontSize="13"
+                                        Foreground="#CCFFFFFF"
+                                        Text="{x:Bind}"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <Button
+                                        Grid.Column="1"
+                                        Width="30"
+                                        Height="30"
+                                        AutomationProperties.Name="Remove folder"
+                                        Click="RemoveFolderButton_Click"
+                                        Style="{StaticResource IconButton}"
+                                        Tag="{x:Bind}"
+                                        ToolTipService.ToolTip="Stop scanning this folder">
+                                        <FontIcon
+                                            FontFamily="Segoe MDL2 Assets"
+                                            FontSize="10"
+                                            Glyph="&#xE711;" />
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <StackPanel>
+                        <TextBlock
+                            x:Name="CountText"
+                            FontSize="13"
+                            Foreground="#99FFFFFF"
+                            Text="Waiting for your library to load..."
+                            TextWrapping="Wrap" />
+                        <HyperlinkButton
+                            x:Name="ListedButton"
+                            Padding="0,4"
+                            Click="ListedButton_Click"
+                            FontSize="13"
+                            Foreground="#3FB93F"
+                            Visibility="Collapsed" />
+                    </StackPanel>
+                </StackPanel>
+            </ListView.Header>
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="Padding" Value="8,0,4,0" />
+                    <Setter Property="MinHeight" Value="0" />
+                    <Setter Property="IsTabStop" Value="False" />
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="models:LibraryGameRow">
+                    <Grid Height="56">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <CheckBox
+                            MinWidth="32"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
+                            Click="GameCheckBox_Click"
+                            IsChecked="{x:Bind IsTicked, Mode=OneWay}"
+                            Tag="{x:Bind}" />
+                        <StackPanel
+                            Grid.Column="1"
+                            Margin="4,0,8,0"
+                            VerticalAlignment="Center">
+                            <TextBlock
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Text="{x:Bind Title, Mode=OneWay}"
+                                TextTrimming="CharacterEllipsis"
+                                ToolTipService.ToolTip="{x:Bind Title, Mode=OneWay}" />
+                            <TextBlock
+                                FontSize="12"
+                                Foreground="#99FFFFFF"
+                                Text="{x:Bind Detail, Mode=OneWay}"
+                                TextTrimming="CharacterEllipsis"
+                                ToolTipService.ToolTip="{x:Bind Detail, Mode=OneWay}" />
+                        </StackPanel>
+                        <Button
+                            Grid.Column="2"
+                            AutomationProperties.Name="{x:Bind EditLabel, Mode=OneWay}"
+                            Click="EditGameButton_Click"
+                            Opacity="{x:Bind StatusOpacity, Mode=OneWay}"
+                            Style="{StaticResource IconButton}"
+                            Tag="{x:Bind}"
+                            ToolTipService.ToolTip="Change name or program">
+                            <FontIcon
+                                FontFamily="Segoe MDL2 Assets"
+                                FontSize="20"
+                                Foreground="{x:Bind StatusBrush, Mode=OneWay}"
+                                Glyph="{x:Bind StatusGlyph, Mode=OneWay}" />
+                        </Button>
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+
+        <ProgressBar
+            x:Name="ScanBar"
+            VerticalAlignment="Top"
+            Background="Transparent"
+            Foreground="#3FB93F"
+            IsIndeterminate="True"
+            Visibility="Collapsed" />
+
+        <!--  Options and the add button  -->
+        <StackPanel
+            Grid.Row="1"
+            Padding="24,8,24,12"
+            BorderBrush="#333333"
+            BorderThickness="0,1,0,0"
+            Spacing="6">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <CheckBox
+                    x:Name="ArtworkCheckBox"
+                    MinWidth="0"
+                    AutomationProperties.Name="Automatically retrieve game artwork"
+                    Click="OptionCheckBox_Click">
+                    <TextBlock
+                        FontSize="13"
+                        Text="Automatically retrieve game artwork"
+                        TextWrapping="Wrap" />
+                </CheckBox>
+                <CheckBox
+                    x:Name="DetectCheckBox"
+                    Grid.Column="1"
+                    MinWidth="0"
+                    AutomationProperties.Name="Automatically detect new games"
+                    Click="OptionCheckBox_Click">
+                    <TextBlock
+                        FontSize="13"
+                        Text="Automatically detect new games"
+                        TextWrapping="Wrap" />
+                </CheckBox>
+            </Grid>
+            <Button
+                x:Name="AddButton"
+                Height="40"
+                HorizontalAlignment="Stretch"
+                Click="AddButton_Click"
+                Content="Add games to Xbox library"
+                FontSize="15"
+                IsEnabled="False"
+                Style="{StaticResource GreenButton}"
+                ToolTipService.ToolTip="The Xbox app restarts briefly while its library is updated" />
+            <TextBlock
+                x:Name="StatusText"
+                AutomationProperties.LiveSetting="Polite"
+                FontSize="12"
+                Foreground="#CCFFFFFF"
+                TextWrapping="Wrap"
+                Visibility="Collapsed" />
+        </StackPanel>
+    </Grid>
+</UserControl>

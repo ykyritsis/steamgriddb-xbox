@@ -10,13 +10,12 @@ using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media;
 
 using SteamGridDB.Xbox.Models;
-using SteamGridDB.Xbox.Services;
 using SteamGridDB.Xbox.Services.LibraryManager;
 
 namespace SteamGridDB.Xbox
 {
-    // Dialogs: name and program of a game, the folder browser, and settings.
-    public sealed partial class LibraryManagerWidget
+    // Dialogs: name and program of a game, and the folder browser.
+    public sealed partial class AddGamesPanel
     {
         // Only one ContentDialog can be open at a time
         private bool dialogOpen;
@@ -38,32 +37,6 @@ namespace SteamGridDB.Xbox
             {
                 dialogOpen = false;
             }
-        }
-
-        private ContentDialog CreateDialog(string title, object content, string primaryButtonText, string secondaryButtonText = "")
-        {
-            var buttonStyle = (Style)Resources["ContentDialogButtonStyle"];
-
-            var dialog = new ContentDialog
-            {
-                Title = title,
-                Content = content,
-                PrimaryButtonText = primaryButtonText,
-                SecondaryButtonText = secondaryButtonText,
-                CloseButtonText = "Cancel",
-                RequestedTheme = ElementTheme.Dark,
-                Style = (Style)Resources["DarkContentDialogStyle"],
-                PrimaryButtonStyle = buttonStyle,
-                SecondaryButtonStyle = buttonStyle,
-                CloseButtonStyle = buttonStyle
-            };
-
-            if (Windows.Foundation.Metadata.ApiInformation.IsApiContractPresent("Windows.Foundation.UniversalApiContract", 8))
-            {
-                dialog.XamlRoot = Content.XamlRoot;
-            }
-
-            return dialog;
         }
 
         private static TextBlock CreateLabel(string text) => new TextBlock
@@ -93,6 +66,8 @@ namespace SteamGridDB.Xbox
             while (true)
             {
                 var nameBox = new TextBox { Header = "Name", Text = title, IsSpellCheckEnabled = false };
+                nameBox.GotFocus += host.GameSearchBox_GotFocus;
+                nameBox.LostFocus += host.GameSearchBox_LostFocus;
                 var content = new StackPanel { Spacing = 12 };
                 content.Children.Add(nameBox);
 
@@ -138,7 +113,7 @@ namespace SteamGridDB.Xbox
                     content.Children.Add(CreateLabel($"Starts with {row.Game.Source}"));
                 }
 
-                ContentDialogResult result = await ShowDialogAsync(CreateDialog(
+                ContentDialogResult result = await ShowDialogAsync(host.CreateDialog(
                     "Name and program",
                     new ScrollViewer { Content = content, Padding = new Thickness(0, 0, 14, 0) },
                     "Use this",
@@ -196,7 +171,7 @@ namespace SteamGridDB.Xbox
             string picked = null;
 
             var pathText = new TextBlock { FontWeight = Windows.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-            var upButton = new Button { Content = "Up one level", Style = (Style)Resources["ContentDialogButtonStyle"] };
+            var upButton = new Button { Content = "Up one level" };
             var list = new ListView { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true, Height = 280 };
 
             var content = new StackPanel { Spacing = 10 };
@@ -204,7 +179,7 @@ namespace SteamGridDB.Xbox
             content.Children.Add(upButton);
             content.Children.Add(list);
 
-            ContentDialog dialog = CreateDialog(pickProgram ? "Choose the program" : "Choose a folder", content, pickProgram ? string.Empty : "Use this folder");
+            ContentDialog dialog = host.CreateDialog(pickProgram ? "Choose the program" : "Choose a folder", content, pickProgram ? string.Empty : "Use this folder");
 
             async Task OpenAsync(string folder)
             {
@@ -215,7 +190,7 @@ namespace SteamGridDB.Xbox
                 {
                     // The list of drives
                     path = string.Empty;
-                    items = (await Task.Run(() => GetDrives())).Select(d => new FileItem { Name = d, Path = d, IsFolder = true }).ToList();
+                    items = (await Task.Run(() => NativeFiles.GetDrives())).Select(d => new FileItem { Name = d, Path = d, IsFolder = true }).ToList();
                 }
 
                 current = path;
@@ -252,52 +227,6 @@ namespace SteamGridDB.Xbox
             ContentDialogResult result = await ShowDialogAsync(dialog);
 
             return pickProgram ? picked : result == ContentDialogResult.Primary && current.Length > 0 ? current : null;
-        }
-
-        #endregion
-
-        #region Settings
-
-        private async void SettingsButton_Click(object sender, RoutedEventArgs e)
-        {
-            if (busy || dialogOpen || store == null)
-            {
-                return;
-            }
-
-            var keyBox = new PasswordBox { Header = "SteamGridDB API key", Password = AppSettings.SteamGridDbApiKey ?? string.Empty };
-            var recompSwitch = new ToggleSwitch { Header = "Include RecompLauncher games", IsOn = store.IncludeRecompLauncher };
-            var forgetBox = new CheckBox { Content = "Forget the names, programs and ticks I chose" };
-
-            var content = new StackPanel { Spacing = 12 };
-            content.Children.Add(keyBox);
-            content.Children.Add(CreateLabel("Used for names and covers, and shared with the artwork widget. Without it, the console stores are used. Get one at steamgriddb.com > Preferences > API."));
-            content.Children.Add(recompSwitch);
-            content.Children.Add(CreateLabel("Recomps start through RecompLauncher, so achievements and play time keep working. Games start faster with its Close to tray setting on (Settings > General > When you close the window)."));
-            content.Children.Add(forgetBox);
-
-            if (await ShowDialogAsync(CreateDialog("Settings", new ScrollViewer { Content = content, Padding = new Thickness(0, 0, 14, 0) }, "Save")) != ContentDialogResult.Primary)
-            {
-                return;
-            }
-
-            await RunAsync(async () =>
-            {
-                if (keyBox.Password.Trim() != (AppSettings.SteamGridDbApiKey ?? string.Empty))
-                {
-                    AppSettings.SteamGridDbApiKey = keyBox.Password;
-                }
-
-                store.IncludeRecompLauncher = recompSwitch.IsOn;
-
-                if (forgetBox.IsChecked == true)
-                {
-                    store.Games.Clear();
-                }
-
-                await store.SaveAsync();
-                await ScanAsync(false);
-            });
         }
 
         #endregion
