@@ -24,22 +24,22 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Button x:Name="LibraryTab" Height="38" Padding="4,0" AutomationProperties.Name="Library" Click="Tab_Click" Style="{StaticResource Flat}">
+                <Button x:Name="LibraryTab" Height="38" HorizontalAlignment="Stretch" Padding="4,0" AutomationProperties.Name="Library" Click="Tab_Click" Style="{StaticResource Flat}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon x:Name="LibraryGlyph" FontFamily="Segoe MDL2 Assets" FontSize="15" Glyph="&#xE8F1;" />
                         <TextBlock Text="Library" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="OptiTab" Grid.Column="1" Height="38" Padding="4,0" AutomationProperties.Name="OptiHelper" Click="Tab_Click" Style="{StaticResource Flat}">
+                <Button x:Name="OptiTab" Grid.Column="1" Height="38" HorizontalAlignment="Stretch" Padding="4,0" AutomationProperties.Name="OptiHelper" Click="Tab_Click" Style="{StaticResource Flat}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon x:Name="OptiGlyph" FontFamily="Segoe MDL2 Assets" FontSize="15" Glyph="&#xEC4A;" />
                         <TextBlock Text="OptiHelper" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="TasksTab" Grid.Column="2" Height="38" Padding="4,0" AutomationProperties.Name="Task Manager" Click="Tab_Click" Style="{StaticResource Flat}">
+                <Button x:Name="TasksTab" Grid.Column="2" Height="38" HorizontalAlignment="Stretch" Padding="4,0" AutomationProperties.Name="Task Manager" Click="Tab_Click" Style="{StaticResource Flat}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <FontIcon x:Name="TasksGlyph" FontFamily="Segoe MDL2 Assets" FontSize="15" Glyph="&#xE9D9;" />
-                        <TextBlock Text="Tasks" />
+                        <TextBlock Text="Task Manager" />
                     </StackPanel>
                 </Button>
             </Grid>

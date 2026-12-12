@@ -108,6 +108,33 @@
                     <Grid ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <CheckBox
+                            x:Name="ArtworkCheckBox"
+                            MinWidth="0"
+                            AutomationProperties.Name="Automatically retrieve game artwork"
+                            Click="OptionCheckBox_Click">
+                            <TextBlock
+                                FontSize="13"
+                                Text="Get covers automatically"
+                                TextWrapping="Wrap" />
+                        </CheckBox>
+                        <CheckBox
+                            x:Name="DetectCheckBox"
+                            Grid.Column="1"
+                            MinWidth="0"
+                            AutomationProperties.Name="Automatically detect new games"
+                            Click="OptionCheckBox_Click">
+                            <TextBlock
+                                FontSize="13"
+                                Text="Look for new games"
+                                TextWrapping="Wrap" />
+                        </CheckBox>
+                    </Grid>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock
@@ -228,17 +255,19 @@
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem">
                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                    <Setter Property="Padding" Value="10,0,4,0" />
+                    <Setter Property="Padding" Value="0" />
                     <Setter Property="Margin" Value="0,0,0,4" />
-                    <Setter Property="Background" Value="{StaticResource Row}" />
-                    <Setter Property="CornerRadius" Value="8" />
                     <Setter Property="MinHeight" Value="0" />
                     <Setter Property="IsTabStop" Value="False" />
                 </Style>
             </ListView.ItemContainerStyle>
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="models:LibraryGameRow">
-                    <Grid Height="56">
+                    <Grid
+                        Height="56"
+                        Padding="10,0,4,0"
+                        Background="{StaticResource Row}"
+                        CornerRadius="8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
@@ -295,40 +324,11 @@
             IsIndeterminate="True"
             Visibility="Collapsed" />
 
-        <!--  Options and the add button  -->
+        <!--  What is going on  -->
         <StackPanel
             Grid.Row="1"
-            Padding="14,8,14,4"
-            BorderBrush="{StaticResource Line}"
-            BorderThickness="0,1,0,0"
+            Padding="14,6,14,6"
             Spacing="6">
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <CheckBox
-                    x:Name="ArtworkCheckBox"
-                    MinWidth="0"
-                    AutomationProperties.Name="Automatically retrieve game artwork"
-                    Click="OptionCheckBox_Click">
-                    <TextBlock
-                        FontSize="13"
-                        Text="Automatically retrieve game artwork"
-                        TextWrapping="Wrap" />
-                </CheckBox>
-                <CheckBox
-                    x:Name="DetectCheckBox"
-                    Grid.Column="1"
-                    MinWidth="0"
-                    AutomationProperties.Name="Automatically detect new games"
-                    Click="OptionCheckBox_Click">
-                    <TextBlock
-                        FontSize="13"
-                        Text="Automatically detect new games"
-                        TextWrapping="Wrap" />
-                </CheckBox>
-            </Grid>
             <TextBlock
                 x:Name="StatusText"
                 AutomationProperties.LiveSetting="Polite"

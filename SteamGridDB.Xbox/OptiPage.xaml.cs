@@ -184,6 +184,7 @@ namespace SteamGridDB.Xbox
             var all = tiles.ToList();
             var visible = all.Where(t => t.Visible).ToList();
             var rows = Math.Max(1, (visible.Count + 1) / 2);
+            grid.Visibility = visible.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             while (grid.RowDefinitions.Count < rows) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             while (grid.RowDefinitions.Count > rows) grid.RowDefinitions.RemoveAt(grid.RowDefinitions.Count - 1);
             foreach (var t in all)
@@ -195,6 +196,7 @@ namespace SteamGridDB.Xbox
             {
                 Grid.SetRow(visible[i].Button, i / 2);
                 Grid.SetColumn(visible[i].Button, i % 2);
+                Grid.SetColumnSpan(visible[i].Button, i % 2 == 0 && i == visible.Count - 1 ? 2 : 1);   // no hole at the end
             }
         }
 
@@ -399,6 +401,7 @@ namespace SteamGridDB.Xbox
             GameName.Text = name;
             GameSub.Text = sub;
             BannerImage.Source = Art(art);
+            BannerShade.Visibility = BannerImage.Source == null ? Visibility.Collapsed : Visibility.Visible;
             var img = Art(icon);
             IconBrush.ImageSource = img;
             IconGlyph.Visibility = img == null ? Visibility.Visible : Visibility.Collapsed;
@@ -431,6 +434,7 @@ namespace SteamGridDB.Xbox
             var tech = Names(CompanionLink.Arr(game, "tech"));
             TechChips.Children.Clear();
             foreach (var t in tech.Take(5)) TechChips.Children.Add(Chip(t));
+            TechChips.Visibility = tech.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             var canUpscale = CompanionLink.Bool(game, "canUpscale") && antiCheat.Count == 0;
             var installed = CompanionLink.Bool(game, "installed");
             var pending = CompanionLink.Str(game, "pending") ?? "";
