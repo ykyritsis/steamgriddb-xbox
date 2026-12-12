@@ -54,6 +54,9 @@ namespace OptiHelper.Companion
 
         public static bool Ready(Dictionary<string, string> s) { return s != null && Get(s, "status") == "ready"; }
 
+        /// <summary>False until the game has created an upscaler (older plugins do not say).</summary>
+        public static bool CanSwitchUpscaler(Dictionary<string, string> s) { return Get(s, "backends").Trim('0').Length > 0 || Get(s, "backends").Length == 0; }
+
         public static string Get(Dictionary<string, string> s, string key)
         {
             string v;

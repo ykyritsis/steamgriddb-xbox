@@ -291,7 +291,7 @@ namespace OptiHelper.Companion
                 if (upscaler != null && upscaler != oldUp)
                 {
                     var code = Backend(upscaler, LiveLink.Api(live));
-                    if (code != null)   // "auto" is decided at launch
+                    if (code != null && LiveLink.CanSwitchUpscaler(live))   // "auto" is decided at launch
                     {
                         used.Upscaler = upscaler;
                         var major = FfxMajor(upscaler);

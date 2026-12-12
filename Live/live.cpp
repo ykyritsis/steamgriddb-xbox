@@ -1825,6 +1825,9 @@ static DWORD WINAPI Worker(LPVOID) {
         if (g_state.base && !g_backends.table) DiscoverBackendMap();
         DiscoverStateExtras();
         if (g_config && g_state.base && g_backends.table) break;
+        // Everything but the upscaler switch needs only the config. A game sitting in its menus may not create an
+        // upscaler for minutes, so go on without the map; the loop below keeps looking for it.
+        if (g_config && attempt >= 3) break;
         WriteStatus("searching");
         UpdateAntiLag();
         Sleep(1000);
@@ -1844,7 +1847,9 @@ static DWORD WINAPI Worker(LPVOID) {
 
     WriteStatus("ready");
 
-    FILETIME lastWrite = { 0, 0 };
+    // A command from before this launch is history: OptiScaler.ini has been written since and knows better.
+    FILETIME lastWrite = { 0, 0 }, unused[3];
+    GetProcessTimes(GetCurrentProcess(), &lastWrite, &unused[0], &unused[1], &unused[2]);
     int rediscover = 0;
     int rediscoverFg = 0;
     int heartbeat = 0;
@@ -1885,7 +1890,7 @@ static DWORD WINAPI Worker(LPVOID) {
 
         WIN32_FILE_ATTRIBUTE_DATA info;
         if (GetFileAttributesExW(g_cmdPath, GetFileExInfoStandard, &info)) {
-            if (CompareFileTime(&info.ftLastWriteTime, &lastWrite) != 0) {
+            if (CompareFileTime(&info.ftLastWriteTime, &lastWrite) > 0) {
                 lastWrite = info.ftLastWriteTime;
                 DWORD size = 0;
                 char* text = ReadWholeFile(g_cmdPath, &size);
