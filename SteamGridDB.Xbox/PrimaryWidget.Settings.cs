@@ -89,7 +89,7 @@ namespace SteamGridDB.Xbox
 
             panel.Children.Add(new TextBlock
             {
-                Text = "Protected artwork is made read-only. Restoring a backup removes the protection for that game.",
+                Text = "Protected artwork is made read-only. Restoring a backup removes the protection for that game.\n\nVersion " + UpdateService.CurrentVersion.ToString(3) + ". New versions show up at the top of the widget.",
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = 12,
                 Opacity = 0.7

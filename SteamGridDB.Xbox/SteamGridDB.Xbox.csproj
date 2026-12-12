@@ -106,6 +106,9 @@
     </Compile>
     <Compile Include="Converters\InverseBooleanToVisibilityConverter.cs" />
     <Compile Include="Models\GridImageItem.cs" />
+    <Compile Include="HubPage.Updates.cs">
+      <DependentUpon>HubPage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="HubPage.xaml.cs">
       <DependentUpon>HubPage.xaml</DependentUpon>
     </Compile>
@@ -160,9 +163,6 @@
       <DependentUpon>PrimaryWidget.xaml</DependentUpon>
     </Compile>
     <Compile Include="PrimaryWidget.CustomEntries.cs">
-      <DependentUpon>PrimaryWidget.xaml</DependentUpon>
-    </Compile>
-    <Compile Include="PrimaryWidget.Updates.cs">
       <DependentUpon>PrimaryWidget.xaml</DependentUpon>
     </Compile>
     <Compile Include="Services\GameInfoCache.cs" />
@@ -313,8 +313,8 @@
   </ItemGroup>
   <ItemGroup>
     <!-- Built by the target below before every build -->
-    <Content Include="Helper\LoadoutHelper.exe" />
-    <Content Include="Helper\LoadoutHelper.exe.config" />
+    <Content Include="Helper\LibraryManagerHelper.exe" />
+    <Content Include="Helper\LibraryManagerHelper.exe.config" />
     <Content Include="Helper\optihelper_live.asi" />
   </ItemGroup>
   <!-- The helper is a small .NET Framework 4.8 program (in every Windows), built with the .NET SDK -->

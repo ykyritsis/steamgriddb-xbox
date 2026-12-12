@@ -10,6 +10,7 @@
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
             <Grid
@@ -43,9 +44,20 @@
                     </StackPanel>
                 </Button>
             </Grid>
-            <Frame x:Name="LibraryFrame" Grid.Row="1" Visibility="Collapsed" />
-            <Frame x:Name="OptiFrame" Grid.Row="1" Visibility="Collapsed" />
-            <Frame x:Name="TasksFrame" Grid.Row="1" Visibility="Collapsed" />
+            <!--  Shown on every tab when a newer release is available  -->
+            <Border x:Name="UpdateBar" Grid.Row="1" Margin="14,8,14,0" Padding="12,6,6,6" Background="{StaticResource AccentRow}" CornerRadius="8" Visibility="Collapsed">
+                <Grid ColumnSpacing="10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="UpdateText" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" FontSize="13" TextWrapping="Wrap" />
+                    <Button x:Name="UpdateButton" Grid.Column="1" Height="32" Click="UpdateButton_Click" Content="Update" Style="{StaticResource GreenButton}" />
+                </Grid>
+            </Border>
+            <Frame x:Name="LibraryFrame" Grid.Row="2" Visibility="Collapsed" />
+            <Frame x:Name="OptiFrame" Grid.Row="2" Visibility="Collapsed" />
+            <Frame x:Name="TasksFrame" Grid.Row="2" Visibility="Collapsed" />
         </Grid>
     </Grid>
 </Page>

@@ -96,6 +96,16 @@
                         <TextBlock x:Name="OptiStatus" Style="{StaticResource StatusText}" />
                     </StackPanel>
                 </Grid>
+                <Border x:Name="RestartBanner" Padding="12,9" Background="#2E2717" CornerRadius="8" Visibility="Collapsed">
+                    <Grid ColumnSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource Amber}" Glyph="&#xE7BA;" VerticalAlignment="Top" Margin="0,1,0,0" />
+                        <TextBlock x:Name="RestartText" Grid.Column="1" AutomationProperties.LiveSetting="Polite" FontSize="13" Foreground="{StaticResource Amber}" TextWrapping="Wrap" />
+                    </Grid>
+                </Border>
                 <StackPanel x:Name="TechChips" Orientation="Horizontal" Spacing="6" />
                 <Grid x:Name="OptiTiles" ColumnSpacing="8" RowSpacing="8" />
                 <ProgressBar x:Name="DownloadBar" Height="3" Background="{StaticResource Neutral}" Foreground="{StaticResource Accent}" Maximum="1" Visibility="Collapsed" />

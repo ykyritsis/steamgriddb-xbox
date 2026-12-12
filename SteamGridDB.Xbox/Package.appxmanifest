@@ -20,7 +20,7 @@
   <mp:PhoneIdentity PhoneProductId="556a41b4-fae4-4e6f-925e-cd8945b576d5" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
-    <DisplayName>Loadout</DisplayName>
+    <DisplayName>Xbox Library Manager</DisplayName>
     <PublisherDisplayName>SteamGridDB for Xbox Community Build</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <!-- OptiHelper edits Lossless Scaling's real settings file, so its writes must not be redirected into a private copy -->
@@ -41,7 +41,7 @@
       Executable="$targetnametoken$.exe"
       EntryPoint="SteamGridDB.Xbox.App">
       <uap:VisualElements
-        DisplayName="Loadout"
+        DisplayName="Xbox Library Manager"
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png"
         Description="Your Xbox app library and covers, OptiHelper and a task manager in one Game Bar widget"
@@ -53,7 +53,7 @@
         <uap3:Extension Category="windows.appExtension">
           <uap3:AppExtension Name="microsoft.gameBarUIExtension"
                              Id="PrimaryWidget"
-                             DisplayName="Loadout"
+                             DisplayName="Xbox Library Manager"
                              Description="Your Xbox app library and covers, OptiHelper and a task manager in one Game Bar widget"
                              PublicFolder="Assets">
             <uap3:Properties>
@@ -78,7 +78,7 @@
           </uap3:AppExtension>
         </uap3:Extension>
         <!-- The widget's one helper program. Each job runs as a process of its own (see Helper\Entry.cs) -->
-        <desktop:Extension Category="windows.fullTrustProcess" Executable="Helper\LoadoutHelper.exe">
+        <desktop:Extension Category="windows.fullTrustProcess" Executable="Helper\LibraryManagerHelper.exe">
           <desktop:FullTrustProcess>
             <desktop:ParameterGroup GroupId="Library" Parameters="library" />
             <desktop:ParameterGroup GroupId="Opti" Parameters="opti" />

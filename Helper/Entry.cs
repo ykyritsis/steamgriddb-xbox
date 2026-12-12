@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 
-namespace Loadout
+namespace LibraryManager
 {
     /// <summary>
     /// The widget's one full-trust helper. Windows allows a package a single helper program, so it does three separate

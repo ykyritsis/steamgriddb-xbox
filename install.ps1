@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Installs or updates SteamGridDB for Xbox (Community).
+    Installs or updates Xbox Library Manager.
 
 .DESCRIPTION
     Run it from an unzipped release (double-click Install.cmd), or use the one-line install from the README.
@@ -124,7 +124,7 @@ function Get-AppxPackageManifestFromFile($path) {
 }
 
 try {
-    Write-Host 'SteamGridDB for Xbox (Community) installer' -ForegroundColor Green
+    Write-Host 'Xbox Library Manager installer' -ForegroundColor Green
 
     $arch = Get-Architecture
     $folder = Get-PackageFolder $arch
@@ -153,11 +153,11 @@ try {
 
     if (-not $existing) {
         Write-Step 'One more step: allow file system access'
-        Write-Host '  Opening Settings. Turn on "SteamGridDB for Xbox (Community)" so it can read the Xbox app''s artwork.'
+        Write-Host '  Opening Settings. Turn on "Xbox Library Manager" so it can read the Xbox app''s artwork.'
         Start-Process 'ms-settings:privacy-broadfilesystemaccess'
     }
 
-    Write-Host "`nDone! Open Game Bar (Win+G), find 'SteamGridDB (Community)' in the widget menu, and paste your SteamGridDB API key in its Settings (gear icon)." -ForegroundColor Green
+    Write-Host "`nDone! Open Game Bar (Win+G), find 'Xbox Library Manager' in the widget menu, and paste your SteamGridDB API key in its Settings (gear icon)." -ForegroundColor Green
     Write-Host 'Get a free key at https://www.steamgriddb.com/profile/preferences/api'
 }
 catch {

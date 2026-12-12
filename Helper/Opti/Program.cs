@@ -57,7 +57,7 @@ namespace OptiHelper.Companion
             if (args.Length > 0 && args[0] == "scan") return Cli.Scan(args.Skip(1).FirstOrDefault(a => !a.StartsWith("--")));
 
             bool created;
-            using (var single = new Mutex(true, "Local\\LoadoutOpti", out created))
+            using (var single = new Mutex(true, "Local\\LibraryManagerOpti", out created))
             {
                 if (!created) return 0;   // already running: the widget just reads its state
                 Log.Write("companion " + Version + " started in " + Work);
@@ -311,6 +311,7 @@ namespace OptiHelper.Companion
                 Overlay = record == null ? "2" : record.Overlay ?? "2",
                 Latency = record == null ? "game" : OptiScaler.LatencyOf(record, _gpu),
                 LiveLatency = record != null && running ? LatencyLog.Method(folder, g.Started) : null,
+                NeedsRestart = running ? OptiScaler.NeedsRestart(record, _gpu) : new List<string>(),
                 FgMulti = record == null || record.FgMulti < 2 ? 2 : record.FgMulti,
                 FgMultiMax = record == null ? 0 : _opti.MultiMax(record, running),
                 FgInput = record == null ? "upscaler" : record.FgInput ?? "upscaler",
@@ -439,7 +440,7 @@ namespace OptiHelper.Companion
                     if (_opti.Record(folder) != null)
                     {
                         var how = _opti.SetChoices(folder, r.Upscaler, r.FrameGen, r.Stats, r.Overlay, r.Latency, r.FgInput, r.HudFix, r.FgMulti, Games.Alive(g.Pid));
-                        Say(how == "live" ? "Switched in the game" : how == "restart" && !OptiScaler.LiveConnected(folder) ? "Saved. Restart the game once, then changes switch live" : how == "restart" ? "Saved. This one takes effect when the game next starts" : "Saved for the next launch");
+                        Say(how == "live" ? "Switched in the game" : how == "restart" ? "Saved. Restart the game to use it" : "Saved for the next launch");
                     }
                     else { if (r.Upscaler != null) _pendingUpscaler = r.Upscaler; if (r.FrameGen != null) _pendingFrameGen = r.FrameGen; if (r.Stats != null) _pendingStats = r.Stats; }
                     return;
