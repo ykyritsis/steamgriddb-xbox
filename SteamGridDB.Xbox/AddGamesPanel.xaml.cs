@@ -37,8 +37,6 @@ namespace SteamGridDB.Xbox
         private List<AddedGame> addedGames = new List<AddedGame>();
         private List<string> scannedKeys;
         private string missingFolders = string.Empty;
-        private bool showListed;
-        private int listedCount;
         private bool busy;
         private bool rescanWanted;
         private DateTime lastScan = DateTime.MinValue;
@@ -47,6 +45,9 @@ namespace SteamGridDB.Xbox
 
         /// <summary>Games in the Xbox app's custom library.</summary>
         public ObservableCollection<AddedGameRow> AddedRows { get; } = new ObservableCollection<AddedGameRow>();
+
+        /// <summary>Games that were found but are in the library already, or are a second copy of one that was found.</summary>
+        public ObservableCollection<LibraryGameRow> ListedRows { get; } = new ObservableCollection<LibraryGameRow>();
 
         public ObservableCollection<string> LibraryFolders { get; } = new ObservableCollection<string>();
 
@@ -169,7 +170,6 @@ namespace SteamGridDB.Xbox
             busy = true;
             ScanBar.Visibility = Visibility.Visible;
             ScanButton.IsEnabled = false;
-            ListedButton.IsEnabled = false;
             UpdateAddButton();
 
             try
@@ -186,7 +186,6 @@ namespace SteamGridDB.Xbox
                 busy = false;
                 ScanBar.Visibility = Visibility.Collapsed;
                 ScanButton.IsEnabled = true;
-                ListedButton.IsEnabled = true;
                 UpdateAddButton();
             }
 
@@ -328,7 +327,7 @@ namespace SteamGridDB.Xbox
             ShowAddedGames();
 
             List<ScannedGame> listed = games.Where(g => xboxLibrary.Contains(g) || HasListedTitle(g, GetTitle(g))).ToList();
-            List<string> keys = games.Except(listed).Select(g => g.Key).OrderBy(k => k, StringComparer.Ordinal).ToList();
+            List<string> keys = games.Select(g => (listed.Contains(g) ? "listed " : "new ") + g.Key).OrderBy(k => k, StringComparer.Ordinal).ToList();
 
             if (onlyIfChanged && scannedKeys != null && keys.SequenceEqual(scannedKeys))
             {
@@ -336,9 +335,9 @@ namespace SteamGridDB.Xbox
             }
 
             scannedKeys = keys;
-            listedCount = listed.Count;
             missingFolders = string.Join(", ", scan.MissingFolders);
             Rows.Clear();
+            ListedRows.Clear();
 
             foreach (ScannedGame game in games.Except(listed).OrderBy(g => g.RawName, StringComparer.CurrentCultureIgnoreCase))
             {
@@ -347,16 +346,12 @@ namespace SteamGridDB.Xbox
 
             List<LibraryGameRow> newRows = Rows.ToList();
 
-            if (showListed)
+            foreach (ScannedGame game in listed)
             {
-                foreach (ScannedGame game in listed.OrderBy(g => g.RawName, StringComparer.CurrentCultureIgnoreCase))
-                {
-                    LibraryGameRow row = CreateRow(game);
-                    row.IsTitleSure = true;
-                    row.IsLookingUp = false;
-                    MarkListed(row);
-                    Rows.Add(row);
-                }
+                LibraryGameRow row = CreateRow(game);
+                row.IsTitleSure = true;
+                row.IsLookingUp = false;
+                MoveToListed(row, "already in the Xbox app");
             }
 
             ShowCounts();
@@ -468,26 +463,33 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private bool HasListedTitle(ScannedGame game, string title) => game.Source != RecompLauncherLibrary.SourceName && xboxLibrary.HasTitle(title);
 
-        private static void MarkListed(LibraryGameRow row)
+        /// <summary>
+        /// Puts a game the Xbox app has, or a second copy of one, in the list below the added games. It can still be
+        /// ticked there: the Xbox app hides some games it did detect (EA SPORTS FC 27, for example).
+        /// </summary>
+        private void MoveToListed(LibraryGameRow row, string why)
         {
+            Rows.Remove(row);
             row.IsListed = true;
             row.IsTicked = false;
-            row.Note = "already in the Xbox app";
+            row.Note = why;
+
+            int place = ListedRows.Count(r => string.Compare(r.Title, row.Title, StringComparison.CurrentCultureIgnoreCase) <= 0);
+            ListedRows.Insert(place, row);
         }
 
         /// <summary>
-        /// When the same game was found twice (in a launcher and in a folder, say), only the first stays ticked.
+        /// When the same game was found twice (in a launcher and in a folder, say), only the first stays in the list of new ones.
         /// </summary>
         private void UntickRepeatedGames()
         {
             var titles = new HashSet<string>();
 
-            foreach (LibraryGameRow row in Rows.Where(r => !r.IsListed && !r.NeedsChoice).OrderBy(r => r.Game.StoreIds.Count > 0 ? 0 : 1).ToList())
+            foreach (LibraryGameRow row in Rows.Where(r => !r.NeedsChoice).OrderBy(r => r.Game.StoreIds.Count > 0 ? 0 : 1).ToList())
             {
                 if (!titles.Add(StoreArtworkClient.NormaliseTitle(row.Title)))
                 {
-                    row.Note = "found more than once";
-                    row.IsTicked = row.IsTicked && store.GetChoice(row.Game.Key).Ticked == true;
+                    MoveToListed(row, $"second copy of {row.Title}");
                 }
             }
 
@@ -496,29 +498,17 @@ namespace SteamGridDB.Xbox
 
         private void ShowCounts()
         {
-            int count = Rows.Count(r => !r.IsListed);
+            int count = Rows.Count;
             string missing = missingFolders.Length > 0 ? $" - {missingFolders} not found" : string.Empty;
 
             CountText.Text = count == 0 && store.Folders.Count == 0
                 ? "No missing games found. Choose a folder to look for DRM-free games."
                 : $"{(count == 0 ? "No new games" : count == 1 ? "1 game" : $"{count} games")} detected{missing}";
 
-            ListedButton.Visibility = listedCount > 0 ? Visibility.Visible : Visibility.Collapsed;
-            ListedButton.Content = showListed
-                ? "Hide already listed"
-                : $"Show {listedCount} already listed";
+            ListedPanel.Visibility = ListedRows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ListedText.Text = $"Already in your library ({ListedRows.Count})";
 
             CountChanged?.Invoke(count);
-        }
-
-        // The Xbox app hides some games it did detect (EA SPORTS FC 27, for example), so they can still be added by hand
-        private async void ListedButton_Click(object sender, RoutedEventArgs e)
-        {
-            await RunAsync(async () =>
-            {
-                showListed = !showListed;
-                await ScanAsync(false);
-            });
         }
 
         private LibraryGameRow CreateRow(ScannedGame game)
@@ -590,30 +580,32 @@ namespace SteamGridDB.Xbox
             // ...or a game the Xbox app lists ("BO4")
             if (row.IsTitleSure && HasListedTitle(row.Game, row.Title))
             {
-                listedCount++;
-
-                if (showListed)
-                {
-                    MarkListed(row);
-                }
-                else
-                {
-                    Rows.Remove(row);
-                }
+                MoveToListed(row, "already in the Xbox app");
 
                 return;
             }
 
             if (row.Game.ManagedBy != null)
             {
-                row.Note = $"the Xbox app may already list it through {row.Game.ManagedBy}";
+                MoveToListed(row, $"the Xbox app lists it through {row.Game.ManagedBy}");
+
+                return;
             }
-            else if (xboxLibrary.IsPending(row.Game))
+
+            if (xboxLibrary.IsPending(row.Game))
             {
                 row.Note = "new - press Refresh Xbox app first, it may add this itself";
             }
             else if (xboxLibrary.HasTitle(row.Title))
             {
+                // A recomp is another version of its game, so it stays among the new ones
+                if (row.Game.Source != RecompLauncherLibrary.SourceName)
+                {
+                    MoveToListed(row, "the Xbox app has a game with this name");
+
+                    return;
+                }
+
                 row.Note = "the Xbox app already has a game with this name";
             }
 
@@ -634,7 +626,7 @@ namespace SteamGridDB.Xbox
 
         private void UpdateAddButton()
         {
-            int count = Rows.Count(r => r.IsTicked);
+            int count = Rows.Concat(ListedRows).Count(r => r.IsTicked);
             host?.UpdateAddButton(!busy && count > 0, count == 0 ? "Add games to Xbox library" : $"Add {count} game{(count == 1 ? string.Empty : "s")} to Xbox library");
         }
 
@@ -791,7 +783,7 @@ namespace SteamGridDB.Xbox
 
         private async Task AddTickedGamesAsync()
         {
-            List<LibraryGameRow> selected = Rows.Where(r => r.IsTicked && !r.NeedsChoice).ToList();
+            List<LibraryGameRow> selected = Rows.Concat(ListedRows).Where(r => r.IsTicked && !r.NeedsChoice).ToList();
 
             if (selected.Count == 0)
             {

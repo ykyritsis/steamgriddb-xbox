@@ -33,7 +33,7 @@ namespace SteamGridDB.Xbox.Models
 
         public bool IsExecutableSure { get; set; }
 
-        /// <summary>The Xbox app already has this game; shown only when the user asks for those.</summary>
+        /// <summary>The Xbox app already has this game, or it is a second copy; shown below the added games.</summary>
         public bool IsListed { get; set; }
 
         public string Title
@@ -109,6 +109,11 @@ namespace SteamGridDB.Xbox.Models
                 if (IsLookingUp)
                 {
                     return program;
+                }
+
+                if (IsListed && !IsTicked)
+                {
+                    return $"{program} - {Note}";
                 }
 
                 if (!IsExecutableSure)

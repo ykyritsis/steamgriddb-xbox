@@ -8,6 +8,61 @@
     RequestedTheme="Dark"
     mc:Ignorable="d">
 
+    <UserControl.Resources>
+        <!--  A game that was found, in either list  -->
+        <DataTemplate x:Key="FoundGame" x:DataType="models:LibraryGameRow">
+            <Grid
+                Height="56"
+                Padding="10,0,4,0"
+                Background="{StaticResource Row}"
+                CornerRadius="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <CheckBox
+                    MinWidth="32"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
+                    Click="GameCheckBox_Click"
+                    IsChecked="{x:Bind IsTicked, Mode=OneWay}"
+                    Tag="{x:Bind}" />
+                <StackPanel
+                    Grid.Column="1"
+                    Margin="4,0,8,0"
+                    VerticalAlignment="Center">
+                    <TextBlock
+                        FontSize="14"
+                        FontWeight="SemiBold"
+                        Text="{x:Bind Title, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis"
+                        ToolTipService.ToolTip="{x:Bind Title, Mode=OneWay}" />
+                    <TextBlock
+                        FontSize="12"
+                        Foreground="{StaticResource Muted}"
+                        Text="{x:Bind Detail, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis"
+                        ToolTipService.ToolTip="{x:Bind Detail, Mode=OneWay}" />
+                </StackPanel>
+                <Button
+                    Grid.Column="2"
+                    AutomationProperties.Name="{x:Bind EditLabel, Mode=OneWay}"
+                    Click="EditGameButton_Click"
+                    Opacity="{x:Bind StatusOpacity, Mode=OneWay}"
+                    Style="{StaticResource IconButton}"
+                    Tag="{x:Bind}"
+                    ToolTipService.ToolTip="Change name or program">
+                    <FontIcon
+                        FontFamily="Segoe MDL2 Assets"
+                        FontSize="20"
+                        Foreground="{x:Bind StatusBrush, Mode=OneWay}"
+                        Glyph="{x:Bind StatusGlyph, Mode=OneWay}" />
+                </Button>
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -17,6 +72,7 @@
         <!--  Detected games  -->
         <ListView
             Padding="14,0,14,8"
+            ItemTemplate="{StaticResource FoundGame}"
             ItemsSource="{x:Bind Rows}"
             SelectionMode="None">
             <ListView.Header>
@@ -144,20 +200,11 @@
                             Foreground="{StaticResource Muted}"
                             Text="Waiting for your library to load..."
                             TextWrapping="Wrap" />
-                        <HyperlinkButton
-                            x:Name="ListedButton"
-                            Grid.Column="1"
-                            Padding="0,4"
-                            VerticalAlignment="Center"
-                            Click="ListedButton_Click"
-                            FontSize="13"
-                            Foreground="{StaticResource Muted}"
-                            ToolTipService.ToolTip="For a game the Xbox app should have but does not show"
-                            Visibility="Collapsed" />
                     </Grid>
                 </StackPanel>
             </ListView.Header>
             <ListView.Footer>
+                <StackPanel>
                 <!--  Games the Xbox app already has in its custom library  -->
                 <StackPanel
                     x:Name="AddedPanel"
@@ -261,6 +308,32 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
+                <!--  Found, but the Xbox app has them or they are a second copy  -->
+                <StackPanel
+                    x:Name="ListedPanel"
+                    Padding="0,12,0,8"
+                    Visibility="Collapsed">
+                    <TextBlock
+                        x:Name="ListedText"
+                        FontSize="13"
+                        Foreground="{StaticResource Muted}" />
+                    <TextBlock
+                        Margin="0,2,0,8"
+                        FontSize="12"
+                        Foreground="{StaticResource Muted}"
+                        Text="Nothing to do here. If the Xbox app doesn't show one, tick it to add it anyway."
+                        TextWrapping="Wrap" />
+                    <ItemsControl
+                        ItemTemplate="{StaticResource FoundGame}"
+                        ItemsSource="{x:Bind ListedRows}">
+                        <ItemsControl.ItemContainerStyle>
+                            <Style TargetType="ContentPresenter">
+                                <Setter Property="Margin" Value="0,0,0,4" />
+                            </Style>
+                        </ItemsControl.ItemContainerStyle>
+                    </ItemsControl>
+                </StackPanel>
+                </StackPanel>
             </ListView.Footer>
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem">
@@ -271,59 +344,6 @@
                     <Setter Property="IsTabStop" Value="False" />
                 </Style>
             </ListView.ItemContainerStyle>
-            <ListView.ItemTemplate>
-                <DataTemplate x:DataType="models:LibraryGameRow">
-                    <Grid
-                        Height="56"
-                        Padding="10,0,4,0"
-                        Background="{StaticResource Row}"
-                        CornerRadius="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <CheckBox
-                            MinWidth="32"
-                            VerticalAlignment="Center"
-                            AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
-                            Click="GameCheckBox_Click"
-                            IsChecked="{x:Bind IsTicked, Mode=OneWay}"
-                            Tag="{x:Bind}" />
-                        <StackPanel
-                            Grid.Column="1"
-                            Margin="4,0,8,0"
-                            VerticalAlignment="Center">
-                            <TextBlock
-                                FontSize="14"
-                                FontWeight="SemiBold"
-                                Text="{x:Bind Title, Mode=OneWay}"
-                                TextTrimming="CharacterEllipsis"
-                                ToolTipService.ToolTip="{x:Bind Title, Mode=OneWay}" />
-                            <TextBlock
-                                FontSize="12"
-                                Foreground="{StaticResource Muted}"
-                                Text="{x:Bind Detail, Mode=OneWay}"
-                                TextTrimming="CharacterEllipsis"
-                                ToolTipService.ToolTip="{x:Bind Detail, Mode=OneWay}" />
-                        </StackPanel>
-                        <Button
-                            Grid.Column="2"
-                            AutomationProperties.Name="{x:Bind EditLabel, Mode=OneWay}"
-                            Click="EditGameButton_Click"
-                            Opacity="{x:Bind StatusOpacity, Mode=OneWay}"
-                            Style="{StaticResource IconButton}"
-                            Tag="{x:Bind}"
-                            ToolTipService.ToolTip="Change name or program">
-                            <FontIcon
-                                FontFamily="Segoe MDL2 Assets"
-                                FontSize="20"
-                                Foreground="{x:Bind StatusBrush, Mode=OneWay}"
-                                Glyph="{x:Bind StatusGlyph, Mode=OneWay}" />
-                        </Button>
-                    </Grid>
-                </DataTemplate>
-            </ListView.ItemTemplate>
         </ListView>
 
         <ProgressBar

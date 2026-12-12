@@ -67,6 +67,8 @@ namespace SteamGridDB.Xbox
                     await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => Backdrop.Opacity = widget.RequestedOpacity);
             }
 
+            ShowRenameNote();
+
             string last = ApplicationData.Current.LocalSettings.Values[tabSetting] as string;
             Open(tabs.FirstOrDefault(t => t.Key == last) ?? tabs[0]);
             StartUpdateChecks();
