@@ -51,6 +51,16 @@ namespace SteamGridDB.Xbox.Services.SteamGridDB
         }
 
         /// <summary>
+        /// Whether SteamGridDB accepts the key. Searching would not tell: it also works with a wrong key or none.
+        /// </summary>
+        public async Task<bool> IsKeyAcceptedAsync(CancellationToken cancellationToken = default)
+        {
+            var response = await GetAsync<SteamGridDbResponse<SteamGridDbGame>>($"{baseUrl}/games/id/3800", cancellationToken);
+
+            return response != null && response.Success;
+        }
+
+        /// <summary>
         /// Searches for a game by name.
         /// </summary>
         /// <param name="term">Search term.</param>

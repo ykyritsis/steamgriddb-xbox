@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
 
 using Windows.Storage;
@@ -124,10 +123,9 @@ namespace SteamGridDB.Xbox
 
             try
             {
-                // Any well-known game will do: a wrong key gets no results at all
                 using (SteamGridDbClient client = new SteamGridDbClient(key, 15))
                 {
-                    works = (await client.SearchGameByNameAsync("Halo")).Any();
+                    works = await client.IsKeyAcceptedAsync();
                 }
             }
             catch (Exception ex)
