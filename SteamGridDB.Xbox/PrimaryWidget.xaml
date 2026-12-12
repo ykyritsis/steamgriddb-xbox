@@ -101,7 +101,12 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <TextBox
                     x:Name="SearchGamesBox"
                     Height="34"
@@ -111,10 +116,38 @@
                     IsSpellCheckEnabled="False"
                     PlaceholderText="Search games..."
                     TextChanged="SearchGamesBox_TextChanged" />
+                <Button
+                    x:Name="FilterButton"
+                    Grid.Column="1"
+                    AutomationProperties.Name="Filter"
+                    Style="{StaticResource BoxedIconButton}"
+                    ToolTipService.ToolTip="Filter">
+                    <FontIcon x:Name="FilterGlyph" FontFamily="Segoe MDL2 Assets" FontSize="15" Glyph="&#xE71C;" />
+                    <Button.Flyout>
+                        <MenuFlyout x:Name="FilterMenu">
+                            <ToggleMenuFlyoutItem Click="Filter_Click" IsChecked="True" Tag="" Text="Everything" />
+                            <MenuFlyoutSeparator />
+                            <ToggleMenuFlyoutItem Click="Filter_Click" Tag="nocover" Text="No cover" />
+                            <ToggleMenuFlyoutItem Click="Filter_Click" Tag="mine" Text="Covers I chose" />
+                            <ToggleMenuFlyoutItem Click="Filter_Click" Tag="xbox" Text="Xbox app covers" />
+                            <ToggleMenuFlyoutItem Click="Filter_Click" Tag="added" Text="Added by me" />
+                            <ToggleMenuFlyoutItem Click="Filter_Click" Tag="opti" Text="Has OptiScaler" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+                <Grid
+                    x:Name="FilterNote"
+                    Grid.Row="1"
+                    Grid.ColumnSpan="3"
+                    Margin="0,8,0,0"
+                    Visibility="Collapsed">
+                    <TextBlock x:Name="FilterNoteText" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource Accent}" />
+                    <Button HorizontalAlignment="Right" Height="28" Click="ClearFilter_Click" Content="Show everything" FontSize="13" Style="{StaticResource SecondaryButton}" />
+                </Grid>
                 <ComboBox
                     x:Name="SortBox"
-                    Grid.Column="1"
-                    Width="156"
+                    Grid.Column="2"
+                    Width="148"
                     Height="34"
                     Padding="14,5,0,7"
                     AutomationProperties.Name="Sort games"

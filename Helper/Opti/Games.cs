@@ -31,6 +31,10 @@ namespace OptiHelper.Companion
             "Code", "devenv", "notepad", "CommandCenter", "HandheldCompanion", "PlayniteFullscreenApp", "PlayniteDesktopApp", "rundll32"
         };
 
+        // A game's crash reporter must not take the game's place: the offer to undo a change belongs to the game.
+        private static readonly System.Text.RegularExpressions.Regex Reporter = new System.Text.RegularExpressions.Regex(
+            "crash_?(report|handler|sender|pad|dump)|bugsplat|errorreport", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
         /// <summary>The window in front when it looks like a game, else null.</summary>
         public static Tracked Foreground()
         {
@@ -43,7 +47,7 @@ namespace OptiHelper.Companion
             var exe = Native.ProcessPath(pid);
             if (string.IsNullOrEmpty(exe)) return null;
             var stem = Path.GetFileNameWithoutExtension(exe);
-            if (NotGames.Contains(stem)) return null;
+            if (NotGames.Contains(stem) || Reporter.IsMatch(stem)) return null;
             if (exe.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows), StringComparison.OrdinalIgnoreCase)) return null;
             Native.RECT r;
             if (!Native.GetWindowRect(hwnd, out r) || r.Width < 320 || r.Height < 200) return null;

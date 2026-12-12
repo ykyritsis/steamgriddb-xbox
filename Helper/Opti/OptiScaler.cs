@@ -16,7 +16,7 @@ namespace OptiHelper.Companion
     /// game's executable with every replaced file backed up and every placed file recorded by hash, so Remove puts
     /// the game back exactly. Settings go into the game's OptiScaler.ini. Ported from Win+'s AMD NR installer.
     /// </summary>
-    internal sealed class OptiScaler
+    internal sealed partial class OptiScaler
     {
         public const string Repo = "optiscaler/OptiScaler";
         private static readonly string[] Proxies = { "dxgi.dll", "winmm.dll", "version.dll", "dbghelp.dll", "d3d12.dll", "wininet.dll" };
@@ -48,8 +48,15 @@ namespace OptiHelper.Companion
             {
                 if (!Directory.Exists(VersionsDir)) return null;
                 return Directory.GetDirectories(VersionsDir).Where(d => File.Exists(Path.Combine(d, ".ready")))
-                    .Select(Path.GetFileName).OrderByDescending(v => v, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
+                    .Select(Path.GetFileName).OrderByDescending(NumbersOf).ThenByDescending(v => v, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
             }
+        }
+
+        /// <summary>0.10.0 is newer than 0.9.5, which comparing the text would get wrong.</summary>
+        private static Version NumbersOf(string version)
+        {
+            Version v;
+            return Version.TryParse(Regex.Match(version, @"^\d+(\.\d+){1,3}").Value, out v) ? v : new Version(0, 0);
         }
 
         public bool Busy { get { return Phase == "downloading" || Phase == "unpacking"; } }
@@ -226,7 +233,7 @@ namespace OptiHelper.Companion
                     File.Copy(file, dest, true);
                     placed.Add(new PlacedFile { Path = rel, Sha256 = Sha(dest), Backup = backup });
                 }
-                var record = new InstallRecord { Folder = folder, Version = version, Proxy = proxy, Files = placed, Installed = Json.Now(), Upscaler = upscaler ?? "auto", FrameGen = frameGen ?? "off", Stats = stats ?? "off", Changed = Json.Now() };
+                var record = new InstallRecord { Folder = folder, Version = version, Proxy = proxy, Files = placed, Installed = Json.Now(), Upscaler = upscaler ?? "auto", FrameGen = frameGen ?? "off", Stats = stats ?? "off", Changed = Json.Now(), Watched = true };
                 PlacePlugin(record);
                 Save(record);
                 Apply(record);
@@ -320,10 +327,10 @@ namespace OptiHelper.Companion
                 }
                 if (overlay != null && overlay != oldOverlay) { cmds.Add("set FpsScale f32 " + overlay); used.Overlay = overlay; }
                 if (r.FgMulti != oldMulti) { cmds.Add("set FGXeFGInterpolationCount i32 " + (r.FgMulti - 1)); used.FgMulti = r.FgMulti; }
-                if (cmds.Count > 0) r.LiveSeq = LiveLink.Send(folder, cmds);
+                if (cmds.Count > 0) { r.LiveSeq = LiveLink.Send(folder, cmds); r.LiveChanged = Json.Now(); }
             }
             // The latency method changes live: fakenvapi re-reads its ini (written by Apply below).
-            if (running && latency != null && File.Exists(Path.Combine(folder, "fakenvapi.log"))) used.Latency = latency;
+            if (running && latency != null && File.Exists(Path.Combine(folder, "fakenvapi.log"))) { used.Latency = latency; r.LiveChanged = Json.Now(); }
             // The frame gen input and the HUD fix stay as they were: OptiScaler reads them when the game starts.
             Save(r);
             Apply(r);
@@ -337,7 +344,7 @@ namespace OptiHelper.Companion
 
         private static UsedSettings Chosen(InstallRecord r)
         {
-            return new UsedSettings { Upscaler = r.Upscaler, FrameGen = r.FrameGen, FgMulti = r.FgMulti, FgInput = r.FgInput, HudFix = r.HudFix, Latency = r.Latency, Stats = r.Stats, Overlay = r.Overlay };
+            return new UsedSettings { Upscaler = r.Upscaler, FrameGen = r.FrameGen, FgMulti = r.FgMulti, FgInput = r.FgInput, HudFix = r.HudFix, Latency = r.Latency, Stats = r.Stats, Overlay = r.Overlay, FgType = r.FgType };
         }
 
         /// <summary>
@@ -346,21 +353,7 @@ namespace OptiHelper.Companion
         /// </summary>
         public static List<string> NeedsRestart(InstallRecord r, string gpu)
         {
-            var list = new List<string>();
-            var u = r == null ? null : r.InUse;
-            if (u == null) return list;
-            if ((r.Upscaler ?? "auto") != (u.Upscaler ?? "auto")) list.Add("upscaler");
-            if ((r.FrameGen ?? "off") != (u.FrameGen ?? "off")) list.Add("frameGen");
-            if ((r.FrameGen ?? "off") != "off")
-            {
-                if (Math.Max(2, r.FgMulti) != Math.Max(2, u.FgMulti)) list.Add("fgMulti");
-                if ((r.FgInput ?? "upscaler") != (u.FgInput ?? "upscaler")) list.Add("fgInput");
-                if ((r.HudFix ?? "on") != (u.HudFix ?? "on")) list.Add("hudFix");
-            }
-            if (LatencyOf(r.Latency, r.FrameGen, gpu) != LatencyOf(u.Latency, u.FrameGen, gpu)) list.Add("latency");
-            if ((r.Stats ?? "off") != (u.Stats ?? "off")) list.Add("stats");
-            if ((r.Overlay ?? "2") != (u.Overlay ?? "2")) list.Add("overlay");
-            return list;
+            return r == null || r.InUse == null ? new List<string>() : Differences(Chosen(r), r.InUse, gpu);
         }
 
         /// <summary>Brings an install made by an older OptiHelper up to date (live plugin, ini values). Game closed only.</summary>
@@ -378,7 +371,10 @@ namespace OptiHelper.Companion
         {
             var ms = new DateTimeOffset(started).ToUnixTimeMilliseconds();
             if (r == null || r.LaunchedAt == ms) return;
+            // An install from before crashes were watched: what it last ran with is taken to work.
+            if (!r.Watched) { r.Watched = true; if (r.LastGood == null && r.LaunchedAt > 0) r.LastGood = (r.InUse ?? Chosen(r)).Copy(); }
             r.LaunchedAt = ms;
+            r.Crash = null;
             r.LaunchFg = r.FrameGen ?? "off";
             r.InUse = Chosen(r);
             Save(r);

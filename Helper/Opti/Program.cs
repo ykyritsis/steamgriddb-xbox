@@ -23,6 +23,7 @@ namespace OptiHelper.Companion
         private static Settings _settings;
         private static OptiScaler _opti;
         private static Tracked _game;
+        private static CrashWatch _crashes;
         private static string _message;
         private static long _messageId;
         private static string _pending;                     // "install" or "remove", waiting for the game to close
@@ -64,6 +65,7 @@ namespace OptiHelper.Companion
                 ImportStandalone();
                 _settings = Json.Load<Settings>(Path.Combine(Work, "settings.json")) ?? new Settings();
                 _opti = new OptiScaler(Work);
+                _crashes = new CrashWatch(_opti);
                 _gpu = Scanner.Gpu();
                 _gpuName = Scanner.GpuName();
                 _ = Task.Run(async () => { try { await _opti.LatestAsync(); } catch { } });
@@ -183,6 +185,7 @@ namespace OptiHelper.Companion
             {
                 g.Installed = _opti.Record(folder) != null;
                 g.Other = g.Installed ? null : _opti.Foreign(folder, fresh: true);
+                g.Damaged = _opti.Damaged(_opti.Record(folder), fresh: true);
             }
         }
 
@@ -289,6 +292,8 @@ namespace OptiHelper.Companion
             if (record != null) Scanner.IgnorePlaced(record.Files.Select(f => Path.Combine(folder, f.Path)));
             EnsurePlugin(folder, record);
             if (record != null && running) _opti.NoteLaunch(record, g.Started);
+            var crashed = _crashes.Tick(g, record);
+            if (crashed != null) { Say(crashed); record = _opti.Record(folder); }
             if (record != null && !running && _refreshed.Add(folder.ToLowerInvariant()))
                 try { _opti.Refresh(record); record = _opti.Record(folder); } catch (Exception ex) { Log.Write("refresh: " + ex.Message); }
             var s = new GameState
@@ -329,6 +334,9 @@ namespace OptiHelper.Companion
                 Pending = _pending ?? "",
                 Busy = _busy ?? "",
                 OtherOpti = record == null ? _opti.Foreign(folder) : null,
+                Known = added != null || tech.Count > 0 || root.IndexOf("\\steamapps\\common\\", StringComparison.OrdinalIgnoreCase) >= 0 || _library.Any(x => x.Exe.Equals(g.Exe, StringComparison.OrdinalIgnoreCase)),
+                Crash = running || record == null ? null : record.Crash,
+                Damaged = _busy == null && _opti.Damaged(record),
                 Lossless = Lossless.Read(g.Exe, running ? g.Hwnd : IntPtr.Zero)
             };
             Tuple<string, string, string> art;
@@ -434,6 +442,26 @@ namespace OptiHelper.Companion
                     _ = Task.Run(() => RemoveNow(g));
                     return;
 
+                case "repair":
+                    if (r.Exe != null) g = LibraryTarget(r.Exe);
+                    if (g == null) return;
+                    _ = Task.Run(async () =>
+                    {
+                        if (RepairNow(g) != "download") return;
+                        Say("Downloading OptiScaler first");
+                        var msg = await _opti.DownloadAsync();
+                        if (_opti.Cached == null) Say(msg); else RepairNow(g);
+                    });
+                    return;
+
+                case "putback":
+                    if (g != null && !Games.Alive(g.Pid)) Say(_opti.PutBack(Path.GetDirectoryName(g.Exe)) ? "The old settings are back" : "There are no older settings to put back");
+                    return;
+
+                case "keep":
+                    if (g != null) _opti.ForgetCrash(Path.GetDirectoryName(g.Exe));
+                    return;
+
                 case "set":
                     if (g == null) return;
                     var folder = Path.GetDirectoryName(g.Exe);
@@ -474,6 +502,21 @@ namespace OptiHelper.Companion
             {
                 _busy = "install"; _busyExe = g.Exe;
                 try { InstallLocked(g, upscaler, frameGen); }
+                finally { _busy = null; _busyExe = null; UpdateLibrary(g.Exe); }
+            }
+        }
+
+        private static string RepairNow(Tracked g)
+        {
+            lock (OpGate)
+            {
+                _busy = "repair"; _busyExe = g.Exe;
+                try
+                {
+                    var why = _opti.Repair(Path.GetDirectoryName(g.Exe), Games.RootOf(g.Exe));
+                    if (why != "download") Say(why == "locked" ? "Close " + g.Name + " first, then repair" : why ?? "OptiScaler repaired. Your settings are kept");
+                    return why;
+                }
                 finally { _busy = null; _busyExe = null; UpdateLibrary(g.Exe); }
             }
         }

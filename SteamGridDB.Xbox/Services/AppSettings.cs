@@ -76,6 +76,15 @@ namespace SteamGridDB.Xbox.Services
         }
 
         /// <summary>
+        /// Whether covers the Xbox app reset are put back, and games without a cover get one, by themselves. On by default.
+        /// </summary>
+        public static bool LookAfterCovers
+        {
+            get => !(ApplicationData.Current.LocalSettings.Values["LookAfterCovers"] is bool value) || value;
+            set => ApplicationData.Current.LocalSettings.Values["LookAfterCovers"] = value;
+        }
+
+        /// <summary>
         /// Whether Xbox Store, PlayStation Store and IGN artwork is offered alongside SteamGridDB. On by default.
         /// </summary>
         public static bool UseStoreSources
