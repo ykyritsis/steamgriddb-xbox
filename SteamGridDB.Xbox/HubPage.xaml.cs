@@ -20,6 +20,9 @@ namespace SteamGridDB.Xbox
     public interface IHubPage
     {
         void SetActive(bool active);
+
+        /// <summary>What the controller buttons do on this page right now.</summary>
+        (string Button, string Text)[] Hints { get; }
     }
 
     /// <summary>
@@ -28,11 +31,8 @@ namespace SteamGridDB.Xbox
     /// </summary>
     public sealed partial class HubPage : Page
     {
-        private const string tabSetting = "hub-tab";
-
         private sealed class HubTab
         {
-            public string Key;
             public Button Button;
             public FontIcon Glyph;
             public Frame Frame;
@@ -48,16 +48,20 @@ namespace SteamGridDB.Xbox
             InitializeComponent();
             tabs = new[]
             {
-                new HubTab { Key = "library", Button = LibraryTab, Glyph = LibraryGlyph, Frame = LibraryFrame, Page = typeof(PrimaryWidget) },
-                new HubTab { Key = "opti", Button = OptiTab, Glyph = OptiGlyph, Frame = OptiFrame, Page = typeof(OptiPage) },
-                new HubTab { Key = "tasks", Button = TasksTab, Glyph = TasksGlyph, Frame = TasksFrame, Page = typeof(TasksPage) }
+                new HubTab { Button = LibraryTab, Glyph = LibraryGlyph, Frame = LibraryFrame, Page = typeof(PrimaryWidget) },
+                new HubTab { Button = OptiTab, Glyph = OptiGlyph, Frame = OptiFrame, Page = typeof(OptiPage) },
+                new HubTab { Button = TasksTab, Glyph = TasksGlyph, Frame = TasksFrame, Page = typeof(TasksPage) }
             };
             KeyDown += HubPage_KeyDown;
+            PreviewKeyDown += (s, e) => NoteControllerUse(e.Key);
         }
 
         protected override async void OnNavigatedTo(NavigationEventArgs e)
         {
             widget = e.Parameter as XboxGameBarWidget;
+
+            // Asked before anything below saves a setting
+            bool firstRun = ApplicationData.Current.LocalSettings.Values.Count == 0;
 
             if (widget != null)
             {
@@ -65,19 +69,22 @@ namespace SteamGridDB.Xbox
                 Backdrop.Opacity = widget.RequestedOpacity;
                 widget.RequestedOpacityChanged += async (s, a) =>
                     await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => Backdrop.Opacity = widget.RequestedOpacity);
+                widget.VisibleChanged += Widget_VisibleChanged;
             }
 
             ShowRenameNote();
 
-            string last = ApplicationData.Current.LocalSettings.Values[tabSetting] as string;
-            Open(tabs.FirstOrDefault(t => t.Key == last) ?? tabs[0]);
+            ShowNewsBar(firstRun);
             StartUpdateChecks();
+            WatchControllers();
 
-            // Borderless and Lossless Scaling are applied by OptiHelper's helper as games start, so bring it up with the
-            // widget for people who use OptiHelper. Others never have it running.
-            if (CompanionLink.WasUsed)
+            if (SetupNeeded(firstRun))
             {
-                await CompanionLink.EnsureRunningAsync(CompanionLink.ReadState());
+                ShowSetup();
+            }
+            else
+            {
+                await OpenFirstTabAsync();
             }
         }
 
@@ -90,7 +97,6 @@ namespace SteamGridDB.Xbox
 
             (current?.Frame.Content as IHubPage)?.SetActive(false);
             current = tab;
-            ApplicationData.Current.LocalSettings.Values[tabSetting] = tab.Key;
 
             foreach (HubTab t in tabs)
             {
@@ -107,22 +113,28 @@ namespace SteamGridDB.Xbox
             }
 
             (tab.Frame.Content as IHubPage)?.SetActive(true);
+            ShowHints();
         }
 
-        private void Tab_Click(object sender, RoutedEventArgs e) => Open(tabs.First(t => t.Button == sender));
+        private void Tab_Click(object sender, RoutedEventArgs e)
+        {
+            tabPicked = true;
+            Open(tabs.First(t => t.Button == sender));
+        }
 
         // Controller: LB and RB move between the tabs (when Game Bar passes them on)
         private void HubPage_KeyDown(object sender, KeyRoutedEventArgs e)
         {
             int step = e.Key == VirtualKey.GamepadLeftShoulder ? -1 : e.Key == VirtualKey.GamepadRightShoulder ? 1 : 0;
 
-            if (step == 0 || e.Handled || VisualTreeHelper.GetOpenPopups(Window.Current).Count > 0)
+            if (step == 0 || e.Handled || SetupLayer.Visibility == Visibility.Visible || VisualTreeHelper.GetOpenPopups(Window.Current).Count > 0)
             {
                 return;
             }
 
             e.Handled = true;
             HubTab next = tabs[(Array.IndexOf(tabs, current) + step + tabs.Length) % tabs.Length];
+            tabPicked = true;
             Open(next);
             next.Button.Focus(FocusState.Keyboard);
         }

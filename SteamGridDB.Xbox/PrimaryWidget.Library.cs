@@ -38,7 +38,7 @@ namespace SteamGridDB.Xbox
             try
             {
                 // Try to get folder directly with broadFileSystemAccess permission
-                return await StorageFolder.GetFolderFromPathAsync(thirdPartyLibrariesPath);
+                return await StorageFolder.GetFolderFromPathAsync(ThirdPartyLibrariesPath);
             }
             catch (UnauthorizedAccessException)
             {
@@ -48,7 +48,7 @@ namespace SteamGridDB.Xbox
             catch (FileNotFoundException)
             {
                 // Directory doesn't exist
-                throw new DirectoryNotFoundException($"ThirdPartyLibraries folder not found at: {thirdPartyLibrariesPath}");
+                throw new DirectoryNotFoundException($"ThirdPartyLibraries folder not found at: {ThirdPartyLibrariesPath}");
             }
             catch
             {
@@ -790,7 +790,7 @@ namespace SteamGridDB.Xbox
             }
             else // Image filename is based on ID
             {
-                imageFilePath = Path.Combine(thirdPartyLibrariesPath, folder.Name, await ResolveCoverFileNameAsync(folder, entryId.Replace(":", "_")));
+                imageFilePath = Path.Combine(ThirdPartyLibrariesPath, folder.Name, await ResolveCoverFileNameAsync(folder, entryId.Replace(":", "_")));
                 imageFolder = folder;
             }
 

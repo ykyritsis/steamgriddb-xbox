@@ -321,6 +321,7 @@ namespace SteamGridDB.Xbox
             Arrange(LsTiles, lsTiles);
 
             timer.Tick += (s, e) => Refresh();
+            KeyDown += Page_KeyDown;
             Unloaded += (s, e) => timer.Stop();
         }
 
@@ -413,6 +414,7 @@ namespace SteamGridDB.Xbox
         {
             if (styledAll == all) return;
             styledAll = all;
+            HubPage.Current?.ShowHints();
             GameTab.Background = Palette.Get(all ? "Clear" : "Pill");
             GameTab.Foreground = Palette.Get(all ? "Muted" : "White");
             AllTab.Background = Palette.Get(all ? "Pill" : "Clear");
@@ -468,6 +470,8 @@ namespace SteamGridDB.Xbox
             else if (window == "borderless" || window == "fullscreen") borderless.SetDot(Green, "Active");
             else if (!string.IsNullOrEmpty(note)) borderless.SetDot(Red, "Not working");
             else borderless.SetDot(Orange, "Applying");
+
+            ShowFix(running);
 
             // ---- OptiScaler
             var antiCheat = Names(CompanionLink.Arr(game, "antiCheat"));
@@ -545,7 +549,7 @@ namespace SteamGridDB.Xbox
             hudFix.Visible = frameGen.Visible;
 
             install.Visible = (canUpscale || installed) && string.IsNullOrEmpty(other);
-            install.Value.Text = downloading ? (phase == "unpacking" ? "Unpacking..." : "Downloading...") : busy == "install" ? "Installing..." : busy == "remove" ? "Removing..."
+            install.Value.Text = downloading ? (phase == "unpacking" ? "Unpacking..." : "Downloading...") : busy == "install" ? "Installing..." : busy == "remove" ? "Removing..." : busy == "repair" ? "Repairing..."
                 : pending == "install" ? "Installs on close" : pending == "remove" ? "Removed on close" : installed ? "Remove" : "Install";
             install.Button.IsEnabled = !downloading && busy == "" && pending == "";
             install.SetDot(null);
@@ -555,10 +559,11 @@ namespace SteamGridDB.Xbox
 
             if (antiCheat.Count > 0) Status(OptiDot, OptiStatus, Red, "Blocked: anti-cheat");
             else if (!string.IsNullOrEmpty(other)) Status(OptiDot, OptiStatus, Red, "Another tool's OptiScaler is here");
-            else if (downloading || busy != "") Status(OptiDot, OptiStatus, Orange, downloading ? "Downloading..." : busy == "install" ? "Installing..." : "Removing...");
+            else if (downloading || busy != "") Status(OptiDot, OptiStatus, Orange, downloading ? "Downloading..." : busy == "install" ? "Installing..." : busy == "repair" ? "Repairing..." : "Removing...");
             else if (pending == "install") Status(OptiDot, OptiStatus, Orange, "Installs when the game closes");
             else if (pending == "remove") Status(OptiDot, OptiStatus, Orange, "Comes out when the game closes");
             else if (!installed) Status(OptiDot, OptiStatus, Grey, tech.Count == 0 ? "No DLSS, FSR or XeSS here" : "Not installed");
+            else if (CompanionLink.Bool(game, "damaged")) Status(OptiDot, OptiStatus, Red, "Needs repair");
             else if (!running) Status(OptiDot, OptiStatus, Green, "Ready. Starts with the game");
             else if (live == "notloaded") Status(OptiDot, OptiStatus, Orange, "Restart the game once");
             else if (live == "restart") Status(OptiDot, OptiStatus, Orange, "Restart needed");
@@ -601,6 +606,73 @@ namespace SteamGridDB.Xbox
             else if (!running) Status(LsDot, LsStatus, Orange, "Waiting for the game");
             else if (!CompanionLink.Bool(ls, "running")) Status(LsDot, LsStatus, Red, "Lossless Scaling is not running");
             else Status(LsDot, LsStatus, Orange, "Starts when the game is in front");
+        }
+
+        // ---- undo and repair
+
+        private string fixCommand;
+
+        /// <summary>Offers to repair OptiScaler after a game update, or to undo what came just before the game closed.</summary>
+        private void ShowFix(bool running)
+        {
+            var crash = CompanionLink.Obj(game, "crash");
+            var blocked = (CompanionLink.Arr(game, "antiCheat")?.Count ?? 0) > 0;
+            string text = null, button = null, skip = null;
+            fixCommand = null;
+            if (CompanionLink.Bool(game, "installed") && CompanionLink.Bool(game, "damaged") && !blocked)
+            {
+                fixCommand = "repair";
+                text = "Some of OptiScaler's files are missing or replaced, usually after a game update. Repair puts them back and keeps your settings." + (running ? " Close the game first." : "");
+                button = "Repair";
+            }
+            else if (crash != null && CompanionLink.Str(crash, "kind") == "settings")
+            {
+                fixCommand = "putback";
+                var changed = Names(CompanionLink.Arr(crash, "changed"));
+                text = "The game closed soon after this changed: " + string.Join(", ", optiTiles.Where(t => changed.Contains(KeyOf(t))).Select(t => t.Title.Text)) + ". Go back to the settings that worked?";
+                button = "Put back";
+                skip = "Keep the new ones";
+            }
+            else if (crash != null)
+            {
+                fixCommand = "remove";
+                text = "The game closed soon after OptiScaler was added. Take it out again? The game's own files come back.";
+                button = "Remove OptiScaler";
+                skip = "Leave it in";
+            }
+            FixBanner.Visibility = text == null ? Visibility.Collapsed : Visibility.Visible;
+            if (text == null) return;
+            if (FixText.Text != text) FixText.Text = text;
+            FixButton.Content = button;
+            FixButton.IsEnabled = !running && string.IsNullOrEmpty(CompanionLink.Str(game, "busy"));
+            FixSkip.Content = skip;
+            FixSkip.Visibility = skip == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void Fix_Click(object sender, RoutedEventArgs e)
+        {
+            if (fixCommand == null) return;
+            foreach (var t in optiTiles) t.HoldUntil = DateTime.MinValue;   // show the settings that come back at once
+            CompanionLink.Send(fixCommand);
+            FixButton.IsEnabled = false;
+        }
+
+        private void FixSkip_Click(object sender, RoutedEventArgs e) => CompanionLink.Send("keep");
+
+        // ---- in the widget's frame
+
+        /// <summary>Shows the game that just started instead of the list.</summary>
+        public void ShowRunningGame() { showAll = null; Refresh(); }
+
+        public (string Button, string Text)[] Hints => new[] { ("A", "Select"), ("X", styledAll == true ? "This game" : "All games") };
+
+        private void Page_KeyDown(object sender, Windows.UI.Xaml.Input.KeyRoutedEventArgs e)
+        {
+            if (e.Handled || e.Key != Windows.System.VirtualKey.GamepadX || VisualTreeHelper.GetOpenPopups(Window.Current).Count > 0) return;
+            e.Handled = true;
+            showAll = styledAll != true;
+            libraryStamp = null;
+            Refresh();
         }
 
         private string KeyOf(Tile t) => t == upscaler ? "upscaler" : t == frameGen ? "frameGen" : t == fgMulti ? "fgMulti" : t == fgInput ? "fgInput" : t == hudFix ? "hudFix"
@@ -665,9 +737,11 @@ namespace SteamGridDB.Xbox
             var statusRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 2, 0, 0) };
             var dot = new Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center };
             var st = new TextBlock { FontSize = 12, Foreground = MutedText, TextTrimming = TextTrimming.CharacterEllipsis };
-            if (busy) { dot.Fill = Orange; st.Text = installed ? "Removing..." : "Installing..."; }
+            var damaged = installed && CompanionLink.Bool(g, "damaged") && ac.Count == 0;
+            if (busy) { dot.Fill = Orange; st.Text = damaged ? "Working..." : installed ? "Removing..." : "Installing..."; }
             else if (ac.Count > 0) { dot.Fill = Red; st.Text = "Anti-cheat: " + ac[0]; }
             else if (!string.IsNullOrEmpty(other)) { dot.Fill = Red; st.Text = "Another tool's OptiScaler"; }
+            else if (damaged) { dot.Fill = Orange; st.Text = "Files missing after a game update"; }
             else if (installed) { dot.Fill = Green; st.Text = "OptiScaler on · " + string.Join(" · ", tech); }
             else if (!canUpscale) { dot.Fill = Grey; st.Text = "Borderless and Lossless Scaling only"; }
             else { dot.Fill = Grey; st.Text = string.Join(" · ", tech); }
@@ -681,13 +755,13 @@ namespace SteamGridDB.Xbox
             {
                 var button = new Button
                 {
-                    Style = Palette.Style(installed ? "SecondaryButton" : "GreenButton"), Content = installed ? "Remove" : "Install", Height = 32, MinWidth = 78, FontSize = 13,
+                    Style = Palette.Style(installed && !damaged ? "SecondaryButton" : "GreenButton"), Content = damaged ? "Repair" : installed ? "Remove" : "Install", Height = 32, MinWidth = 78, FontSize = 13,
                     VerticalAlignment = VerticalAlignment.Center, IsEnabled = !busy && string.IsNullOrEmpty(busyExe)
                 };
-                SetName(button, (installed ? "Remove OptiScaler from " : "Install OptiScaler in ") + name);
+                SetName(button, (damaged ? "Repair OptiScaler in " : installed ? "Remove OptiScaler from " : "Install OptiScaler in ") + name);
                 button.Click += (s, e) =>
                 {
-                    CompanionLink.Send(installed ? "remove" : "install", r => r["exe"] = JsonValue.CreateStringValue(exe));
+                    CompanionLink.Send(damaged ? "repair" : installed ? "remove" : "install", r => r["exe"] = JsonValue.CreateStringValue(exe));
                     ((Button)s).IsEnabled = false;
                 };
                 Grid.SetColumn(button, 2);

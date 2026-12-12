@@ -12,6 +12,10 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
+            <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Ellipse x:Name="LiveDot" Width="7" Height="7" Fill="{StaticResource Accent}" VerticalAlignment="Center" />
+                <TextBlock x:Name="LiveText" Text="Starting" Style="{StaticResource Head}" VerticalAlignment="Center" />
+            </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="2">
                 <Button x:Name="ProcessesTab" Style="{StaticResource PillTab}" Content="Processes" Click="ProcessesTab_Click" />
                 <Button x:Name="PerformanceTab" Style="{StaticResource PillTab}" Content="Performance" Click="PerformanceTab_Click" />
@@ -78,7 +82,7 @@
 
                 <StackPanel Grid.Row="3">
                     <Rectangle Height="1" Fill="{StaticResource Line}" />
-                    <Grid Margin="0,10,0,8" ColumnSpacing="8">
+                    <Grid Margin="0,10,0,0" ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
@@ -87,18 +91,6 @@
                         <TextBlock x:Name="Summary" Style="{StaticResource Head}" VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                         <Button x:Name="Priority" Grid.Column="1" Style="{StaticResource Flat}" Content="Set priority" Background="{StaticResource Neutral}" Height="36" IsEnabled="False" />
                         <Button x:Name="EndTask" Grid.Column="2" Style="{StaticResource Flat}" Content="End task" Background="{StaticResource Danger}" Height="36" MinWidth="84" IsEnabled="False" Click="EndTask_Click" />
-                    </Grid>
-                    <Grid>
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                            <Border Width="20" Height="20" CornerRadius="10" Background="{StaticResource Neutral}"><TextBlock Text="A" FontSize="11" Foreground="#7BD07D" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
-                            <TextBlock Text="Select" Style="{StaticResource Head}" VerticalAlignment="Center" />
-                            <Border Width="20" Height="20" CornerRadius="10" Background="{StaticResource Neutral}" Margin="6,0,0,0"><TextBlock Text="B" FontSize="11" Foreground="#EF7272" HorizontalAlignment="Center" VerticalAlignment="Center" /></Border>
-                            <TextBlock Text="Back" Style="{StaticResource Head}" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Right">
-                            <Ellipse x:Name="LiveDot" Width="7" Height="7" Fill="{StaticResource Accent}" VerticalAlignment="Center" />
-                            <TextBlock x:Name="LiveText" Text="Starting" Style="{StaticResource Head}" VerticalAlignment="Center" />
-                        </StackPanel>
                     </Grid>
                 </StackPanel>
             </Grid>

@@ -14,6 +14,10 @@ namespace SteamGridDB.Xbox
     // What the OptiHelper tab knows, shown on the Library tab: which games have OptiScaler in them.
     public sealed partial class PrimaryWidget : IHubPage
     {
+        public (string Button, string Text)[] Hints => selectedTab == LibraryTab.AddGames
+            ? new[] { ("A", "Select"), ("Y", "Add games"), ("X", "Refresh Xbox app") }
+            : new[] { ("A", "Select"), ("Y", "Fix my library"), ("X", "Refresh Xbox app"), ("View", "Search") };
+
         public void SetActive(bool active)
         {
             if (active)

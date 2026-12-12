@@ -74,7 +74,7 @@ namespace SteamGridDB.Xbox
         /// </summary>
         internal List<string> ListedTitles { get; private set; } = new List<string>();
 
-        private readonly string thirdPartyLibrariesPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        internal static readonly string ThirdPartyLibrariesPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             @"AppData\Local\Packages\Microsoft.GamingApp_8wekyb3d8bbwe\LocalState\ThirdPartyLibraries");
 
         private const string unknownName = "Unknown";
@@ -117,6 +117,9 @@ namespace SteamGridDB.Xbox
 
         /// <summary>Whether something is running that an update must not cut off.</summary>
         internal bool IsWorking => IsBusy;
+
+        /// <summary>Whether the player is picking a cover, which moving to another tab would interrupt.</summary>
+        internal bool IsInTheMiddle => GridSelectionPanel.Visibility == Visibility.Visible || GameSearchPanel.Visibility == Visibility.Visible;
 
         private bool IsBusy
         {
@@ -340,6 +343,7 @@ namespace SteamGridDB.Xbox
             FilterPanel.Visibility = LibraryListPanel.Visibility;
             FixLibraryButton.Visibility = LibraryListPanel.Visibility;
             AddGamesButton.Visibility = AddGames.Visibility;
+            HubPage.Current?.ShowHints();
 
             RefreshDisplayedEntries();
         }

@@ -1,0 +1,72 @@
+<UserControl
+    x:Class="SteamGridDB.Xbox.SetupPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    RequestedTheme="Dark">
+
+    <!--  The setup guide: three steps on one page, each saying by itself whether it is done  -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ScrollViewer HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel Padding="18,18,18,10" Spacing="8" XYFocusKeyboardNavigation="Enabled">
+                <TextBlock FontSize="20" FontWeight="SemiBold" Text="Set up in three steps" />
+                <TextBlock Margin="0,0,0,6" Style="{StaticResource Head}" Text="You can open this guide again from the ? at the top." TextWrapping="Wrap" />
+
+                <Grid Padding="14,12" Background="{StaticResource Row}" ColumnSpacing="14" CornerRadius="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border x:Name="AccessMark" Width="28" Height="28" VerticalAlignment="Top" Background="{StaticResource Neutral}" CornerRadius="14">
+                        <FontIcon x:Name="AccessGlyph" FontFamily="Segoe UI" FontSize="14" FontWeight="SemiBold" Glyph="1" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="8">
+                        <TextBlock FontSize="15" FontWeight="SemiBold" Text="Let the widget see your games" />
+                        <TextBlock x:Name="AccessText" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Head}" TextWrapping="Wrap" />
+                        <Button x:Name="AccessButton" Click="Access_Click" Content="Open the Windows setting" Style="{StaticResource GreenButton}" Visibility="Collapsed" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid Padding="14,12" Background="{StaticResource Row}" ColumnSpacing="14" CornerRadius="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border x:Name="KeyMark" Width="28" Height="28" VerticalAlignment="Top" Background="{StaticResource Neutral}" CornerRadius="14">
+                        <FontIcon x:Name="KeyGlyph" FontFamily="Segoe UI" FontSize="14" FontWeight="SemiBold" Glyph="2" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="8">
+                        <TextBlock FontSize="15" FontWeight="SemiBold" Text="Add a SteamGridDB key (optional)" />
+                        <TextBlock x:Name="KeyText" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Head}" TextWrapping="Wrap" />
+                        <TextBox x:Name="KeyBox" AutomationProperties.Name="SteamGridDB key" CornerRadius="8" IsSpellCheckEnabled="False" PlaceholderText="Paste your key" TextChanged="KeyBox_TextChanged" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="KeyButton" Click="SaveKey_Click" Content="Save" IsEnabled="False" Style="{StaticResource GreenButton}" />
+                            <Button Click="GetKey_Click" Content="Get a free key" Style="{StaticResource SecondaryButton}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+
+                <Grid Padding="14,12" Background="{StaticResource Row}" ColumnSpacing="14" CornerRadius="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="28" Height="28" VerticalAlignment="Top" Background="{StaticResource Neutral}" CornerRadius="14">
+                        <FontIcon FontFamily="Segoe UI" FontSize="14" FontWeight="SemiBold" Glyph="3" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="8">
+                        <TextBlock FontSize="15" FontWeight="SemiBold" Text="Fix your library" />
+                        <TextBlock Style="{StaticResource Head}" Text="Finds a good cover for every game. You see the list before anything changes, and you can undo it." TextWrapping="Wrap" />
+                        <Button x:Name="FixButton" Click="Fix_Click" Content="Fix my library" IsEnabled="False" Style="{StaticResource GreenButton}" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+        <Grid Grid.Row="1" Padding="18,10,18,12" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+            <Button HorizontalAlignment="Right" Click="Close_Click" Content="Close the guide" Style="{StaticResource SecondaryButton}" />
+        </Grid>
+    </Grid>
+</UserControl>
