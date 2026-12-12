@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 using Windows.Data.Json;
@@ -40,6 +41,23 @@ namespace SteamGridDB.Xbox.Services.Xbox
         private const string backupFolderName = "CustomLibraryBackups";
         private const int backupsToKeep = 10;
 
+        // Both widgets change the same files, and every change reads, edits and writes back the whole library
+        private static readonly SemaphoreSlim writeGate = new SemaphoreSlim(1, 1);
+
+        private static async Task<T> RunExclusiveAsync<T>(Func<Task<T>> change)
+        {
+            await writeGate.WaitAsync();
+
+            try
+            {
+                return await change();
+            }
+            finally
+            {
+                writeGate.Release();
+            }
+        }
+
         public static string LocalStatePath => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             @"AppData\Local\Packages", XboxAppPackageFamilyName, "LocalState");
 
@@ -68,9 +86,31 @@ namespace SteamGridDB.Xbox.Services.Xbox
         }
 
         /// <summary>
+        /// Reads every custom game (title, program and launch arguments), to recognise games that were added before.
+        /// </summary>
+        public static async Task<List<CustomGameEntry>> GetEntriesAsync()
+        {
+            JsonObject gameCache = GetGameCache(await ReadManifestAsync());
+
+            return gameCache
+                .Where(e => e.Key != "version" && e.Value.ValueType == JsonValueType.Object)
+                .Select(e => e.Value.GetObject())
+                .Select(e => new CustomGameEntry
+                {
+                    Title = e.GetNamedString("title", string.Empty),
+                    InstallLocation = e.GetNamedString("installLocation", string.Empty),
+                    ExecutableName = e.GetNamedString("executableName", string.Empty),
+                    ExecutableCommandArgs = e.GetNamedString("executableCommandArgs", string.Empty)
+                })
+                .ToList();
+        }
+
+        /// <summary>
         /// Adds the entries to the manifest, backing the current file up first. Returns the IDs of the added entries.
         /// </summary>
-        public static async Task<List<string>> AddEntriesAsync(IEnumerable<CustomGameEntry> entries)
+        public static Task<List<string>> AddEntriesAsync(IEnumerable<CustomGameEntry> entries) => RunExclusiveAsync(() => AddEntriesCoreAsync(entries));
+
+        private static async Task<List<string>> AddEntriesCoreAsync(IEnumerable<CustomGameEntry> entries)
         {
             StorageFolder folder = await GetManifestFolderAsync();
             JsonObject root = await ReadManifestAsync() ?? CreateEmptyManifest();
@@ -122,7 +162,9 @@ namespace SteamGridDB.Xbox.Services.Xbox
         /// </summary>
         /// <returns>False if no entry with that ID exists.</returns>
         /// <param name="apps">True for an entry in the custom apps list, false for the custom games list.</param>
-        public static async Task<bool> SetImagePathAsync(string entryId, string imagePath, bool apps = false)
+        public static Task<bool> SetImagePathAsync(string entryId, string imagePath, bool apps = false) => RunExclusiveAsync(() => SetImagePathCoreAsync(entryId, imagePath, apps));
+
+        private static async Task<bool> SetImagePathCoreAsync(string entryId, string imagePath, bool apps)
         {
             StorageFolder folder = await GetManifestFolderAsync(apps);
             JsonObject root = await ReadManifestAsync(apps);
@@ -170,7 +212,9 @@ namespace SteamGridDB.Xbox.Services.Xbox
         /// </summary>
         public const string SteamLaunchPrefix = "steam://rungameid/";
 
-        private static async Task<int> RemoveWhereAsync(Func<string, JsonObject, bool> shouldRemove, bool apps)
+        private static Task<int> RemoveWhereAsync(Func<string, JsonObject, bool> shouldRemove, bool apps) => RunExclusiveAsync(() => RemoveWhereCoreAsync(shouldRemove, apps));
+
+        private static async Task<int> RemoveWhereCoreAsync(Func<string, JsonObject, bool> shouldRemove, bool apps)
         {
             StorageFolder folder = await GetManifestFolderAsync(apps);
             JsonObject root = await ReadManifestAsync(apps);

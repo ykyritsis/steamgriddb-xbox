@@ -14,7 +14,11 @@ namespace SteamGridDB.Xbox
     /// </summary>
     sealed partial class App : Application
     {
+        // Extension Ids from Package.appxmanifest
+        private const string libraryManagerWidgetId = "LibraryManagerWidget";
+
         private XboxGameBarWidget primaryWidget = null;
+        private XboxGameBarWidget libraryManagerWidget = null;
 
         /// <summary>
         /// Initializes the singleton application object.  This is the first line of authored code
@@ -93,13 +97,25 @@ namespace SteamGridDB.Xbox
                     Window.Current.Content = rootFrame;
 
                     // Create Game Bar widget object which bootstraps the connection with Game Bar
-                    primaryWidget = new XboxGameBarWidget(
+                    var widget = new XboxGameBarWidget(
                         widgetArgs,
                         Window.Current.CoreWindow,
                         rootFrame);
-                    rootFrame.Navigate(typeof(PrimaryWidget));
 
-                    Window.Current.Closed += PrimaryWidgetWindow_Closed;
+                    if (widgetArgs.AppExtensionId == libraryManagerWidgetId)
+                    {
+                        libraryManagerWidget = widget;
+                        rootFrame.Navigate(typeof(LibraryManagerWidget), widget);
+
+                        Window.Current.Closed += LibraryManagerWidgetWindow_Closed;
+                    }
+                    else
+                    {
+                        primaryWidget = widget;
+                        rootFrame.Navigate(typeof(PrimaryWidget));
+
+                        Window.Current.Closed += PrimaryWidgetWindow_Closed;
+                    }
 
                     Window.Current.Activate();
                 }
@@ -114,6 +130,12 @@ namespace SteamGridDB.Xbox
         {
             primaryWidget = null;
             Window.Current.Closed -= PrimaryWidgetWindow_Closed;
+        }
+
+        private void LibraryManagerWidgetWindow_Closed(object sender, CoreWindowEventArgs e)
+        {
+            libraryManagerWidget = null;
+            Window.Current.Closed -= LibraryManagerWidgetWindow_Closed;
         }
 
         /// <summary>
@@ -185,6 +207,7 @@ namespace SteamGridDB.Xbox
             var deferral = e.SuspendingOperation.GetDeferral();
 
             primaryWidget = null;
+            libraryManagerWidget = null;
 
             deferral.Complete();
         }
