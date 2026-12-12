@@ -482,6 +482,8 @@ namespace SteamGridDB.Xbox
             ShowSummary();
         }
 
+        public (string Button, string Text)[] Hints { get; } = { ("A", "Select"), ("B", "Back") };
+
         private void ShowSummary()
         {
             Item it;

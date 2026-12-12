@@ -134,6 +134,30 @@ namespace SteamGridDB.Xbox
         }
 
         /// <summary>
+        /// Goes on where the setup guide stopped: reads the library again when a key was added, then finds covers.
+        /// </summary>
+        internal async Task FinishSetupAsync(bool keyChanged, bool fix)
+        {
+            // The library loads when this page opens; a big one takes a while
+            for (int i = 0; i < 300 && (IsBusy || GameEntries.Count == 0) && (IsBusy || i < 15); i++)
+            {
+                await Task.Delay(200);
+            }
+
+            if (keyChanged && !IsBusy)
+            {
+                await GameInfoCache.ClearAsync();
+                await LoadGameEntriesAsync();
+            }
+
+            if (fix && !IsBusy && GameEntries.Count > 0)
+            {
+                SelectTab(LibraryTab.Games);
+                await FixLibraryAsync();
+            }
+        }
+
+        /// <summary>
         /// Locks or unlocks every customised image (the ones with a saved .new copy).
         /// </summary>
         private async Task ApplyArtworkLockAsync(bool locked)

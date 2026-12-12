@@ -58,7 +58,7 @@ namespace OptiHelper.Companion
             if (args.Length > 0 && args[0] == "scan") return Cli.Scan(args.Skip(1).FirstOrDefault(a => !a.StartsWith("--")));
 
             bool created;
-            using (var single = new Mutex(true, "Local\\LibraryManagerOpti", out created))
+            using (var single = new Mutex(true, "Local\\LibraryManagerOpti" + (Work.Contains("LibraryManager.Test") ? "Test" : ""), out created))
             {
                 if (!created) return 0;   // already running: the widget just reads its state
                 Log.Write("companion " + Version + " started in " + Work);

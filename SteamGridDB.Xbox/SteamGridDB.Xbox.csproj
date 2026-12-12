@@ -121,6 +121,14 @@
     <Compile Include="PrimaryWidget.Opti.cs">
       <DependentUpon>PrimaryWidget.xaml</DependentUpon>
     </Compile>
+    <Compile Include="HubPage.Opening.cs">
+      <DependentUpon>HubPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="SetupPanel.xaml.cs">
+      <DependentUpon>SetupPanel.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Services\News.cs" />
+    <Compile Include="Services\ProblemReport.cs" />
     <Compile Include="Services\AgentLink.cs" />
     <Compile Include="Services\CompanionLink.cs" />
     <Compile Include="Services\Palette.cs" />
@@ -277,6 +285,10 @@
       <SubType>Designer</SubType>
     </ApplicationDefinition>
     <Page Include="HubPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="SetupPanel.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
