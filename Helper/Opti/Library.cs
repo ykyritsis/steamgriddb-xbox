@@ -22,6 +22,7 @@ namespace OptiHelper.Companion
         [DataMember(Name = "tech")] public List<string> Tech = new List<string>();
         [DataMember(Name = "antiCheat")] public List<string> AntiCheat = new List<string>();
         [DataMember(Name = "installed")] public bool Installed;     // OptiHelper's OptiScaler is in it
+        [DataMember(Name = "damaged")] public bool Damaged;         // a game update removed or replaced OptiScaler's files
         [DataMember(Name = "other")] public string Other;           // another tool's OptiScaler is in it
         [DataMember(Name = "art")] public string Art;               // wide header art, file name under Companion\art
         [DataMember(Name = "icon")] public string Icon;             // square icon, file name under Companion\art
@@ -104,7 +105,7 @@ namespace OptiHelper.Companion
                 var g = new LibraryGame
                 {
                     Id = Id(folder), Name = name, Exe = exe, Root = root, Source = source, Tech = tech,
-                    CanUpscale = can, AntiCheat = AntiCheat.InFolder(root), Installed = record != null,
+                    CanUpscale = can, AntiCheat = AntiCheat.InFolder(root), Installed = record != null, Damaged = opti.Damaged(record),
                     Other = record == null ? opti.Foreign(folder) : null
                 };
                 Art(g, appId);

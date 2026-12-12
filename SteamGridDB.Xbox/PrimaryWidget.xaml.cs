@@ -232,6 +232,7 @@ namespace SteamGridDB.Xbox
                 if (sender.Visible && !IsBusy)
                 {
                     await AddGames.RescanIfStaleAsync();
+                    await CheckCoversWhenShownAsync();
                 }
             });
         }
@@ -358,6 +359,11 @@ namespace SteamGridDB.Xbox
                 items = items.Where(g => g.Name != null && g.Name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0);
             }
 
+            if (listFilter.Length > 0)
+            {
+                items = items.Where(g => Matches(g, listFilter));
+            }
+
             int sortIndex = SortBox?.SelectedIndex ?? 0;
 
             if (sortIndex == 1)
@@ -393,6 +399,8 @@ namespace SteamGridDB.Xbox
 
             EmptyTabText.Text = filter.Length > 0
                 ? $"No games match \"{filter}\"."
+                : listFilter.Length > 0
+                ? "Nothing here matches this filter."
                 : ShowingApps
                     ? "No custom apps yet. Add apps in the Xbox app's Apps tab with the + button, and they will show up here so you can change their icons."
                     : "No games found.";

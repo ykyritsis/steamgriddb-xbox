@@ -38,7 +38,7 @@ namespace SteamGridDB.Xbox
 
                 // Eligible games: not modified yet, writable, and something to match on
                 List<GameEntry> eligibleGames = GameEntries
-                    .Where(g => !g.HasBackup && g.ImageFolder != null && g.Platform != GamePlatform.App && (g.HasSteamGridDBMatch || (useStores && g.Name != unknownName)))
+                    .Where(g => !g.HasBackup && !g.IsCustomised && g.ImageFolder != null && g.Platform != GamePlatform.App && (g.HasSteamGridDBMatch || (useStores && g.Name != unknownName)))
                     .ToList();
 
                 if (eligibleGames.Count == 0)
@@ -259,6 +259,7 @@ namespace SteamGridDB.Xbox
                         if (match != null)
                         {
                             match.Image = await CreateBitmapAsync(bytes);
+                            await KeepCoverAsync(match, entry.FileName, bytes);
                         }
 
                         restored++;

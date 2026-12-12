@@ -73,6 +73,18 @@ namespace OptiHelper.Companion
         [DataMember(Name = "art")] public string Art;               // banner art, file name under Companion\art
         [DataMember(Name = "icon")] public string Icon;             // square icon, file name under Companion\art
         [DataMember(Name = "cover")] public string Cover;           // the cover the Xbox app shows, file name under Companion\art
+        [DataMember(Name = "known")] public bool Known;             // surely a game: in a launcher's library, added by the player, or it ships an upscaler
+        [DataMember(Name = "crash")] public CrashNote Crash;        // the game closed soon after a change, else null
+        [DataMember(Name = "damaged")] public bool Damaged;         // a game update removed or replaced OptiScaler's files
+    }
+
+    /// <summary>Why the widget offers to undo something.</summary>
+    [DataContract]
+    public sealed class CrashNote
+    {
+        [DataMember(Name = "kind")] public string Kind;             // "settings" or "install"
+        [DataMember(Name = "changed")] public List<string> Changed = new List<string>(); // setting names as in needsRestart
+        [DataMember(Name = "at")] public long At;                   // unix ms
     }
 
     /// <summary>The player's own Lossless Scaling, driven through a per-game profile in its settings.</summary>
@@ -110,7 +122,7 @@ namespace OptiHelper.Companion
     public sealed class Request
     {
         [DataMember(Name = "id")] public long Id;
-        [DataMember(Name = "cmd")] public string Cmd;               // borderless, install, remove, set, download, lossless, lsset, refresh, quit
+        [DataMember(Name = "cmd")] public string Cmd;               // borderless, install, remove, repair, putback, keep, set, download, lossless, lsset, refresh, quit
         [DataMember(Name = "on")] public bool On;
         [DataMember(Name = "upscaler")] public string Upscaler;
         [DataMember(Name = "frameGen")] public string FrameGen;
@@ -165,6 +177,10 @@ namespace OptiHelper.Companion
         [DataMember(Name = "launchedAt")] public long LaunchedAt;   // start time of the run LaunchFg belongs to
         [DataMember(Name = "launchFg")] public string LaunchFg;     // frame generation the game was started with
         [DataMember(Name = "inUse")] public UsedSettings InUse;     // what the running game really uses
+        [DataMember(Name = "liveChanged")] public long LiveChanged; // unix ms of the last change that reached the running game
+        [DataMember(Name = "lastGood")] public UsedSettings LastGood; // settings the game ran with for a while
+        [DataMember(Name = "watched")] public bool Watched;         // false for installs from before LastGood was kept
+        [DataMember(Name = "crash")] public CrashNote Crash;
     }
 
     /// <summary>The settings a running game was started with, kept up to date as changes reach it while it runs.</summary>
@@ -179,6 +195,9 @@ namespace OptiHelper.Companion
         [DataMember(Name = "latency")] public string Latency;
         [DataMember(Name = "stats")] public string Stats;
         [DataMember(Name = "overlay")] public string Overlay;
+        [DataMember(Name = "fgType")] public string FgType;
+
+        public UsedSettings Copy() { return (UsedSettings)MemberwiseClone(); }
     }
 
     internal static class Json

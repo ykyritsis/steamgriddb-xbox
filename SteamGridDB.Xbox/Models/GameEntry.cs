@@ -173,6 +173,25 @@ namespace SteamGridDB.Xbox.Models
             }
         }
 
+        private bool isCustomised;
+
+        /// <summary>
+        /// The player chose this cover. Not the same as HasBackup: a game that had no cover before has nothing to go back to.
+        /// </summary>
+        public bool IsCustomised
+        {
+            get => isCustomised;
+            set
+            {
+                if (isCustomised != value)
+                {
+                    isCustomised = value;
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(ArtworkStatus));
+                }
+            }
+        }
+
         public Visibility RestoreButtonVisibility => HasBackup ? Visibility.Visible : Visibility.Collapsed;
 
         // Custom games and apps can be taken out of the Xbox app's library from the widget
@@ -213,7 +232,7 @@ namespace SteamGridDB.Xbox.Models
                     return "No cover yet";
                 }
 
-                if (!HasBackup)
+                if (!HasBackup && !IsCustomised)
                 {
                     return "Xbox app cover";
                 }

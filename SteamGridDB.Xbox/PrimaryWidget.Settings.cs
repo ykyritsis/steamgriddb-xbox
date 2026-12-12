@@ -62,6 +62,12 @@ namespace SteamGridDB.Xbox
                 IsOn = AppSettings.UseStoreSources
             };
 
+            ToggleSwitch lookAfterToggle = new ToggleSwitch
+            {
+                Header = "Put my covers back when the Xbox app resets them, and find covers for games without one",
+                IsOn = AppSettings.LookAfterCovers
+            };
+
             TextBox steamPathBox = new TextBox
             {
                 Header = "Steam folder (only if Steam is not in Program Files)",
@@ -83,6 +89,7 @@ namespace SteamGridDB.Xbox
             panel.Children.Add(apiKeyBox);
             panel.Children.Add(steamPathBox);
             panel.Children.Add(lockToggle);
+            panel.Children.Add(lookAfterToggle);
             panel.Children.Add(storeToggle);
             panel.Children.Add(launchersToggle);
             panel.Children.Add(forgetBox);
@@ -105,6 +112,7 @@ namespace SteamGridDB.Xbox
             AppSettings.SteamGridDbApiKey = apiKeyBox.Text;
             AppSettings.LockArtwork = lockToggle.IsOn;
             AppSettings.UseStoreSources = storeToggle.IsOn;
+            AppSettings.LookAfterCovers = lookAfterToggle.IsOn;
             AppSettings.SteamPath = steamPathBox.Text;
             await AddGames.ApplySettingsAsync(launchersToggle.IsOn, forgetBox.IsChecked == true);
 

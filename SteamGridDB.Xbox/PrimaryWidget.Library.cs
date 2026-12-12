@@ -226,6 +226,13 @@ namespace SteamGridDB.Xbox
                     StatusText.Text = status + $". Moved {movedCovers} of your cover{(movedCovers == 1 ? string.Empty : "s")} to the Xbox app's new file names - {restartHint}";
                 }
 
+                string looked = await LookAfterCoversAsync();
+
+                if (looked != null)
+                {
+                    StatusText.Text = $"{status}. {looked}";
+                }
+
                 await WatchManifestsAsync(thirdPartyFolder);
             }
             catch (Exception ex)
@@ -498,6 +505,7 @@ namespace SteamGridDB.Xbox
                         AddedDate = DateTime.Now,
                         Image = image,
                         HasBackup = await steamImages.TryGetItemAsync(GetSiblingFileName(imageFileName, backupImageExtension)) != null,
+                        IsCustomised = await steamImages.TryGetItemAsync(GetSiblingFileName(imageFileName, newImageExtension)) != null,
                         IsPendingInXboxApp = true
                     });
 
@@ -789,9 +797,11 @@ namespace SteamGridDB.Xbox
             string imageFileName = string.IsNullOrEmpty(imageFilePath) ? "No image path" : Path.GetFileName(imageFilePath);
             BitmapImage image = null;
             bool hasBackup = false;
+            bool isCustomised = false;
 
             if (imageFolder != null)
             {
+                isCustomised = await imageFolder.TryGetItemAsync(GetSiblingFileName(imageFileName, newImageExtension)) != null;
                 hasBackup = await imageFolder.TryGetItemAsync(GetSiblingFileName(imageFileName, backupImageExtension)) != null;
 
                 if (await imageFolder.TryGetItemAsync(imageFileName) is StorageFile imageFile)
@@ -850,7 +860,8 @@ namespace SteamGridDB.Xbox
                 Platform = platform,
                 AddedDate = DateTimeOffset.FromUnixTimeMilliseconds(timestamp).LocalDateTime,
                 Image = image,
-                HasBackup = hasBackup
+                HasBackup = hasBackup,
+                IsCustomised = isCustomised
             };
         }
     }

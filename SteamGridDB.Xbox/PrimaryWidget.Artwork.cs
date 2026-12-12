@@ -246,15 +246,14 @@ namespace SteamGridDB.Xbox
                         StatusText.Text = $"Restoring {gameName} ({successCount + noArtworkCount + errorCount + 1}/{GameEntries.Count})...";
 
                         if (game.ImageFolder == null || string.IsNullOrEmpty(imageFileName) ||
-                            !(await game.ImageFolder.TryGetItemAsync(GetSiblingFileName(imageFileName, newImageExtension)) is StorageFile newFile))
+                            !(await FindChosenCoverAsync(game, imageFileName) is IBuffer imageBytes))
                         {
                             noArtworkCount++;
-                            System.Diagnostics.Debug.WriteLine($"Skipping {gameName} for restoration: corresponding .new file not found");
+                            System.Diagnostics.Debug.WriteLine($"Skipping {gameName} for restoration: no saved cover found");
 
                             continue;
                         }
 
-                        IBuffer imageBytes = await FileIO.ReadBufferAsync(newFile);
                         string extension = Path.GetExtension(imageFileName).ToLowerInvariant();
 
                         // Re-encode through the converter so covers saved by older versions (some only 128 px, which the
@@ -262,7 +261,8 @@ namespace SteamGridDB.Xbox
                         imageBytes = await ArtworkImageConverter.ToSquareImageAsync(imageBytes, extension == ".jpg" || extension == ".jpeg");
 
                         await WriteArtworkFileAsync(game.ImageFolder, imageFileName, imageBytes);
-                        await FileIO.WriteBufferAsync(newFile, imageBytes);
+                        await FileIO.WriteBufferAsync(await game.ImageFolder.CreateFileAsync(GetSiblingFileName(imageFileName, newImageExtension), CreationCollisionOption.ReplaceExisting), imageBytes);
+                        await KeepCoverAsync(game, imageFileName, imageBytes);
 
                         game.Image = await CreateBitmapAsync(imageBytes);
                         game.ImageFileName = imageFileName;
@@ -437,6 +437,7 @@ namespace SteamGridDB.Xbox
                 // Save a copy of the new image as .new file
                 StorageFile newFile = await game.ImageFolder.CreateFileAsync(newFileName, CreationCollisionOption.ReplaceExisting);
                 await FileIO.WriteBufferAsync(newFile, imageBytes);
+                await KeepCoverAsync(game, imageFileName, imageBytes);
 
                 // Reload the image in the UI
                 game.Image = await CreateBitmapAsync(imageBytes);
@@ -473,6 +474,7 @@ namespace SteamGridDB.Xbox
 
             StorageFile newFile = await imagesFolder.CreateFileAsync(GetSiblingFileName(imageFileName, newImageExtension), CreationCollisionOption.ReplaceExisting);
             await FileIO.WriteBufferAsync(newFile, imageBytes);
+            await KeepCoverAsync(game, imageFileName, imageBytes);
 
             string imagePath = Path.Combine(imagesFolder.Path, imageFileName);
 
@@ -618,12 +620,16 @@ namespace SteamGridDB.Xbox
                 await backupFile.RenameAsync(imageFileName, NameCollisionOption.ReplaceExisting);
                 artworkChangedSinceXboxRestart = true;
 
+                // The player wants the Xbox app's cover now, so do not put the chosen one back later
+                await CoverVault.RemoveAsync(CoverKey(game));
+
                 // Reload the image in the UI
                 StorageFile imageFile = await game.ImageFolder.GetFileAsync(imageFileName);
 
                 game.Image = await LoadBitmapAsync(imageFile);
                 game.ImageFileName = imageFileName;
                 game.HasBackup = false; // Backup no longer exists
+                game.IsCustomised = false;
 
                 StatusText.Text = $"Original cover restored for {backupGameName}";
             }
