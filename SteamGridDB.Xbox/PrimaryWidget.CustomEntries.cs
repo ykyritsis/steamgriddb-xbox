@@ -14,11 +14,14 @@ namespace SteamGridDB.Xbox
     {
         private async void RemoveCustomEntry_Click(object sender, RoutedEventArgs e)
         {
-            if (!((sender as FrameworkElement)?.Tag is GameEntry entry) || !GamePlatformHelper.IsCustomLibrary(entry.Platform))
+            if ((sender as FrameworkElement)?.Tag is GameEntry entry && GamePlatformHelper.IsCustomLibrary(entry.Platform))
             {
-                return;
+                await RemoveCustomEntryAsync(entry);
             }
+        }
 
+        internal async Task RemoveCustomEntryAsync(GameEntry entry)
+        {
             if (IsBusy)
             {
                 StatusText.Text = "Please wait for the current operation to finish";

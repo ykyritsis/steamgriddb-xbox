@@ -11,6 +11,7 @@ using Windows.UI.Xaml.Media;
 
 using SteamGridDB.Xbox.Models;
 using SteamGridDB.Xbox.Services.LibraryManager;
+using SteamGridDB.Xbox.Services.Xbox;
 
 namespace SteamGridDB.Xbox
 {
@@ -49,19 +50,103 @@ namespace SteamGridDB.Xbox
 
         #region Name and program
 
+        private class GameEdit
+        {
+            public string Title { get; set; }
+
+            /// <summary>Null when the game keeps starting through its launcher.</summary>
+            public ExeCandidate Program { get; set; }
+
+            public bool WantsArtwork { get; set; }
+        }
+
         /// <summary>
-        /// Lets the user confirm or change a game's name and program. Confirming also ticks the game.
+        /// Lets the user confirm or change a new game's name and program. Confirming also ticks the game.
         /// </summary>
         private async Task EditGameAsync(LibraryGameRow row)
         {
-            if (busy || dialogOpen)
+            GameEdit edit = await AskNameAndProgramAsync("Name and program", row.Title, row.Suggestions, row.Game.Executables, row.Executable, $"Starts with {row.Game.Source}", false);
+
+            if (edit == null)
             {
                 return;
             }
 
-            string title = row.Title;
-            List<ExeCandidate> programs = row.Game.Executables.ToList();
-            ExeCandidate program = row.Executable;
+            GameChoice choice = store.GetChoice(row.Game.Key);
+            choice.Title = edit.Title;
+            choice.ExePath = edit.Program?.Path ?? string.Empty;
+            choice.Ticked = true;
+
+            row.Title = edit.Title;
+            row.Executable = edit.Program;
+            row.IsExecutableSure = true;
+            row.IsTitleSure = true;
+            row.IsTicked = true;
+
+            UpdateAddButton();
+            await store.SaveAsync();
+        }
+
+        /// <summary>
+        /// Edits a game that is already in the Xbox app: its name, the file it starts with, or its artwork.
+        /// </summary>
+        private async Task EditAddedGameAsync(AddedGameRow row, Button opener)
+        {
+            CustomGameEntry entry = row.Game.Entry;
+            string file = LaunchTarget.GetFile(entry);
+            ExeCandidate current = file == null ? null : new ExeCandidate { Path = file, RelativePath = Path.GetFileName(file) };
+            List<ExeCandidate> programs = row.Game.Replacement?.Executables ?? new List<ExeCandidate>();
+            ExeCandidate start = row.Game.Problem != null && programs.Count > 0 ? programs[0] : current;
+
+            GameEdit edit = await AskNameAndProgramAsync("Edit game", entry.Title, new List<string>(), programs, start, LaunchTarget.Describe(entry), row.Cover != null);
+
+            if (edit == null)
+            {
+                return;
+            }
+
+            if (edit.WantsArtwork)
+            {
+                await host.EditArtworkAsync(row.Cover, opener);
+
+                return;
+            }
+
+            var change = new CustomGameEntry
+            {
+                Id = entry.Id,
+                Title = edit.Title,
+                InstallLocation = entry.InstallLocation,
+                ExecutableName = entry.ExecutableName,
+                ExecutableCommandArgs = entry.ExecutableCommandArgs
+            };
+
+            bool sameProgram = edit.Program == null || string.Equals(edit.Program.Path, file, StringComparison.OrdinalIgnoreCase);
+
+            if (!sameProgram && !LaunchTarget.Apply(change, edit.Program.Path, LaunchTarget.KeepArguments(entry, edit.Program.Arguments)))
+            {
+                ShowStatus("That shortcut has no link that can be used");
+
+                return;
+            }
+
+            if (!sameProgram || edit.Title != entry.Title)
+            {
+                await ChangeLibraryAsync(() => SaveChangesAsync(new List<CustomGameEntry> { change }));
+            }
+        }
+
+        /// <param name="launcherText">Shown while the game has no program of its own.</param>
+        /// <returns>Null when cancelled.</returns>
+        private async Task<GameEdit> AskNameAndProgramAsync(string heading, string title, List<string> otherTitles, List<ExeCandidate> candidates, ExeCandidate program, string launcherText, bool offerArtwork)
+        {
+            if (busy || dialogOpen)
+            {
+                return null;
+            }
+
+            List<ExeCandidate> programs = candidates.ToList();
+            bool wantsArtwork = false;
 
             while (true)
             {
@@ -71,7 +156,7 @@ namespace SteamGridDB.Xbox
                 var content = new StackPanel { Spacing = 12 };
                 content.Children.Add(nameBox);
 
-                List<string> suggestions = row.Suggestions.Where(s => !string.Equals(s, title, StringComparison.Ordinal)).ToList();
+                List<string> suggestions = otherTitles.Where(s => !string.Equals(s, title, StringComparison.Ordinal)).ToList();
 
                 if (suggestions.Count > 0)
                 {
@@ -105,25 +190,41 @@ namespace SteamGridDB.Xbox
                         options.Children.Add(option);
                     }
 
-                    content.Children.Add(CreateLabel("Program that starts the game"));
+                    content.Children.Add(CreateLabel("File that starts the game"));
                     content.Children.Add(options);
                 }
                 else
                 {
-                    content.Children.Add(CreateLabel($"Starts with {row.Game.Source}"));
+                    content.Children.Add(CreateLabel(launcherText));
                 }
 
-                ContentDialogResult result = await ShowDialogAsync(host.CreateDialog(
-                    "Name and program",
-                    new ScrollViewer { Content = content, Padding = new Thickness(0, 0, 14, 0) },
-                    "Use this",
-                    program != null ? "Other program" : string.Empty));
+                ContentDialog dialog = host.CreateDialog(heading, new ScrollViewer { Content = content, Padding = new Thickness(0, 0, 14, 0) }, "Save", "Choose file");
+
+                if (offerArtwork)
+                {
+                    var artworkButton = new Button { Content = "Change artwork", HorizontalAlignment = HorizontalAlignment.Stretch, Height = 36, CornerRadius = new CornerRadius(4) };
+
+                    artworkButton.Click += (s, e) =>
+                    {
+                        wantsArtwork = true;
+                        dialog.Hide();
+                    };
+
+                    content.Children.Add(artworkButton);
+                }
+
+                ContentDialogResult result = await ShowDialogAsync(dialog);
 
                 title = nameBox.Text.Trim();
 
+                if (wantsArtwork)
+                {
+                    return new GameEdit { WantsArtwork = true };
+                }
+
                 if (result == ContentDialogResult.Secondary)
                 {
-                    string picked = await BrowseAsync(Path.GetDirectoryName(program.Path), true);
+                    string picked = await BrowseAsync(program == null ? string.Empty : Path.GetDirectoryName(program.Path), true);
 
                     if (picked != null)
                     {
@@ -133,27 +234,8 @@ namespace SteamGridDB.Xbox
                     continue;
                 }
 
-                if (result != ContentDialogResult.Primary || title.Length == 0)
-                {
-                    return;
-                }
-
-                break;
+                return result == ContentDialogResult.Primary && title.Length > 0 ? new GameEdit { Title = title, Program = program } : null;
             }
-
-            GameChoice choice = store.GetChoice(row.Game.Key);
-            choice.Title = title;
-            choice.ExePath = program?.Path ?? string.Empty;
-            choice.Ticked = true;
-
-            row.Title = title;
-            row.Executable = program;
-            row.IsExecutableSure = true;
-            row.IsTitleSure = true;
-            row.IsTicked = true;
-
-            UpdateAddButton();
-            await store.SaveAsync();
         }
 
         #endregion
@@ -168,6 +250,13 @@ namespace SteamGridDB.Xbox
         private async Task<string> BrowseAsync(string start, bool pickProgram)
         {
             string current = (start ?? string.Empty).Trim();
+
+            // A game's old folder may be gone: open the closest one that is left
+            while (pickProgram && current.Length > 3 && !NativeFiles.FolderExists(current))
+            {
+                current = Path.GetDirectoryName(current.TrimEnd('\\')) ?? string.Empty;
+            }
+
             string picked = null;
 
             var pathText = new TextBlock { FontWeight = Windows.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
@@ -179,7 +268,7 @@ namespace SteamGridDB.Xbox
             content.Children.Add(upButton);
             content.Children.Add(list);
 
-            ContentDialog dialog = host.CreateDialog(pickProgram ? "Choose the program" : "Choose a folder", content, pickProgram ? string.Empty : "Use this folder");
+            ContentDialog dialog = host.CreateDialog(pickProgram ? "Choose the file that starts the game" : "Choose a folder", content, pickProgram ? string.Empty : "Use this folder");
 
             async Task OpenAsync(string folder)
             {
@@ -199,7 +288,7 @@ namespace SteamGridDB.Xbox
                 dialog.IsPrimaryButtonEnabled = path.Length > 0;
 
                 list.ItemsSource = items
-                    .Where(i => i.IsFolder ? !i.Name.StartsWith("$") : pickProgram && i.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                    .Where(i => i.IsFolder ? !i.Name.StartsWith("$") : pickProgram && LaunchTarget.IsSupported(i.Name))
                     .OrderBy(i => !i.IsFolder)
                     .ThenBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)
                     .ToList();

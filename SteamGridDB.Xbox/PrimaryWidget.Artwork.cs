@@ -99,8 +99,7 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private void UpdateForceRestartButton()
         {
-            ForceRestartButton.Style = (Windows.UI.Xaml.Style)Resources[artworkChangedSinceXboxRestart ? "AttentionPillButton" : "PillButton"];
-            ForceRestartText.Text = "Refresh Xbox app";
+            ForceRestartButton.Style = (Windows.UI.Xaml.Style)Resources[artworkChangedSinceXboxRestart ? "AttentionButton" : "SecondaryButton"];
         }
 
         /// <summary>

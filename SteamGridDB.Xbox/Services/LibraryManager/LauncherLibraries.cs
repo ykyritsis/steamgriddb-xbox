@@ -364,7 +364,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
                 TitleIsKnown = true,
                 Source = "Epic Games",
                 InstallFolder = CleanPath(GameFolderScanner.Text(root, "InstallLocation")),
-                LauncherPath = GameFolderScanner.LinkOpener,
+                LauncherPath = LaunchTarget.LinkOpener,
                 LauncherArguments = $"\"com.epicgames.launcher://apps/{space}%3A{item}%3A{app}?action=launch&silent=true\"",
                 ExecutableIsSure = true
             };

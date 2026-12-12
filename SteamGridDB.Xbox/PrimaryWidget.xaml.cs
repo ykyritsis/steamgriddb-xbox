@@ -207,6 +207,7 @@ namespace SteamGridDB.Xbox
 
             // The sort box fires its change event while InitializeComponent runs, before the tab controls exist
             pageReady = true;
+            AddGames.CountChanged += AddGames_CountChanged;
             Loaded += PrimaryWidget_Loaded;
         }
 
@@ -277,10 +278,6 @@ namespace SteamGridDB.Xbox
 
             // Set default focus to Fix my library button for controller navigation
             FixLibraryButton.Focus(FocusState.Programmatic);
-
-            // After the library has loaded, because games it lists are not offered again
-            AddGames.CountChanged += AddGames_CountChanged;
-            await AddGames.StartAsync(this);
         }
 
         private void GamesTab_Click(object sender, RoutedEventArgs e)
@@ -303,6 +300,25 @@ namespace SteamGridDB.Xbox
             }
         }
 
+        private async void AddGamesButton_Click(object sender, RoutedEventArgs e)
+        {
+            await AddGames.AddAsync();
+        }
+
+        internal void UpdateAddButton(bool enabled, string text)
+        {
+            AddGamesButton.IsEnabled = enabled;
+            AddGamesButtonText.Text = text;
+        }
+
+        /// <summary>
+        /// The Games tab's entry for a custom game; null when it is not listed there.
+        /// </summary>
+        internal GameEntry FindCustomGame(string id)
+        {
+            return GameEntries.FirstOrDefault(g => g.Platform == GamePlatform.Custom && string.Equals(g.XboxPlatformId, id, StringComparison.OrdinalIgnoreCase));
+        }
+
         private void AddGames_CountChanged(int count)
         {
             AddGamesTabText.Text = count > 0 ? $"Add games ({count})" : "Add games";
@@ -321,6 +337,8 @@ namespace SteamGridDB.Xbox
             AddGames.Visibility = adding ? Visibility.Visible : Visibility.Collapsed;
             LibraryListPanel.Visibility = adding ? Visibility.Collapsed : Visibility.Visible;
             FilterPanel.Visibility = LibraryListPanel.Visibility;
+            FixLibraryButton.Visibility = LibraryListPanel.Visibility;
+            AddGamesButton.Visibility = AddGames.Visibility;
 
             RefreshDisplayedEntries();
         }
@@ -408,7 +426,6 @@ namespace SteamGridDB.Xbox
             await EaNameCache.ClearAsync();
 
             await LoadGameEntriesAsync();
-            await AddGames.RescanAsync();
         }
 
         internal ContentDialog CreateDialog(string title, object content, string primaryButtonText, string secondaryButtonText = "")
