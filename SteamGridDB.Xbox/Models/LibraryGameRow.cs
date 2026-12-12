@@ -14,7 +14,7 @@ namespace SteamGridDB.Xbox.Models
     /// </summary>
     public class LibraryGameRow : INotifyPropertyChanged
     {
-        private static readonly Color sureColour = Color.FromArgb(0xFF, 0x6C, 0xCB, 0x6E);
+        private static readonly Color editColour = Color.FromArgb(0xFF, 0xCD, 0xCF, 0xD4);
         private static readonly Color askColour = Color.FromArgb(0xFF, 0xE0, 0xB0, 0x60);
 
         private string title;
@@ -125,10 +125,12 @@ namespace SteamGridDB.Xbox.Models
             }
         }
 
-        // Completed (circled tick) or Unknown (circled question mark)
-        public string StatusGlyph => NeedsChoice ? "" : "";
+        // Unknown (circled question mark) when the game needs an answer, otherwise the same pencil as the added games
+        public string StatusGlyph => NeedsChoice ? "\uE9CE" : "\uE70F";
 
-        public SolidColorBrush StatusBrush => new SolidColorBrush(NeedsChoice ? askColour : sureColour);
+        public double StatusSize => NeedsChoice ? 20 : 16;
+
+        public SolidColorBrush StatusBrush => new SolidColorBrush(NeedsChoice ? askColour : editColour);
 
         public double StatusOpacity => IsLookingUp ? 0.3 : 1;
 
