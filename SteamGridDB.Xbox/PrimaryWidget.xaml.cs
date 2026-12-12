@@ -435,7 +435,7 @@ namespace SteamGridDB.Xbox
                 CloseButtonText = "Cancel",
                 RequestedTheme = ElementTheme.Dark,
                 Style = Palette.Style("DarkContentDialogStyle"),
-                PrimaryButtonStyle = Palette.Style("ContentDialogButtonStyle"),
+                PrimaryButtonStyle = Palette.Style("GreenButton"),
                 SecondaryButtonStyle = Palette.Style("ContentDialogButtonStyle"),
                 CloseButtonStyle = Palette.Style("ContentDialogButtonStyle")
             };

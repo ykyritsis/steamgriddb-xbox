@@ -2,7 +2,8 @@
     x:Class="SteamGridDB.Xbox.App"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="using:SteamGridDB.Xbox">
+    xmlns:local="using:SteamGridDB.Xbox"
+    RequestedTheme="Dark">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -22,6 +23,9 @@
             <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#0FFFFFFF" />
             <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#1B1C1F" />
             <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#9A9CA1" />
+            <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#9A9CA1" />
+            <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#9A9CA1" />
             <SolidColorBrush x:Key="TextControlButtonForeground" Color="#9A9CA1" />
             <SolidColorBrush x:Key="TextControlBorderBrush" Color="#4A4C52" />
             <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#6A6C73" />
@@ -43,6 +47,9 @@
             <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
             <Thickness x:Key="ComboBoxBorderThemeThickness">1</Thickness>
             <CornerRadius x:Key="OverlayCornerRadius">8</CornerRadius>
+            <Style TargetType="TextBox">
+                <Setter Property="CornerRadius" Value="8" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>
