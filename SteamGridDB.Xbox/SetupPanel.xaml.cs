@@ -43,6 +43,9 @@ namespace SteamGridDB.Xbox
             ShowKey(null);
             timer.Start();
             await CheckAccessAsync();
+
+            // Somewhere for a controller to start: the step that is next
+            (AccessButton.Visibility == Visibility.Visible ? AccessButton : FixButton).Focus(FocusState.Programmatic);
         }
 
         // ------------------------------------------------------------------ step 1

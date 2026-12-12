@@ -526,8 +526,8 @@ namespace OptiHelper.Companion
                 var path = Path.Combine(folder, f.Path);
                 try
                 {
-                    // The ini is ours to rewrite; anything else that changed since install is left alone.
-                    var ours = !File.Exists(path) || f.Path.Equals("OptiScaler.ini", StringComparison.OrdinalIgnoreCase) || Sha(path) == f.Sha256;
+                    // These settings files are ours to rewrite; anything else that changed since install is left alone.
+                    var ours = !File.Exists(path) || f.Path.Equals("OptiScaler.ini", StringComparison.OrdinalIgnoreCase) || f.Path.Equals("fakenvapi.ini", StringComparison.OrdinalIgnoreCase) || Sha(path) == f.Sha256;
                     if (!ours) { kept++; continue; }
                     if (File.Exists(path)) File.Delete(path);
                     if (f.Backup != null && File.Exists(Path.Combine(folder, f.Backup))) File.Move(Path.Combine(folder, f.Backup), path);
@@ -564,7 +564,12 @@ namespace OptiHelper.Companion
             try
             {
                 var path = Path.Combine(r.Folder, "fakenvapi.ini");
-                if (!File.Exists(path)) File.WriteAllText(path, "[fakenvapi]" + Environment.NewLine);
+                if (!File.Exists(path))
+                {
+                    File.WriteAllText(path, "[fakenvapi]" + Environment.NewLine);
+                    // Recorded, so that removing OptiScaler takes it along
+                    if (!r.Files.Any(f => f.Path.Equals("fakenvapi.ini", StringComparison.OrdinalIgnoreCase))) r.Files.Add(new PlacedFile { Path = "fakenvapi.ini", Sha256 = Sha(path) });
+                }
                 var ini = new Ini(path);
                 ini.Set("fakenvapi", "force_reflex", l == "reflexoff" && r.FrameGen != "xefg" ? "1" : l == "game" ? "0" : "2");
                 ini.Set("fakenvapi", "force_latencyflex", l == "latencyflex" ? "1" : "0");

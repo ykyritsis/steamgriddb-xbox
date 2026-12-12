@@ -30,7 +30,8 @@ This started as a fork of [SteamGridDB for Xbox](https://github.com/lirrik/steam
 - **Fix my library** finds covers for every game that needs one, in one press. You can review them and undo.
 - **Square art from more places:** SteamGridDB, plus the Xbox, PlayStation and Nintendo stores and IGN. It works without a SteamGridDB key too.
 - **Your own image** from a link or a file.
-- **Covers that stay:** the Xbox app can't overwrite the ones you picked.
+- **Covers that stay:** the ones you picked are put back if the Xbox app resets them, and newly installed games get a cover by themselves.
+- **Filters** for games without a cover, covers you chose, games you added and more.
 - **Add games** the Xbox app misses, from Steam, Epic, EA, Ubisoft Connect, Battle.net, [RecompLauncher](https://github.com/elripalda/RecompLauncher) or any folder of DRM-free games. Name, program and cover are found for you.
 - **No duplicates:** games you already have are listed separately, not offered again.
 - **Remove several** added games at once, or repair ones that moved.
@@ -50,6 +51,8 @@ Tuning for the game in front of you, without leaving it.
   - **Anti-lag:** Anti-Lag 2, XeLL or LatencyFlex. Anti-Lag 2 and LatencyFlex can be switched while you play.
   - **Stats overlay** that names the anti-lag method in use.
 - **Clear status:** every setting says *Active* or *Restart game*, and one line lists what is waiting.
+- **Undo after a crash:** if a game closes soon after a change, one button puts the old settings back.
+- **Repair after a game update** that removed OptiScaler's files, in one press.
 - **Borderless** for any windowed game, applied again every time it starts.
 - **Lossless Scaling** profiles per game, using your own copy from Steam.
 
@@ -80,7 +83,9 @@ Then:
 
 1. Turn on **Xbox Library Manager** under *Settings > Privacy & security > File system*. The installer opens this page.
 2. Open Game Bar (**Win+G** or the Xbox button) and pick **Xbox Library Manager** from the widget menu.
-3. Optional: press the gear on the Library tab and paste a free [SteamGridDB API key](https://www.steamgriddb.com/profile/preferences/api) for the widest choice of covers.
+3. The setup guide takes it from there. It also has a place for a free [SteamGridDB API key](https://www.steamgriddb.com/profile/preferences/api), which is optional and gives the widest choice of covers.
+
+Something not working? Press the **?** at the top and pick **Report a problem**.
 
 **Updates** appear at the top of the widget: press **Update** and open it again. Running the installer again works too. It replaces older versions, and takes over from the separate OptiHelper and Task Manager widgets if you had them.
 

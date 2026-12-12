@@ -8,7 +8,7 @@
     <!--  The widget's frame: three tabs, each a page of its own that is opened the first time it is used  -->
     <Grid>
         <Rectangle x:Name="Backdrop" Fill="{StaticResource Surface}" />
-        <Grid>
+        <Grid x:Name="Main">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -102,10 +102,10 @@
             <Border x:Name="HintBar" Grid.Row="4" Padding="14,7,14,8" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Visibility="Collapsed">
                 <StackPanel x:Name="HintRow" Orientation="Horizontal" Spacing="14" />
             </Border>
-            <!--  The setup guide covers everything else  -->
-            <Grid x:Name="SetupLayer" Grid.RowSpan="5" Background="{StaticResource Surface}" Visibility="Collapsed">
-                <local:SetupPanel x:Name="Setup" />
-            </Grid>
+        </Grid>
+        <!--  The setup guide takes the place of everything else  -->
+        <Grid x:Name="SetupLayer" Background="{StaticResource Surface}" Visibility="Collapsed">
+            <local:SetupPanel x:Name="Setup" />
         </Grid>
     </Grid>
 </Page>

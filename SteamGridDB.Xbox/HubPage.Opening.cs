@@ -125,6 +125,8 @@ namespace SteamGridDB.Xbox
 
         private void ShowSetup()
         {
+            // Hidden, not only covered: a controller would otherwise find its way to what is behind
+            Main.Visibility = Visibility.Collapsed;
             SetupLayer.Visibility = Visibility.Visible;
             Setup.Start(this);
         }
@@ -134,6 +136,7 @@ namespace SteamGridDB.Xbox
         {
             ApplicationData.Current.LocalSettings.Values[setupSetting] = "done";
             SetupLayer.Visibility = Visibility.Collapsed;
+            Main.Visibility = Visibility.Visible;
 
             bool loaded = LibraryFrame.Content != null;
 
@@ -229,7 +232,7 @@ namespace SteamGridDB.Xbox
 
                 ContentDialogResult next = await ShowDialogAsync("The file is ready",
                     new TextBlock { Text = $"{file.Name}\n\nIt is in {where}. Attach it to your report: you need a free GitHub account to post one.", TextWrapping = TextWrapping.Wrap },
-                    "Open the report page", "Close", "Show the file");
+                    "Report page", "Close", "Show the file");
 
                 if (next == ContentDialogResult.Primary)
                 {
