@@ -86,11 +86,6 @@ namespace SteamGridDB.Xbox
                     return;
                 }
 
-                if (store.Folders.Count == 0)
-                {
-                    FolderBox.Text = await Task.Run(() => SuggestFolder());
-                }
-
                 if (store.DetectNewGames)
                 {
                     await ScanAsync(false);
@@ -158,19 +153,7 @@ namespace SteamGridDB.Xbox
                 LibraryFolders.Add(folder);
             }
 
-            FoldersList.Visibility = store.Folders.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
-
-            if (store.Folders.Count == 1)
-            {
-                FolderBox.Text = store.Folders[0];
-            }
-        }
-
-        private static string SuggestFolder()
-        {
-            // Several drives can have a Games folder, so offer the one with the most games in it
-            return GetDrives().Select(d => d + "Games\\").Where(f => NativeFiles.FolderExists(f))
-                .OrderByDescending(f => GameFolderScanner.Scan(f)?.Count ?? 0).FirstOrDefault() ?? string.Empty;
+            FoldersList.Visibility = store.Folders.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private static List<string> GetDrives()
@@ -224,6 +207,7 @@ namespace SteamGridDB.Xbox
                     }
 
                     ShowFolders();
+                    FolderBox.Text = string.Empty;
                 }
 
                 StatusText.Text = string.Empty;

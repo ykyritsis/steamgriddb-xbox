@@ -127,7 +127,7 @@
                     CornerRadius="4"
                     IsSpellCheckEnabled="False"
                     KeyDown="FolderBox_KeyDown"
-                    PlaceholderText="D:\Games\" />
+                    PlaceholderText="Type or browse to a folder" />
                 <Button
                     Grid.Column="1"
                     AutomationProperties.Name="Browse for a folder"
@@ -148,7 +148,7 @@
                     Style="{StaticResource GreenButton}" />
             </Grid>
 
-            <!--  Shown once there is more than one library folder  -->
+            <!--  The folders the user chose  -->
             <ItemsControl
                 x:Name="FoldersList"
                 ItemsSource="{x:Bind LibraryFolders}"
