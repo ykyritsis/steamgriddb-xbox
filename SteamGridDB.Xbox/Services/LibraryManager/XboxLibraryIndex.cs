@@ -72,8 +72,11 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
         /// </summary>
         public bool Contains(ScannedGame game)
         {
-            return game.StoreIds.Any(storeIds.Contains) || customGames.Any(g => Starts(g, game));
+            return game.StoreIds.Any(storeIds.Contains) || ContainsCustom(game);
         }
+
+        /// <summary>Whether it is a custom game there, rather than one listed through its launcher.</summary>
+        public bool ContainsCustom(ScannedGame game) => customGames.Any(g => Starts(g, game));
 
         public bool HasTitle(string title) => titles.Contains(StoreArtworkClient.NormaliseTitle(title));
 
@@ -92,7 +95,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
 
         private static bool Starts(CustomGameEntry entry, ScannedGame game)
         {
-            string program = Path.Combine(entry.InstallLocation, entry.ExecutableName);
+            string program = LaunchTarget.GetFile(entry) ?? Path.Combine(entry.InstallLocation, entry.ExecutableName);
             string arguments = entry.ExecutableCommandArgs.Replace("\"", string.Empty).Trim();
 
             if (game.LauncherPath != null)

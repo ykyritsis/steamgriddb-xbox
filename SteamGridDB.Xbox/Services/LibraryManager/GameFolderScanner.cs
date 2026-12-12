@@ -67,9 +67,6 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
     /// </summary>
     public static class GameFolderScanner
     {
-        /// <summary>Opens links of other launchers (heroic://..., com.epicgames.launcher://...).</summary>
-        public const string LinkOpener = @"C:\Windows\explorer.exe";
-
         private const int maxDepth = 4;
         private const int maxFoldersPerGame = 400;
         private const double sureMargin = 15;
@@ -568,7 +565,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
             }
 
             game.Source = scheme == "com.epicgames.launcher" ? "Epic Games" : scheme;
-            game.LauncherPath = LinkOpener;
+            game.LauncherPath = LaunchTarget.LinkOpener;
             game.LauncherArguments = $"\"{target}\"";
 
             return game;

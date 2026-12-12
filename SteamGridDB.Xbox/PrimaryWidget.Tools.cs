@@ -412,7 +412,7 @@ namespace SteamGridDB.Xbox
         }
 
         /// <summary>
-        /// Controller shortcuts: Y fixes the library, X refreshes the Xbox app, View jumps to the filter box.
+        /// Controller shortcuts: Y presses the green button at the bottom, X refreshes the Xbox app, View jumps to the filter box.
         /// </summary>
         private void Page_KeyDown(object sender, KeyRoutedEventArgs e)
         {
@@ -426,7 +426,17 @@ namespace SteamGridDB.Xbox
             {
                 case VirtualKey.GamepadY:
                     e.Handled = true;
-                    FixLibraryButton_Click(FixLibraryButton, new RoutedEventArgs());
+
+                    // The green button at the bottom of the tab
+                    if (selectedTab != LibraryTab.AddGames)
+                    {
+                        FixLibraryButton_Click(FixLibraryButton, new RoutedEventArgs());
+                    }
+                    else if (AddGamesButton.IsEnabled)
+                    {
+                        AddGamesButton_Click(AddGamesButton, new RoutedEventArgs());
+                    }
+
                     break;
                 case VirtualKey.GamepadX:
                     e.Handled = true;

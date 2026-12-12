@@ -16,6 +16,8 @@ namespace SteamGridDB.Xbox.Services.Xbox
     /// </summary>
     public class CustomGameEntry
     {
+        /// <summary>Key in the library; null for an entry that has not been added yet.</summary>
+        public string Id { get; set; }
         public string Title { get; set; }
         public string InstallLocation { get; set; }
         public string ExecutableName { get; set; }
@@ -94,14 +96,7 @@ namespace SteamGridDB.Xbox.Services.Xbox
 
             return gameCache
                 .Where(e => e.Key != "version" && e.Value.ValueType == JsonValueType.Object)
-                .Select(e => e.Value.GetObject())
-                .Select(e => new CustomGameEntry
-                {
-                    Title = e.GetNamedString("title", string.Empty),
-                    InstallLocation = e.GetNamedString("installLocation", string.Empty),
-                    ExecutableName = e.GetNamedString("executableName", string.Empty),
-                    ExecutableCommandArgs = e.GetNamedString("executableCommandArgs", string.Empty)
-                })
+                .Select(e => ReadEntry(e.Key, e.Value.GetObject()))
                 .ToList();
         }
 
@@ -155,6 +150,65 @@ namespace SteamGridDB.Xbox.Services.Xbox
             await CommitAsync(folder, root, false);
 
             return addedIds;
+        }
+
+        private static CustomGameEntry ReadEntry(string id, JsonObject entry) => new CustomGameEntry
+        {
+            Id = id,
+            Title = entry.GetNamedString("title", string.Empty),
+            InstallLocation = entry.GetNamedString("installLocation", string.Empty),
+            ExecutableName = entry.GetNamedString("executableName", string.Empty),
+            ExecutableCommandArgs = entry.GetNamedString("executableCommandArgs", string.Empty)
+        };
+
+        /// <summary>
+        /// Changes the title and program of existing custom games, backing the manifest up first. Everything else in
+        /// the entries (cover, play time, date added) is kept.
+        /// </summary>
+        /// <returns>The number of entries that were found and changed.</returns>
+        public static Task<int> UpdateEntriesAsync(List<CustomGameEntry> changes) => RunExclusiveAsync(() => UpdateEntriesCoreAsync(changes));
+
+        private static async Task<int> UpdateEntriesCoreAsync(List<CustomGameEntry> changes)
+        {
+            StorageFolder folder = await GetManifestFolderAsync();
+            JsonObject root = await ReadManifestAsync();
+            JsonObject gameCache = GetGameCache(root);
+            int changed = 0;
+
+            foreach (CustomGameEntry change in changes)
+            {
+                JsonObject entry = FindEntry(gameCache, change.Id);
+
+                if (entry == null)
+                {
+                    continue;
+                }
+
+                entry["title"] = JsonValue.CreateStringValue(change.Title);
+                entry["installLocation"] = JsonValue.CreateStringValue(change.InstallLocation);
+                entry["executableName"] = JsonValue.CreateStringValue(change.ExecutableName);
+                entry["executableCommandArgs"] = JsonValue.CreateStringValue(change.ExecutableCommandArgs ?? string.Empty);
+                changed++;
+            }
+
+            if (changed > 0)
+            {
+                await BackupManifestAsync(folder);
+                await CommitAsync(folder, root, false);
+            }
+
+            return changed;
+        }
+
+        /// <summary>
+        /// Whether the library still holds the given changes (the Xbox app can undo them from its memory).
+        /// </summary>
+        public static async Task<bool> HasEntriesAsync(List<CustomGameEntry> expected)
+        {
+            List<CustomGameEntry> current = await GetEntriesAsync();
+
+            return expected.All(e => current.Any(c => c.Id == e.Id && c.Title == e.Title && c.InstallLocation == e.InstallLocation &&
+                c.ExecutableName == e.ExecutableName && c.ExecutableCommandArgs == (e.ExecutableCommandArgs ?? string.Empty)));
         }
 
         /// <summary>

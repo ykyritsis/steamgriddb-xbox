@@ -165,10 +165,13 @@
     <Compile Include="AddGamesPanel.Dialogs.cs">
       <DependentUpon>AddGamesPanel.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Models\AddedGameRow.cs" />
     <Compile Include="Models\LibraryGameRow.cs" />
+    <Compile Include="Services\LibraryManager\AddedGameChecker.cs" />
     <Compile Include="Services\LibraryManager\GameFolderScanner.cs" />
     <Compile Include="Services\LibraryManager\GameTitleResolver.cs" />
     <Compile Include="Services\LibraryManager\LauncherLibraries.cs" />
+    <Compile Include="Services\LibraryManager\LaunchTarget.cs" />
     <Compile Include="Services\LibraryManager\LibraryCoverProvider.cs" />
     <Compile Include="Services\LibraryManager\LibraryManagerStore.cs" />
     <Compile Include="Services\LibraryManager\NativeFiles.cs" />

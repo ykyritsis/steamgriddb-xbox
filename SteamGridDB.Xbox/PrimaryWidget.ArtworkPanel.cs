@@ -42,11 +42,20 @@ namespace SteamGridDB.Xbox
 
             if (source?.Tag is GameEntry gameEntry)
             {
-                lastFocusedButton = sender as Button;
-                CurrentSelectedGame = gameEntry;
-
-                await LoadGridSelectionPanelAsync(gameEntry);
+                await EditArtworkAsync(gameEntry, sender as Button);
             }
+        }
+
+        /// <summary>
+        /// Opens the artwork panel for a game.
+        /// </summary>
+        /// <param name="opener">Gets the focus back when the panel closes.</param>
+        internal async Task EditArtworkAsync(GameEntry game, Button opener)
+        {
+            lastFocusedButton = opener;
+            CurrentSelectedGame = game;
+
+            await LoadGridSelectionPanelAsync(game);
         }
 
         /// <summary>

@@ -240,6 +240,9 @@ namespace SteamGridDB.Xbox
 
                 // Pick up a library change that arrived while busy (no-op when nothing changed)
                 ReloadIfPending();
+
+                // Only now, because games the Xbox app lists are not offered again
+                var _ = AddGames.LibraryLoadedAsync(this);
             }
         }
 
