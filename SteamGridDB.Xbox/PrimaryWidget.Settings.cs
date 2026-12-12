@@ -87,24 +87,6 @@ namespace SteamGridDB.Xbox
             panel.Children.Add(launchersToggle);
             panel.Children.Add(forgetBox);
 
-            // Bulk removal of the Steam games added from the Add games tab
-            int addedSteamGames = 0;
-
-            try
-            {
-                addedSteamGames = (await CustomLibraryWriter.GetExistingLaunchArgumentsAsync())
-                    .Count(args => args.StartsWith(CustomLibraryWriter.SteamLaunchPrefix, StringComparison.OrdinalIgnoreCase));
-            }
-            catch (Exception)
-            {
-                // The Xbox app's library could not be read; Settings still opens, just without the removal option
-            }
-            CheckBox removeAddedBox = new CheckBox
-            {
-                Content = $"Remove the {addedSteamGames} Steam game{(addedSteamGames == 1 ? string.Empty : "s")} this widget added to the Xbox app",
-                IsEnabled = addedSteamGames > 0
-            };
-            panel.Children.Add(removeAddedBox);
             panel.Children.Add(new TextBlock
             {
                 Text = "Protected artwork is made read-only. Restoring a backup removes the protection for that game.",
@@ -125,11 +107,6 @@ namespace SteamGridDB.Xbox
             AppSettings.UseStoreSources = storeToggle.IsOn;
             AppSettings.SteamPath = steamPathBox.Text;
             await AddGames.ApplySettingsAsync(launchersToggle.IsOn, forgetBox.IsChecked == true);
-
-            if (removeAddedBox.IsChecked == true)
-            {
-                await RemoveAddedSteamGamesAsync(addedSteamGames);
-            }
 
             if (currentLock != lockToggle.IsOn)
             {

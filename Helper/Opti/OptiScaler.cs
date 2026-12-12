@@ -260,14 +260,21 @@ namespace OptiHelper.Companion
 
         /// <summary>Saves the player's choices to the ini (for the next launch) and, when the live plugin is running in
         /// the game, applies them right now. Returns "live", "restart" (needs a restart to take effect) or "saved".</summary>
-        public string SetChoices(string folder, string upscaler, string frameGen, string stats, string overlay, string latency, string fgInput, string hudFix, bool running)
+        public string SetChoices(string folder, string upscaler, string frameGen, string stats, string overlay, string latency, string fgInput, string hudFix, int fgMulti, bool running)
         {
             var r = Record(folder);
             if (r == null) return "saved";
             var oldUp = r.Upscaler; var oldFg = r.FrameGen; var oldStats = r.Stats; var oldOverlay = r.Overlay; var oldLatency = r.Latency;
             var oldInput = r.FgInput; var oldHud = r.HudFix;
             if (overlay != null) r.Overlay = overlay;
-            if (latency != null) r.Latency = latency;
+            if (latency != null)
+            {
+                r.Latency = latency;
+                // Off Intel cards XeLL only lowers latency together with XeSS frame generation, so they go on together.
+                if (latency == "xell" && Scanner.Gpu() != "intel" && r.FrameGen != "xefg") frameGen = "xefg";
+            }
+            var oldMulti = r.FgMulti;
+            if (fgMulti >= 2 && fgMulti <= 4) r.FgMulti = fgMulti;
             if (fgInput != null) r.FgInput = fgInput;
             if (hudFix != null) r.HudFix = hudFix;
             if (upscaler != null) r.Upscaler = upscaler;
@@ -311,17 +318,18 @@ namespace OptiHelper.Companion
                     if (stats != "off") cmds.Add("set FpsOverlayType i32 " + StatsType(stats));
                 }
                 if (overlay != null && overlay != oldOverlay) cmds.Add("set FpsScale f32 " + overlay);
+                if (r.FgMulti != oldMulti) cmds.Add("set FGXeFGInterpolationCount i32 " + (r.FgMulti - 1));
                 if (cmds.Count > 0) r.LiveSeq = LiveLink.Send(folder, cmds);
             }
-            else if (running) needsRestart = true;
-            // Reflex / LatencyFlex are read when the game starts, so a change applies next launch.
-            if (latency != null && latency != oldLatency) needsRestart = true;
+            else if (running && (latency == null || frameGen != null)) needsRestart = true;
+            // The latency method changes live: fakenvapi re-reads its ini (written by Apply below).
+            var latencyLive = running && latency != null && latency != oldLatency && File.Exists(Path.Combine(folder, "fakenvapi.log"));
             // The frame gen input and the HUD fix are set up when the game starts (OptiScaler reads them at launch).
             if ((fgInput != null && fgInput != oldInput) || (hudFix != null && hudFix != oldHud)) needsRestart = true;
             if (needsRestart) r.Changed = Json.Now();
             Save(r);
             Apply(r);
-            return needsRestart ? "restart" : cmds.Count > 0 ? "live" : "saved";
+            return needsRestart ? "restart" : cmds.Count > 0 || latencyLive ? "live" : "saved";
         }
 
         /// <summary>Brings an install made by an older OptiHelper up to date (live plugin, ini values). Game closed only.</summary>
@@ -505,32 +513,49 @@ namespace OptiHelper.Companion
             return kept;
         }
 
-        /// <summary>Writes the player's choices into the game's OptiScaler.ini (keys from OptiScaler's own documented ini).</summary>
-        /// <summary>Writes the Reflex / LatencyFlex choice to fakenvapi.ini next to the game (fakenvapi reads it at launch).
-        /// 0.9.5 keys: force_reflex 0 = game decides, 1 = force off, 2 = force on; force_latencyflex; latencyflex_mode.</summary>
-        private static void ApplyLatency(InstallRecord r, Ini opti)
+        /// <summary>The latency choice in today's terms: older versions offered "reflexon", the best method forced on.</summary>
+        public static string LatencyOf(InstallRecord r, string gpu)
         {
             var l = r.Latency ?? "game";
-            // OptiScaler's own [fakenvapi] (0.9.5): ForceReflex 0 = game decides, 1 = off, 2 = on;
-            // LowLatencyOutput 3 = Anti-Lag 2 (the game's Reflex / Anti-Lag 2 is translated to it); auto otherwise.
-            opti.Set("fakenvapi", "ForceReflex", l == "reflexoff" ? "1" : l == "reflexon" ? "2" : "0");
-            opti.Set("fakenvapi", "ForceLatencyFlex", l == "latencyflex" ? "true" : "false");
-            opti.Set("fakenvapi", "LatencyFlexMode", "0");
-            opti.Set("fakenvapi", "LowLatencyOutput", l == "antilag2" ? "3" : l == "latencyflex" ? "2" : "auto");
-            // fakenvapi.ini next to the game, for the standalone fakenvapi build.
+            if (l == "reflexon") l = gpu == "intel" ? "xell" : "antilag2";
+            // XeSS frame generation brings XeLL with it, whatever was chosen before.
+            return r.FrameGen == "xefg" ? "xell" : l == "xell" && gpu != "intel" ? "antilag2" : l;
+        }
+
+        /// <summary>
+        /// Writes the latency choice to fakenvapi.ini next to the game. fakenvapi watches that file, so this also works
+        /// while the game runs. It reads whole numbers only: force_reflex 0 = the game decides, 1 = off, 2 = on;
+        /// force_latencyflex 1 = LatencyFlex, 0 = the best the card has (Anti-Lag 2 on AMD, XeLL on Intel Arc).
+        /// </summary>
+        private static void ApplyLatency(InstallRecord r)
+        {
+            var l = r.Latency ?? "game";
             try
             {
                 var path = Path.Combine(r.Folder, "fakenvapi.ini");
                 if (!File.Exists(path)) File.WriteAllText(path, "[fakenvapi]" + Environment.NewLine);
                 var ini = new Ini(path);
-                ini.Set("fakenvapi", "force_reflex", l == "reflexoff" ? "1" : l == "reflexon" ? "2" : "0");
-                ini.Set("fakenvapi", "force_latencyflex", l == "latencyflex" ? "true" : "false");
+                ini.Set("fakenvapi", "force_reflex", l == "reflexoff" && r.FrameGen != "xefg" ? "1" : l == "game" ? "0" : "2");
+                ini.Set("fakenvapi", "force_latencyflex", l == "latencyflex" ? "1" : "0");
                 ini.Set("fakenvapi", "latencyflex_mode", "0");
                 ini.Save();
             }
             catch (Exception ex) { Log.Write("optiscaler: latency setting not written: " + ex.Message); }
         }
 
+        /// <summary>The highest multiplier XeSS frame generation offered on this card (0 until a game has reported it).</summary>
+        public int MultiMax(InstallRecord r, bool running)
+        {
+            if (running)
+            {
+                // The plugin reports generated frames per rendered one, and 1 until XeSS frame generation has started.
+                var max = (int)LiveNumber(r.Folder, "xefg_max") + 1;
+                if (max > 2 && max != r.FgMultiMax) { r.FgMultiMax = max; Save(r); }
+            }
+            return r.FgMultiMax;
+        }
+
+        /// <summary>Writes the player's choices into the game's OptiScaler.ini (keys from OptiScaler's own documented ini).</summary>
         private static void Apply(InstallRecord r)
         {
             var path = Path.Combine(r.Folder, "OptiScaler.ini");
@@ -565,7 +590,9 @@ namespace OptiHelper.Companion
             // The live plugin
             ini.Set("Plugins", "LoadAsiPlugins", "true");
             ini.Set("Menu", "FpsScale", r.Overlay ?? "2");
-            ApplyLatency(r, ini);
+            ApplyLatency(r);
+            // Frames shown per rendered one: XeSS frame gen only, and more than 2x on Intel Arc only (OptiScaler caps it).
+            ini.Set("XeFG", "InterpolationCount", r.FgMulti > 2 ? (r.FgMulti - 1).ToString() : "auto");
             ini.Set("Plugins", "Path", Path.Combine(r.Folder, "plugins"));
             ini.Save();
         }

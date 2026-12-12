@@ -57,6 +57,9 @@ namespace OptiHelper.Companion
         [DataMember(Name = "liveStats")] public string LiveStats; // what the game reports now: off, fps, simple, detailed, or null
         [DataMember(Name = "overlay")] public string Overlay;
         [DataMember(Name = "latency")] public string Latency;
+        [DataMember(Name = "liveLatency")] public string LiveLatency; // the method running in the game: antilag2, xell, latencyflex, "" (the game has not asked for one) or null
+        [DataMember(Name = "fgMulti")] public int FgMulti;            // 2, 3 or 4
+        [DataMember(Name = "fgMultiMax")] public int FgMultiMax;      // what XeSS frame gen said this card can do, 0 when unknown
         [DataMember(Name = "fgInput")] public string FgInput;       // upscaler (OptiFG), dlssg, fsrfg
         [DataMember(Name = "hudFix")] public string HudFix;         // on, off
         [DataMember(Name = "liveAvgFps")] public double LiveAvgFps;   // average FPS over the last few minutes
@@ -116,7 +119,8 @@ namespace OptiHelper.Companion
         [DataMember(Name = "stats")] public string Stats;
         [DataMember(Name = "lsKey")] public string LsKey;
         [DataMember(Name = "overlay")] public string Overlay;   // overlay size: 1, 1.5, 2
-        [DataMember(Name = "latency")] public string Latency;   // game, antilag2, reflexon, reflexoff, latencyflex
+        [DataMember(Name = "latency")] public string Latency;   // game, antilag2, xell, latencyflex, reflexoff
+        [DataMember(Name = "fgMulti")] public int FgMulti;      // 2, 3 or 4
         [DataMember(Name = "fgInput")] public string FgInput;   // upscaler, dlssg, fsrfg
         [DataMember(Name = "hudFix")] public string HudFix;     // on, off
         [DataMember(Name = "lsValue")] public string LsValue;
@@ -150,7 +154,9 @@ namespace OptiHelper.Companion
         [DataMember(Name = "changed")] public long Changed;         // unix ms of the last settings change
         [DataMember(Name = "stats")] public string Stats = "off";    // off, fps, simple, detailed (OptiScaler's overlay)
         [DataMember(Name = "overlay")] public string Overlay = "2";  // FpsScale: 1, 1.5 or 2
-        [DataMember(Name = "latency")] public string Latency = "game"; // game, antilag2, reflexon, reflexoff, latencyflex; read at launch
+        [DataMember(Name = "latency")] public string Latency = "game"; // game, antilag2, xell, latencyflex, reflexoff
+        [DataMember(Name = "fgMulti")] public int FgMulti;           // frames shown per rendered frame with XeSS frame gen (0 and 2 = 2x)
+        [DataMember(Name = "fgMultiMax")] public int FgMultiMax;     // the most this card offered last time
         [DataMember(Name = "fgInput")] public string FgInput = "upscaler"; // OptiScaler's FG input: upscaler (OptiFG), dlssg, fsrfg
         [DataMember(Name = "hudFix")] public string HudFix = "on";        // [OptiFG] HUDFix: stops HUD ghosting in frame gen
         [DataMember(Name = "fgType")] public string FgType;         // fsrfg or xefg once frame generation was used here

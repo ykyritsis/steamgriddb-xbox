@@ -84,6 +84,8 @@
                                 <MenuFlyoutItem Click="RestoreChangesButton_Click" Text="Re-apply my covers" />
                                 <MenuFlyoutItem Click="UndoFixLibrary_Click" Text="Undo last Fix my library" />
                                 <MenuFlyoutItem Click="CheckCoversButton_Click" Text="Check covers" />
+                                <MenuFlyoutSeparator />
+                                <MenuFlyoutItem Click="RemoveGames_Click" Text="Remove games..." />
                             </MenuFlyout>
                         </Button.Flyout>
                     </Button>
@@ -180,7 +182,7 @@
                     <TextBlock
                         HorizontalAlignment="Center"
                         Foreground="{StaticResource Muted}"
-                        Text="Please grant file system access to Game Hub to view your Xbox app library (Settings &gt; Privacy &amp; security &gt; File system &gt; Let apps access your file system)"
+                        Text="Please grant file system access to Loadout to view your Xbox app library (Settings &gt; Privacy &amp; security &gt; File system &gt; Let apps access your file system)"
                         TextAlignment="Center"
                         TextWrapping="Wrap" />
                 </StackPanel>

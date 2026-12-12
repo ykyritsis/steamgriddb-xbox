@@ -50,7 +50,7 @@ namespace SteamGridDB.Xbox
             public string Key, IconFile;
         }
 
-        private sealed class Stat { public TextBlock Value; public ColumnDefinition Done, Left; }
+        private sealed class Stat { public TextBlock Value, Detail; public ColumnDefinition Done, Left; }
 
         private sealed class Graph
         {
@@ -152,6 +152,9 @@ namespace SteamGridDB.Xbox
         private Stat MakeStat(int column, string title, Brush brush)
         {
             var s = new Stat { Value = Text("-", 23, brush), Done = new ColumnDefinition { Width = new GridLength(0, GridUnitType.Star) }, Left = new ColumnDefinition { Width = new GridLength(100, GridUnitType.Star) } };
+            s.Detail = Text("", 11, muted);
+            s.Detail.Margin = new Thickness(0, 7, 0, 0);
+            s.Detail.TextTrimming = TextTrimming.CharacterEllipsis;
             s.Value.FontWeight = FontWeights.SemiBold;
             s.Value.Margin = new Thickness(0, 1, 0, 8);
             var bar = new Grid { Height = 2, Background = Brush(255, 255, 255, 0x1C) };
@@ -162,6 +165,7 @@ namespace SteamGridDB.Xbox
             body.Children.Add(Text(title, 13, muted));
             body.Children.Add(s.Value);
             body.Children.Add(bar);
+            body.Children.Add(s.Detail);
             var box = new Border { Background = card, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 9, 10, 9), Child = body };
             Grid.SetColumn(box, column);
             Stats.Children.Add(box);
@@ -280,6 +284,10 @@ namespace SteamGridDB.Xbox
             SetStat(gpu, AgentLink.Num(s, "gpu"));
             SetStat(ram, AgentLink.Num(s, "ram"));
             SetStat(vram, AgentLink.Num(s, "vram"));
+            cpu.Detail.Text = AgentLink.Num(s, "ghz").ToString("0.0") + " GHz";
+            gpu.Detail.Text = ShortGpu(AgentLink.Str(s, "gpuName") ?? "");
+            ram.Detail.Text = Short(AgentLink.Num(s, "ramUsed"), AgentLink.Num(s, "ramTotal"));
+            vram.Detail.Text = Short(AgentLink.Num(s, "vramUsed"), AgentLink.Num(s, "vramTotal"));
             ReadGraphs(s);
 
             apps = (int)AgentLink.Num(s, "apps");
@@ -326,6 +334,15 @@ namespace SteamGridDB.Xbox
                 }
                 if (PerformanceView.Visibility == Visibility.Visible) Draw(g);
             }
+        }
+
+        /// <summary>"11.5 / 32 GB": short enough for a tile on a narrow widget.</summary>
+        private static string Short(double usedMb, double totalMb) { return totalMb <= 0 ? "" : (usedMb / 1024).ToString("0.0") + " / " + Math.Round(totalMb / 1024) + " GB"; }
+
+        private static string ShortGpu(string name)
+        {
+            foreach (var maker in new[] { "AMD", "Radeon", "NVIDIA", "GeForce", "Intel(R)", "Intel", "Arc(TM)", "(TM)", "(R)", "Graphics" }) name = name.Replace(maker, "");
+            return name.Trim();
         }
 
         private static string Of(double usedMb, double totalMb) { return (usedMb / 1024).ToString("0.0") + " of " + (totalMb / 1024).ToString("0.0") + " GB"; }

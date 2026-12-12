@@ -30,7 +30,7 @@ namespace TaskWidget.Agent
             Directory.CreateDirectory(_work);
             Log.Init(Path.Combine(_work, "agent.log"));
             bool created;
-            using (new Mutex(true, at >= 0 ? "Local\\GameHubTasksTest" : "Local\\GameHubTasks", out created))
+            using (new Mutex(true, at >= 0 ? "Local\\LoadoutTasksTest" : "Local\\LoadoutTasks", out created))
             {
                 if (!created) return 0;   // already running: the widget just reads its state
                 Log.Write("agent " + typeof(Program).Assembly.GetName().Version.ToString(3) + " started");

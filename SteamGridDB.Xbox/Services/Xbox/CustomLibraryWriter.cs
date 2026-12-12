@@ -253,15 +253,6 @@ namespace SteamGridDB.Xbox.Services.Xbox
         }
 
         /// <summary>
-        /// Removes every custom game this widget added for an installed Steam game (they launch steam://rungameid/...).
-        /// </summary>
-        /// <returns>The number of entries removed.</returns>
-        public static async Task<int> RemoveSteamEntriesAsync()
-        {
-            return await RemoveWhereAsync((key, entry) => entry.GetNamedString("executableCommandArgs", string.Empty).StartsWith(SteamLaunchPrefix, StringComparison.OrdinalIgnoreCase), false);
-        }
-
-        /// <summary>
         /// Launch arguments of the custom games this widget adds for Steam games.
         /// </summary>
         public const string SteamLaunchPrefix = "steam://rungameid/";

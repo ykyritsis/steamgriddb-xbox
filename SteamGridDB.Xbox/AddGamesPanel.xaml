@@ -171,15 +171,25 @@
                             VerticalAlignment="Center"
                             FontSize="13"
                             Foreground="{StaticResource Muted}" />
-                        <Button
-                            x:Name="RepairButton"
-                            Height="32"
-                            Margin="0,0,4,0"
+                        <StackPanel
                             HorizontalAlignment="Right"
-                            Click="RepairButton_Click"
-                            Style="{StaticResource GreenButton}"
-                            ToolTipService.ToolTip="Point these games at the program they start with now"
-                            Visibility="Collapsed" />
+                            Orientation="Horizontal"
+                            Spacing="4">
+                            <Button
+                                x:Name="RepairButton"
+                                Height="32"
+                                Margin="0,0,4,0"
+                                Click="RepairButton_Click"
+                                Style="{StaticResource GreenButton}"
+                                ToolTipService.ToolTip="Point these games at the program they start with now"
+                                Visibility="Collapsed" />
+                            <Button
+                                Height="32"
+                                Click="RemoveSeveralButton_Click"
+                                Content="Remove several"
+                                Style="{StaticResource SecondaryButton}"
+                                ToolTipService.ToolTip="Tick the games to take out of the Xbox app" />
+                        </StackPanel>
                     </Grid>
                     <ItemsControl ItemsSource="{x:Bind AddedRows}">
                         <ItemsControl.ItemTemplate>

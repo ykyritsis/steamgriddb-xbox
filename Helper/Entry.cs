@@ -1,7 +1,7 @@
 using System;
 using System.Linq;
 
-namespace GameHub
+namespace Loadout
 {
     /// <summary>
     /// The widget's one full-trust helper. Windows allows a package a single helper program, so it does three separate
