@@ -55,7 +55,7 @@
                     ToolTipService.ToolTip="Change name or program">
                     <FontIcon
                         FontFamily="Segoe MDL2 Assets"
-                        FontSize="20"
+                        FontSize="{x:Bind StatusSize, Mode=OneWay}"
                         Foreground="{x:Bind StatusBrush, Mode=OneWay}"
                         Glyph="{x:Bind StatusGlyph, Mode=OneWay}" />
                 </Button>
