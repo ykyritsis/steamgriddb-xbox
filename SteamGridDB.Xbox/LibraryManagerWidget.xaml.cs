@@ -168,7 +168,9 @@ namespace SteamGridDB.Xbox
 
         private static string SuggestFolder()
         {
-            return GetDrives().Select(d => d + "Games\\").FirstOrDefault(f => NativeFiles.FolderExists(f)) ?? string.Empty;
+            // Several drives can have a Games folder, so offer the one with the most games in it
+            return GetDrives().Select(d => d + "Games\\").Where(f => NativeFiles.FolderExists(f))
+                .OrderByDescending(f => GameFolderScanner.Scan(f)?.Count ?? 0).FirstOrDefault() ?? string.Empty;
         }
 
         private static List<string> GetDrives()
