@@ -159,6 +159,20 @@
     <Compile Include="Services\LocalCaches.cs" />
     <Compile Include="Services\Steam\SteamLibraryScanner.cs" />
     <Compile Include="Services\Xbox\CustomLibraryWriter.cs" />
+    <Compile Include="LibraryManagerWidget.xaml.cs">
+      <DependentUpon>LibraryManagerWidget.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="LibraryManagerWidget.Dialogs.cs">
+      <DependentUpon>LibraryManagerWidget.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Models\LibraryGameRow.cs" />
+    <Compile Include="Services\LibraryManager\GameFolderScanner.cs" />
+    <Compile Include="Services\LibraryManager\GameTitleResolver.cs" />
+    <Compile Include="Services\LibraryManager\LibraryCoverProvider.cs" />
+    <Compile Include="Services\LibraryManager\LibraryManagerStore.cs" />
+    <Compile Include="Services\LibraryManager\NativeFiles.cs" />
+    <Compile Include="Services\LibraryManager\RecompLauncherLibrary.cs" />
+    <Compile Include="Services\LibraryManager\TitleMatcher.cs" />
     <Compile Include="Services\SteamGridDB\Models\SteamGridDbGrid.cs" />
     <Compile Include="Services\SteamGridDB\Models\SteamGridDbResponse.cs" />
     <Compile Include="Services\SteamGridDB\Models\SteamGridDbAuthor.cs" />
@@ -238,6 +252,10 @@
       <SubType>Designer</SubType>
     </ApplicationDefinition>
     <Page Include="MainPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="LibraryManagerWidget.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
