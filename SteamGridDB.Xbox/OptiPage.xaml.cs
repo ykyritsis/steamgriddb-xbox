@@ -152,9 +152,9 @@ namespace SteamGridDB.Xbox
 
         private static string LatencyWhyNot(string v, string gpu, string fg)
         {
+            if (fg == "xefg") return v == "xell" ? null : "XeSS frame gen always uses XeLL";
             if (v == "game") return null;
             if (gpu == "nvidia") return "NVIDIA cards use the game's own Reflex";
-            if (fg == "xefg" && v != "xell") return "XeSS frame gen always uses XeLL";
             return v == "antilag2" && gpu != "amd" ? "AMD only" : null;
         }
 
@@ -233,7 +233,7 @@ namespace SteamGridDB.Xbox
             InitializeComponent();
 
             borderless = MakeTile("", "Borderless", onTap: ToggleBorderless);
-            upscaler = MakeTile("", "Upscaler", choices: new[]
+            upscaler = MakeTile("\uE8A3", "Upscaler", choices: new[]
             {
                 ("auto", "Auto"), ("fsr4", "FSR 4.1.2"), ("fsr4lite", "FSR 4.1.2 Lite (INT8)"), ("fsr31", "FSR 3.1.5"), ("fsr2", "FSR 2.3.4"), ("xess", "XeSS")
             }, onPick: v => CompanionLink.Send("set", r => r["upscaler"] = JsonValue.CreateStringValue(v)));
@@ -245,26 +245,26 @@ namespace SteamGridDB.Xbox
             }, v => CompanionLink.Send("set", r => r["frameGen"] = JsonValue.CreateStringValue(v)));
             fgMulti = MakeHintTile("\uE8EF", "Multiplier", new[]
             {
-                ("2", "2x", "one extra frame for every real one."),
+                ("2", "2x", "one extra frame for every real one. For more on Radeon, use Lossless Scaling."),
                 ("3", "3x", "two extra frames."),
                 ("4", "4x", "three extra frames."),
             }, v => CompanionLink.Send("set", r => r["fgMulti"] = JsonValue.CreateNumberValue(int.Parse(v))));
-            fgInput = MakeHintTile("", "Frame gen input", new[]
+            fgInput = MakeHintTile("\uE8AB", "Frame gen input", new[]
             {
                 ("upscaler", "OptiFG", "works in any game. Keep HUD fix on."),
                 ("dlssg", "Game's DLSS frame gen", "for games that ship DLSS frame gen."),
                 ("fsrfg", "Game's FSR 3.1 frame gen", "for games that ship FSR 3.1 frame gen."),
             }, v => CompanionLink.Send("set", r => r["fgInput"] = JsonValue.CreateStringValue(v)));
-            hudFix = MakeHintTile("", "HUD ghosting fix", new[]
+            hudFix = MakeHintTile("\uE7B3", "HUD ghosting fix", new[]
             {
                 ("on", "On", "stops menus and HUD from ghosting in frame gen. Turn off if the game crashes."),
                 ("off", "Off", "no fix. HUD may ghost or smear when frame gen is on."),
             }, v => CompanionLink.Send("set", r => r["hudFix"] = JsonValue.CreateStringValue(v)));
             stats = MakeTile("", "Stats overlay", choices: new[] { ("off", "Off"), ("fps", "FPS"), ("simple", "FPS + frame time"), ("detailed", "Detailed") },
                 onPick: v => CompanionLink.Send("set", r => r["stats"] = JsonValue.CreateStringValue(v)));
-            overlay = MakeTile("", "Overlay size", choices: new[] { ("1", "1x"), ("1.5", "1.5x"), ("2", "2x (max)") },
+            overlay = MakeTile("\uE8E9", "Overlay size", choices: new[] { ("1", "1x"), ("1.5", "1.5x"), ("2", "2x (max)") },
                 onPick: v => CompanionLink.Send("set", r => r["overlay"] = JsonValue.CreateStringValue(v)));
-            latency = MakeHintTile("", "Anti-lag", new[]
+            latency = MakeHintTile("\uE916", "Anti-lag", new[]
             {
                 ("game", "Game's setting", "follows Reflex in the game's own menu."),
                 ("antilag2", "Anti-Lag 2", "AMD's method. Best choice on Radeon."),
@@ -290,7 +290,7 @@ namespace SteamGridDB.Xbox
             lsFit = MakeTile("", "Fit", choices: new[] { ("AspectRatio", "Keep shape"), ("Fullscreen", "Fill screen") }, onPick: v => SendLs("fit", v));
             lsFps = MakeTile("", "FPS counter", onTap: () => ToggleLs(lsFps, "fps", "true", "false"));
             lsPerf = MakeTile("", "Performance mode", onTap: () => ToggleLs(lsPerf, "perf", "PERFORMANCE", "BALANCED"));
-            lsSync = MakeTile("", "Sync", choices: new[] { ("OFF", "Off"), ("DEFAULT", "Default"), ("VSYNC1", "V-Sync") }, onPick: v => SendLs("sync", v));
+            lsSync = MakeTile("\uE895", "Sync", choices: new[] { ("OFF", "Off"), ("DEFAULT", "Default"), ("VSYNC1", "V-Sync") }, onPick: v => SendLs("sync", v));
             lsCapture = MakeTile("", "Capture", choices: new[] { ("DXGI", "DXGI"), ("WGC", "WGC") }, onPick: v => SendLs("capture", v));
 
             optiTiles = new List<Tile> { upscaler, frameGen, fgMulti, fgInput, hudFix, latency, stats, overlay, install };
