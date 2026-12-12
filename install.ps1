@@ -7,14 +7,18 @@
 
     It picks the package for this PC's CPU, downloading the latest release when it is not next to the script,
     trusts the package's signing certificate (one administrator prompt, only the first time), installs any
-    runtime packages that are missing, installs or updates the widget, and opens the file system permission page.
+    runtime packages that are missing, installs or updates the widget, removes the older separate widgets it
+    replaces, and opens the file system permission page.
 #>
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $repo = 'ykyritsis/steamgriddb-xbox'
-$packageName = 'SteamGridDBforXbox.Community'
+$packageName = 'SteamGridDBforXbox.Community'   # the same since its first version, so an older one is always replaced
+
+# Widgets that are tabs of this one now
+$replacedPackages = 'OptiHelper.Widget', 'OptiHelper.TaskManager'
 
 function Write-Step($message) { Write-Host "`n> $message" -ForegroundColor Cyan }
 
@@ -123,6 +127,40 @@ function Get-AppxPackageManifestFromFile($path) {
     }
 }
 
+function Remove-ReplacedWidgets($installed) {
+    foreach ($old in $replacedPackages | ForEach-Object { Get-AppxPackage -Name $_ }) {
+        Write-Step "Removing the old $($old.Name -replace '^.*\.Widget$', 'OptiHelper' -replace '^.*\.TaskManager$', 'Task Manager') widget"
+
+        try {
+            # First take over what OptiHelper knows about the games it changed, so they can still be restored
+            $from = "$env:LOCALAPPDATA\Packages\$($old.PackageFamilyName)\LocalState\Companion"
+            $to = "$env:LOCALAPPDATA\Packages\$($installed.PackageFamilyName)\LocalState\Companion"
+
+            if ((Test-Path "$from\optiscaler") -and -not (Test-Path "$to\optiscaler")) {
+                New-Item -ItemType Directory -Force $to | Out-Null
+                Copy-Item "$from\optiscaler" $to -Recurse
+
+                if ((Test-Path "$from\settings.json") -and -not (Test-Path "$to\settings.json")) {
+                    Copy-Item "$from\settings.json" $to
+                }
+
+                Write-Host '  Kept its games and settings'
+            }
+
+            Remove-AppxPackage -Package $old.PackageFullName
+            Write-Host '  Removed'
+        }
+        catch {
+            Write-Host "  Could not remove it: $($_.Exception.Message). You can uninstall it in Settings > Apps." -ForegroundColor Yellow
+        }
+    }
+}
+
+function Restart-GameBar {
+    # Game Bar reads a widget's name once, when it starts. It starts again by itself the next time it is opened.
+    Get-Process GameBar, XboxGameBarWidgets, GameBarFTServer -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+}
+
 try {
     Write-Host 'Xbox Library Manager installer' -ForegroundColor Green
 
@@ -150,6 +188,9 @@ try {
 
     $installed = Get-AppxPackage -Name $packageName
     Write-Host "  Installed version $($installed.Version)" -ForegroundColor Green
+
+    Remove-ReplacedWidgets $installed
+    Restart-GameBar
 
     if (-not $existing) {
         Write-Step 'One more step: allow file system access'
