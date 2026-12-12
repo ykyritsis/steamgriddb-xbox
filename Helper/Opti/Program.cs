@@ -264,7 +264,7 @@ namespace OptiHelper.Companion
         {
             if (record == null || folder == null) return;
             lock (_pluginChecked) if (!_pluginChecked.Add(folder.ToLowerInvariant())) return;
-            if (AntiCheat.InFolder(Games.RootOf(Path.Combine(folder, "x"))).Count > 0) return;   // never into a game with anti-cheat
+            if (AntiCheat.InFolder(Games.RootOf(Path.Combine(folder, "x")), fresh: true).Count > 0) return;   // never into a game with anti-cheat
             lock (OpGate) _opti.PlacePlugin(record);
         }
 
