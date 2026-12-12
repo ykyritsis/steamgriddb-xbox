@@ -193,6 +193,7 @@ namespace SteamGridDB.Xbox
                     GameEntries.Add(game);
                 }
 
+                ShowOptiScalerGames();
                 RefreshDisplayedEntries();
 
                 ListedTitles = tmpGameList.Where(g => !g.IsPendingInXboxApp && g.Name != unknownName).Select(g => g.Name).ToList();

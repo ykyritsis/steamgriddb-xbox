@@ -14,8 +14,8 @@ namespace SteamGridDB.Xbox.Models
     /// </summary>
     public class LibraryGameRow : INotifyPropertyChanged
     {
-        private static readonly Color sureColour = Color.FromArgb(0xFF, 0x3F, 0xB9, 0x3F);
-        private static readonly Color askColour = Color.FromArgb(0xFF, 0xF2, 0xA9, 0x3B);
+        private static readonly Color sureColour = Color.FromArgb(0xFF, 0x6C, 0xCB, 0x6E);
+        private static readonly Color askColour = Color.FromArgb(0xFF, 0xE0, 0xB0, 0x60);
 
         private string title;
         private string note = string.Empty;

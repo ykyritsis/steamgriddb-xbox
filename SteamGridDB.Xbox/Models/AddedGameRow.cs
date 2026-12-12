@@ -10,8 +10,8 @@ namespace SteamGridDB.Xbox.Models
     /// </summary>
     public class AddedGameRow
     {
-        private static readonly Color quietColour = Color.FromArgb(0x99, 0xFF, 0xFF, 0xFF);
-        private static readonly Color problemColour = Color.FromArgb(0xFF, 0xF2, 0xA9, 0x3B);
+        private static readonly Color quietColour = Color.FromArgb(0xFF, 0x9A, 0x9C, 0xA1);
+        private static readonly Color problemColour = Color.FromArgb(0xFF, 0xE0, 0xB0, 0x60);
 
         public AddedGame Game { get; set; }
 

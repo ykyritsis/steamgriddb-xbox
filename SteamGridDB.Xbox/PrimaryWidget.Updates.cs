@@ -44,6 +44,10 @@ namespace SteamGridDB.Xbox
             UpdateButton.IsEnabled = false;
             StatusText.Text = $"Downloading version {availableUpdate.DisplayVersion}. The widget will close to finish updating - reopen it afterwards.";
 
+            // The helpers of the other tabs are part of the package too; an update cannot replace them while they run
+            CompanionLink.Send("quit");
+            AgentLink.Send("quit", string.Empty);
+
             // Windows closes the widget when the update installs, so execution only continues here if it failed
             string error = await UpdateService.InstallAsync(availableUpdate);
 

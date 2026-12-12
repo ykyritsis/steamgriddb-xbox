@@ -252,6 +252,24 @@ namespace SteamGridDB.Xbox.Models
             get; set;
         }
 
+        private string optiLabel = string.Empty;
+
+        /// <summary>
+        /// Shown after the cover status when OptiHelper has put OptiScaler in the game; empty otherwise.
+        /// </summary>
+        public string OptiLabel
+        {
+            get => optiLabel;
+            set
+            {
+                if (optiLabel != value)
+                {
+                    optiLabel = value;
+                    OnPropertyChanged();
+                }
+            }
+        }
+
         /// <summary>
         /// Short store name shown on the row.
         /// </summary>

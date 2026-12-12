@@ -1,0 +1,51 @@
+<Page
+    x:Class="SteamGridDB.Xbox.HubPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    RequestedTheme="Dark">
+
+    <!--  The widget's frame: three tabs, each a page of its own that is opened the first time it is used  -->
+    <Grid>
+        <Rectangle x:Name="Backdrop" Fill="{StaticResource Surface}" />
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid
+                Margin="14,12,14,2"
+                Padding="3"
+                Background="{StaticResource Row}"
+                ColumnSpacing="3"
+                CornerRadius="10"
+                XYFocusKeyboardNavigation="Enabled">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="LibraryTab" Height="38" Padding="4,0" AutomationProperties.Name="Library" Click="Tab_Click" Style="{StaticResource Flat}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon x:Name="LibraryGlyph" FontFamily="Segoe MDL2 Assets" FontSize="15" Glyph="&#xE8F1;" />
+                        <TextBlock Text="Library" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="OptiTab" Grid.Column="1" Height="38" Padding="4,0" AutomationProperties.Name="OptiHelper" Click="Tab_Click" Style="{StaticResource Flat}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon x:Name="OptiGlyph" FontFamily="Segoe MDL2 Assets" FontSize="15" Glyph="&#xEC4A;" />
+                        <TextBlock Text="OptiHelper" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="TasksTab" Grid.Column="2" Height="38" Padding="4,0" AutomationProperties.Name="Task Manager" Click="Tab_Click" Style="{StaticResource Flat}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon x:Name="TasksGlyph" FontFamily="Segoe MDL2 Assets" FontSize="15" Glyph="&#xE9D9;" />
+                        <TextBlock Text="Tasks" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+            <Frame x:Name="LibraryFrame" Grid.Row="1" Visibility="Collapsed" />
+            <Frame x:Name="OptiFrame" Grid.Row="1" Visibility="Collapsed" />
+            <Frame x:Name="TasksFrame" Grid.Row="1" Visibility="Collapsed" />
+        </Grid>
+    </Grid>
+</Page>

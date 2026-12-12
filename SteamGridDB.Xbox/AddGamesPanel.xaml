@@ -8,28 +8,7 @@
     RequestedTheme="Dark"
     mc:Ignorable="d">
 
-    <UserControl.Resources>
-        <Style x:Key="GreenButton" TargetType="Button">
-            <Setter Property="Background" Value="#107C10" />
-            <Setter Property="Foreground" Value="White" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Padding" Value="16,0" />
-            <Setter Property="Height" Value="36" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
-        <Style x:Key="IconButton" TargetType="Button">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="#CCFFFFFF" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="Width" Value="36" />
-            <Setter Property="Height" Value="36" />
-        </Style>
-    </UserControl.Resources>
-
-    <Grid Background="#141414">
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
@@ -37,17 +16,17 @@
 
         <!--  Detected games  -->
         <ListView
-            Padding="12,0"
+            Padding="14,0,14,8"
             ItemsSource="{x:Bind Rows}"
             SelectionMode="None">
             <ListView.Header>
                 <!--  Library folders; they scroll with the list  -->
                 <StackPanel
-                    Padding="12,14,12,4"
+                    Padding="0,14,0,8"
                     Spacing="8">
                     <TextBlock
                         FontSize="13"
-                        Foreground="#CCFFFFFF"
+                        Foreground="{StaticResource Soft}"
                         Text="Select game folder"
                         TextWrapping="Wrap" />
                     <Grid ColumnSpacing="8">
@@ -58,19 +37,18 @@
                         </Grid.ColumnDefinitions>
                         <TextBox
                             x:Name="FolderBox"
-                            Height="36"
-                            Padding="10,7,6,5"
+                            Height="34"
+                            Padding="11,6,6,0"
                             AutomationProperties.Name="Game folder"
-                            CornerRadius="4"
+                            CornerRadius="8"
                             IsSpellCheckEnabled="False"
                             KeyDown="FolderBox_KeyDown"
                             PlaceholderText="Type or browse to a folder" />
                         <Button
                             Grid.Column="1"
                             AutomationProperties.Name="Browse for a folder"
-                            Background="#262626"
                             Click="BrowseButton_Click"
-                            Style="{StaticResource IconButton}"
+                            Style="{StaticResource BoxedIconButton}"
                             ToolTipService.ToolTip="Browse">
                             <FontIcon
                                 FontFamily="Segoe MDL2 Assets"
@@ -82,7 +60,8 @@
                             Grid.Column="2"
                             Click="ScanButton_Click"
                             Content="Scan folder"
-                            Style="{StaticResource GreenButton}" />
+                            Height="34"
+                            Style="{StaticResource SecondaryButton}" />
                     </Grid>
 
                     <!--  The folders the user chose  -->
@@ -95,8 +74,8 @@
                                 <Grid
                                     Margin="0,0,0,4"
                                     Padding="10,0,0,0"
-                                    Background="#1F1F1F"
-                                    CornerRadius="4">
+                                    Background="{StaticResource Row}"
+                                    CornerRadius="8">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
@@ -104,7 +83,7 @@
                                     <TextBlock
                                         VerticalAlignment="Center"
                                         FontSize="13"
-                                        Foreground="#CCFFFFFF"
+                                        Foreground="{StaticResource Soft}"
                                         Text="{x:Bind}"
                                         TextTrimming="CharacterEllipsis" />
                                     <Button
@@ -135,7 +114,7 @@
                             x:Name="CountText"
                             VerticalAlignment="Center"
                             FontSize="13"
-                            Foreground="#99FFFFFF"
+                            Foreground="{StaticResource Muted}"
                             Text="Waiting for your library to load..."
                             TextWrapping="Wrap" />
                         <HyperlinkButton
@@ -145,7 +124,7 @@
                             VerticalAlignment="Center"
                             Click="ListedButton_Click"
                             FontSize="13"
-                            Foreground="#99FFFFFF"
+                            Foreground="{StaticResource Muted}"
                             ToolTipService.ToolTip="For a game the Xbox app should have but does not show"
                             Visibility="Collapsed" />
                     </Grid>
@@ -155,7 +134,7 @@
                 <!--  Games the Xbox app already has in its custom library  -->
                 <StackPanel
                     x:Name="AddedPanel"
-                    Padding="12,12,8,12"
+                    Padding="0,12,0,8"
                     Visibility="Collapsed">
                     <Grid
                         MinHeight="32"
@@ -164,7 +143,7 @@
                             x:Name="AddedText"
                             VerticalAlignment="Center"
                             FontSize="13"
-                            Foreground="#99FFFFFF" />
+                            Foreground="{StaticResource Muted}" />
                         <Button
                             x:Name="RepairButton"
                             Height="32"
@@ -178,7 +157,12 @@
                     <ItemsControl ItemsSource="{x:Bind AddedRows}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="models:AddedGameRow">
-                                <Grid Height="52">
+                                <Grid
+                                    Height="56"
+                                    Margin="0,0,0,4"
+                                    Padding="8,0,4,0"
+                                    Background="{StaticResource Row}"
+                                    CornerRadius="8">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="40" />
                                         <ColumnDefinition Width="*" />
@@ -188,8 +172,8 @@
                                     <Border
                                         Width="40"
                                         Height="40"
-                                        Background="#262626"
-                                        CornerRadius="4">
+                                        Background="{StaticResource Pill}"
+                                        CornerRadius="8">
                                         <Image
                                             Source="{x:Bind Cover.Image, Mode=OneWay}"
                                             Stretch="UniformToFill" />
@@ -244,7 +228,10 @@
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem">
                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                    <Setter Property="Padding" Value="12,0,8,0" />
+                    <Setter Property="Padding" Value="10,0,4,0" />
+                    <Setter Property="Margin" Value="0,0,0,4" />
+                    <Setter Property="Background" Value="{StaticResource Row}" />
+                    <Setter Property="CornerRadius" Value="8" />
                     <Setter Property="MinHeight" Value="0" />
                     <Setter Property="IsTabStop" Value="False" />
                 </Style>
@@ -276,7 +263,7 @@
                                 ToolTipService.ToolTip="{x:Bind Title, Mode=OneWay}" />
                             <TextBlock
                                 FontSize="12"
-                                Foreground="#99FFFFFF"
+                                Foreground="{StaticResource Muted}"
                                 Text="{x:Bind Detail, Mode=OneWay}"
                                 TextTrimming="CharacterEllipsis"
                                 ToolTipService.ToolTip="{x:Bind Detail, Mode=OneWay}" />
@@ -304,14 +291,16 @@
             x:Name="ScanBar"
             VerticalAlignment="Top"
             Background="Transparent"
-            Foreground="#3FB93F"
+            Foreground="{StaticResource Accent}"
             IsIndeterminate="True"
             Visibility="Collapsed" />
 
         <!--  Options and the add button  -->
         <StackPanel
             Grid.Row="1"
-            Padding="24,8,24,0"
+            Padding="14,8,14,4"
+            BorderBrush="{StaticResource Line}"
+            BorderThickness="0,1,0,0"
             Spacing="6">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
@@ -344,7 +333,7 @@
                 x:Name="StatusText"
                 AutomationProperties.LiveSetting="Polite"
                 FontSize="12"
-                Foreground="#CCFFFFFF"
+                Foreground="{StaticResource Soft}"
                 TextWrapping="Wrap"
                 Visibility="Collapsed" />
         </StackPanel>

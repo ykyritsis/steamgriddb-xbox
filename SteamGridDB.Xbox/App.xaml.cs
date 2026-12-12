@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.Activation;
 using Windows.UI.Core;
@@ -97,7 +97,7 @@ namespace SteamGridDB.Xbox
                         widgetArgs,
                         Window.Current.CoreWindow,
                         rootFrame);
-                    rootFrame.Navigate(typeof(PrimaryWidget), primaryWidget);
+                    rootFrame.Navigate(typeof(HubPage), primaryWidget);
 
                     Window.Current.Closed += PrimaryWidgetWindow_Closed;
 
@@ -150,7 +150,7 @@ namespace SteamGridDB.Xbox
                     // When the navigation stack isn't restored navigate to the first page,
                     // configuring the new page by passing required information as a navigation
                     // parameter
-                    rootFrame.Navigate(typeof(MainPage), e.Arguments);
+                    rootFrame.Navigate(typeof(HubPage), null);
                 }
 
                 // Ensure the current window is active

@@ -1,0 +1,135 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--  One palette for the whole widget. Pages use these names instead of colour codes of their own.  -->
+    <SolidColorBrush x:Key="Surface" Color="#141517" />
+    <SolidColorBrush x:Key="Row" Color="#1F2024" />
+    <SolidColorBrush x:Key="RowHover" Color="#27282D" />
+    <SolidColorBrush x:Key="Card" Color="#232428" />
+    <SolidColorBrush x:Key="Pill" Color="#2C2D31" />
+    <SolidColorBrush x:Key="Neutral" Color="#33353A" />
+    <SolidColorBrush x:Key="Outline" Color="#4A4C52" />
+    <SolidColorBrush x:Key="Line" Color="#1FFFFFFF" />
+    <SolidColorBrush x:Key="Muted" Color="#9A9CA1" />
+    <SolidColorBrush x:Key="Soft" Color="#CDCFD4" />
+    <SolidColorBrush x:Key="Accent" Color="#6CCB6E" />
+    <SolidColorBrush x:Key="AccentFill" Color="#107C10" />
+    <SolidColorBrush x:Key="AccentRow" Color="#354839" />
+    <SolidColorBrush x:Key="Amber" Color="#E0B060" />
+    <SolidColorBrush x:Key="AmberFill" Color="#7A5A1E" />
+    <SolidColorBrush x:Key="Danger" Color="#7A3434" />
+
+    <!--  One button look for rows, tabs and actions: the colour stays, hover and press only lighten it  -->
+    <Style x:Key="Flat" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+        <Setter Property="FocusVisualMargin" Value="-1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid
+                        x:Name="Root"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="Glow.Opacity" Value="0.06" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="Glow.Opacity" Value="0.12" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="Root.Opacity" Value="0.4" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                        <Rectangle x:Name="Glow" Fill="White" Opacity="0" />
+                        <ContentPresenter
+                            Margin="{TemplateBinding Padding}"
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--  Actions  -->
+    <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource Flat}">
+        <Setter Property="Background" Value="{StaticResource Neutral}" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Padding" Value="14,0" />
+    </Style>
+    <Style x:Key="GreenButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+        <Setter Property="Background" Value="{StaticResource AccentFill}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style x:Key="AttentionButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+        <Setter Property="Background" Value="{StaticResource AmberFill}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <!--  Icon without a box, for headers and rows  -->
+    <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource Flat}">
+        <Setter Property="Foreground" Value="{StaticResource Soft}" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Width" Value="34" />
+        <Setter Property="Height" Value="34" />
+    </Style>
+    <Style x:Key="BoxedIconButton" TargetType="Button" BasedOn="{StaticResource IconButton}">
+        <Setter Property="Background" Value="{StaticResource Neutral}" />
+    </Style>
+    <!--  The round tabs inside a page  -->
+    <Style x:Key="PillTab" TargetType="Button" BasedOn="{StaticResource Flat}">
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="13,0" />
+        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="Foreground" Value="{StaticResource Muted}" />
+    </Style>
+
+    <!--  Text  -->
+    <Style x:Key="Head" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Foreground" Value="{StaticResource Muted}" />
+    </Style>
+    <Style x:Key="Small" TargetType="TextBlock" BasedOn="{StaticResource Head}">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
+    <!--  Dialogs  -->
+    <Style x:Key="DarkContentDialogStyle" TargetType="ContentDialog">
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="Background" Value="#1B1C1F" />
+        <Setter Property="BorderBrush" Value="{StaticResource Outline}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="TitleTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <TextBlock FontSize="20" FontWeight="SemiBold" Text="{Binding}" TextWrapping="Wrap" />
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="ContentDialogButtonStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButton}" />
+</ResourceDictionary>
