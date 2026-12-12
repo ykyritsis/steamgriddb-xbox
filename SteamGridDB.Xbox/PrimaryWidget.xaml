@@ -82,6 +82,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
@@ -173,9 +174,6 @@
                         <Button.Flyout>
                             <MenuFlyout>
                                 <MenuFlyoutItem
-                                    Click="AddMissingSteamGamesButton_Click"
-                                    Text="Add missing Steam games" />
-                                <MenuFlyoutItem
                                     Click="RestoreChangesButton_Click"
                                     Text="Re-apply my covers" />
                                 <MenuFlyoutItem
@@ -190,7 +188,7 @@
                 </StackPanel>
             </Grid>
 
-            <!--  Games / Apps tabs, underlined like the Xbox app  -->
+            <!--  Games / Apps / Add games tabs, underlined like the Xbox app  -->
             <Grid
                 Grid.Row="1"
                 Padding="24,0"
@@ -199,8 +197,6 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Button
@@ -239,30 +235,30 @@
                             CornerRadius="1.5" />
                     </StackPanel>
                 </Button>
-                <TextBox
-                    x:Name="SearchGamesBox"
+                <Button
+                    x:Name="AddGamesTabButton"
                     Grid.Column="2"
-                    Margin="16,0,8,0"
-                    VerticalAlignment="Center"
-                    AutomationProperties.Name="Filter games"
-                    PlaceholderText="Filter games (View)"
-                    TextChanged="SearchGamesBox_TextChanged" />
-                <ComboBox
-                    x:Name="SortBox"
-                    Grid.Column="3"
-                    Width="170"
-                    Margin="0,0,8,0"
-                    VerticalAlignment="Center"
-                    AutomationProperties.Name="Sort games"
-                    SelectionChanged="SortBox_SelectionChanged">
-                    <ComboBoxItem Content="Name (A-Z)" IsSelected="True" />
-                    <ComboBoxItem Content="Platform" />
-                    <ComboBoxItem Content="Missing covers first" />
-                </ComboBox>
+                    AutomationProperties.Name="Add games"
+                    Margin="24,0,0,0"
+                    HorizontalAlignment="Left"
+                    Click="AddGamesTab_Click"
+                    Style="{StaticResource TabButtonStyle}">
+                    <StackPanel Spacing="6">
+                        <TextBlock
+                            x:Name="AddGamesTabText"
+                            FontSize="14"
+                            FontWeight="SemiBold"
+                            Text="Add games" />
+                        <Border
+                            x:Name="AddGamesTabUnderline"
+                            Height="3"
+                            CornerRadius="1.5" />
+                    </StackPanel>
+                </Button>
                 <!--  Shown when a newer release is available  -->
                 <Button
                     x:Name="UpdateButton"
-                    Grid.Column="4"
+                    Grid.Column="3"
                     Height="32"
                     Padding="16,0"
                     Background="#107C10"
@@ -279,8 +275,47 @@
                 </Button>
             </Grid>
 
+            <!--  Filter and sort, for the Games and Apps tabs  -->
+            <Grid
+                x:Name="FilterPanel"
+                Grid.Row="2"
+                Padding="24,10,24,8"
+                Background="#141414">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox
+                    x:Name="SearchGamesBox"
+                    Margin="0,0,8,0"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Filter games"
+                    PlaceholderText="Filter games (View)"
+                    TextChanged="SearchGamesBox_TextChanged" />
+                <ComboBox
+                    x:Name="SortBox"
+                    Grid.Column="1"
+                    Width="170"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Sort games"
+                    SelectionChanged="SortBox_SelectionChanged">
+                    <ComboBoxItem Content="Name (A-Z)" IsSelected="True" />
+                    <ComboBoxItem Content="Platform" />
+                    <ComboBoxItem Content="Missing covers first" />
+                </ComboBox>
+            </Grid>
+
+            <!--  Finds games the Xbox app does not list and adds them  -->
+            <local:AddGamesPanel
+                x:Name="AddGames"
+                Grid.Row="3"
+                Visibility="Collapsed" />
+
             <!--  Game entries list  -->
-            <Grid Grid.Row="2" Background="#141414">
+            <Grid
+                x:Name="LibraryListPanel"
+                Grid.Row="3"
+                Background="#141414">
                 <!--  Shown when the selected tab has nothing in it  -->
                 <TextBlock
                     x:Name="EmptyTabText"
@@ -511,7 +546,7 @@
 
             <!--  Status bar - Minimal  -->
             <Border
-                Grid.Row="3"
+                Grid.Row="4"
                 Padding="16,8"
                 Background="#1C1C1C"
                 BorderBrush="#333333"

@@ -123,7 +123,7 @@
     <Compile Include="PrimaryWidget.Settings.cs">
       <DependentUpon>PrimaryWidget.xaml</DependentUpon>
     </Compile>
-    <Compile Include="PrimaryWidget.SteamGames.cs">
+    <Compile Include="PrimaryWidget.XboxApp.cs">
       <DependentUpon>PrimaryWidget.xaml</DependentUpon>
     </Compile>
     <Compile Include="PrimaryWidget.Artwork.cs">
@@ -159,20 +159,23 @@
     <Compile Include="Services\LocalCaches.cs" />
     <Compile Include="Services\Steam\SteamLibraryScanner.cs" />
     <Compile Include="Services\Xbox\CustomLibraryWriter.cs" />
-    <Compile Include="LibraryManagerWidget.xaml.cs">
-      <DependentUpon>LibraryManagerWidget.xaml</DependentUpon>
+    <Compile Include="AddGamesPanel.xaml.cs">
+      <DependentUpon>AddGamesPanel.xaml</DependentUpon>
     </Compile>
-    <Compile Include="LibraryManagerWidget.Dialogs.cs">
-      <DependentUpon>LibraryManagerWidget.xaml</DependentUpon>
+    <Compile Include="AddGamesPanel.Dialogs.cs">
+      <DependentUpon>AddGamesPanel.xaml</DependentUpon>
     </Compile>
     <Compile Include="Models\LibraryGameRow.cs" />
     <Compile Include="Services\LibraryManager\GameFolderScanner.cs" />
     <Compile Include="Services\LibraryManager\GameTitleResolver.cs" />
+    <Compile Include="Services\LibraryManager\LauncherLibraries.cs" />
     <Compile Include="Services\LibraryManager\LibraryCoverProvider.cs" />
     <Compile Include="Services\LibraryManager\LibraryManagerStore.cs" />
     <Compile Include="Services\LibraryManager\NativeFiles.cs" />
+    <Compile Include="Services\LibraryManager\NativeRegistry.cs" />
     <Compile Include="Services\LibraryManager\RecompLauncherLibrary.cs" />
     <Compile Include="Services\LibraryManager\TitleMatcher.cs" />
+    <Compile Include="Services\LibraryManager\XboxLibraryIndex.cs" />
     <Compile Include="Services\SteamGridDB\Models\SteamGridDbGrid.cs" />
     <Compile Include="Services\SteamGridDB\Models\SteamGridDbResponse.cs" />
     <Compile Include="Services\SteamGridDB\Models\SteamGridDbAuthor.cs" />
@@ -255,7 +258,7 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
-    <Page Include="LibraryManagerWidget.xaml">
+    <Page Include="AddGamesPanel.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

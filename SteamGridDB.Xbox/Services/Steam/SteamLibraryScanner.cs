@@ -19,6 +19,7 @@ namespace SteamGridDB.Xbox.Services.Steam
         public string AppId { get; set; }
         public string Name { get; set; }
         public string LibraryPath { get; set; }
+        public string InstallFolder { get; set; }
     }
 
     /// <summary>
@@ -165,7 +166,8 @@ namespace SteamGridDB.Xbox.Services.Steam
             {
                 AppId = appId,
                 Name = name.Replace("™", string.Empty).Replace("®", string.Empty).Trim(),
-                LibraryPath = libraryPath
+                LibraryPath = libraryPath,
+                InstallFolder = Path.Combine(libraryPath, "steamapps", "common", GetVdfValue(acf, "installdir") ?? string.Empty)
             };
         }
 

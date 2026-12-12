@@ -195,6 +195,8 @@ namespace SteamGridDB.Xbox
 
                 RefreshDisplayedEntries();
 
+                ListedTitles = tmpGameList.Where(g => !g.IsPendingInXboxApp && g.Name != unknownName).Select(g => g.Name).ToList();
+
                 int gameCount = tmpGameList.Count;
                 string status = $"Found {gameCount} game{(gameCount == 1 ? string.Empty : "s")}" +
                     (apps.Count > 0 ? $" and {apps.Count} app{(apps.Count == 1 ? string.Empty : "s")}" : string.Empty);

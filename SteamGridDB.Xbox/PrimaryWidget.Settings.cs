@@ -71,13 +71,23 @@ namespace SteamGridDB.Xbox
             steamPathBox.GotFocus += GameSearchBox_GotFocus;
             steamPathBox.LostFocus += GameSearchBox_LostFocus;
 
+            ToggleSwitch launchersToggle = new ToggleSwitch
+            {
+                Header = "Look for missing games in Steam, Epic, EA, Ubisoft, Battle.net and RecompLauncher",
+                IsOn = AddGames.IncludeLaunchers
+            };
+
+            CheckBox forgetBox = new CheckBox { Content = "Forget the names, programs and ticks I chose on the Add games tab" };
+
             StackPanel panel = new StackPanel { Spacing = 16 };
             panel.Children.Add(apiKeyBox);
             panel.Children.Add(steamPathBox);
             panel.Children.Add(lockToggle);
             panel.Children.Add(storeToggle);
+            panel.Children.Add(launchersToggle);
+            panel.Children.Add(forgetBox);
 
-            // Bulk removal of the Steam games added with "Add missing Steam games"
+            // Bulk removal of the Steam games added from the Add games tab
             int addedSteamGames = 0;
 
             try
@@ -114,6 +124,7 @@ namespace SteamGridDB.Xbox
             AppSettings.LockArtwork = lockToggle.IsOn;
             AppSettings.UseStoreSources = storeToggle.IsOn;
             AppSettings.SteamPath = steamPathBox.Text;
+            await AddGames.ApplySettingsAsync(launchersToggle.IsOn, forgetBox.IsChecked == true);
 
             if (removeAddedBox.IsChecked == true)
             {

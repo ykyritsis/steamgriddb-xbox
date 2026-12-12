@@ -10,7 +10,7 @@ using SteamGridDB.Xbox.Services.LibraryManager;
 namespace SteamGridDB.Xbox.Models
 {
     /// <summary>
-    /// One detected game in the Xbox Library Manager widget.
+    /// One detected game on the Add games tab.
     /// </summary>
     public class LibraryGameRow : INotifyPropertyChanged
     {
@@ -32,6 +32,9 @@ namespace SteamGridDB.Xbox.Models
         public List<string> Suggestions { get; set; } = new List<string>();
 
         public bool IsExecutableSure { get; set; }
+
+        /// <summary>The Xbox app already has this game; shown only when the user asks for those.</summary>
+        public bool IsListed { get; set; }
 
         public string Title
         {
@@ -101,7 +104,7 @@ namespace SteamGridDB.Xbox.Models
         {
             get
             {
-                string program = Executable != null ? Path.GetFileName(Executable.Path) : $"Starts with {Game.Source}";
+                string program = Executable == null ? $"Starts with {Game.Source}" : Path.GetFileName(Executable.Path) + (Game.Source.Length > 0 ? $" ({Game.Source})" : string.Empty);
 
                 if (IsLookingUp)
                 {
