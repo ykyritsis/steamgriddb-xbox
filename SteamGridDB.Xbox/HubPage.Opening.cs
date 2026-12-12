@@ -202,13 +202,7 @@ namespace SteamGridDB.Xbox
 
         // ------------------------------------------------------------------ help menu
 
-        private void SetupGuide_Click(object sender, RoutedEventArgs e)
-        {
-            if ((LibraryFrame.Content as PrimaryWidget)?.IsWorking != true)
-            {
-                ShowSetup();
-            }
-        }
+        private void SetupGuide_Click(object sender, RoutedEventArgs e) => ShowSetup();
 
         private async void Report_Click(object sender, RoutedEventArgs e)
         {
