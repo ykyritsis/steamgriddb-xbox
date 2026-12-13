@@ -173,6 +173,7 @@ namespace LibraryManager.Stream
         /// <summary>One action at a time, next to the loop so the tab keeps showing what goes on.</summary>
         private static void Act(string what, Func<string> work)
         {
+            Moonlight.StopListing();
             lock (Gate) { if (_busy != null) return; _busy = what; }
             Task.Run(() =>
             {
@@ -311,7 +312,8 @@ namespace LibraryManager.Stream
             if (h == null || _gamesOf == h.Id) return;
             GameList list = null;
             try { if (File.Exists(CacheFile(h.Id))) list = Json.Read<GameList>(File.ReadAllText(CacheFile(h.Id))); } catch (IOException) { }
-            lock (Gate) { _games = list ?? new GameList(); if (_games.Games == null) _games.Games = new List<Game>(); _gamesOf = h.Id; _listTried = DateTime.MinValue; }
+            if (list == null || list.Games == null || list.Games.Count == 0) list = new GameList { Games = Moonlight.Saved(h.Id, _art) };   // read again soon: At is 0
+            lock (Gate) { _games = list; if (_games.Games == null) _games.Games = new List<Game>(); _gamesOf = h.Id; _listTried = DateTime.MinValue; }
         }
 
         /// <summary>Reads the list again when it is old. Never during a stream: that would start a second Moonlight.</summary>
@@ -333,7 +335,7 @@ namespace LibraryManager.Stream
                     lock (Gate)
                     {
                         _listError = error;
-                        if (games == null || _gamesOf != h.Id) return;
+                        if (games == null || games.Count == 0 && _games.Games.Count > 0 || _gamesOf != h.Id) return;
                         _games = new GameList { At = Json.Now(), Games = games };
                     }
                     Json.Save(CacheFile(h.Id), _games);

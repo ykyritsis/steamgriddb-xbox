@@ -24,7 +24,15 @@ namespace LibraryManager.Stream
     {
         public static string RegistryPath = @"Software\Moonlight Game Streaming Project\Moonlight";
 
-        private static readonly string[] Tools = { "Desktop", "Steam Big Picture", "Remote Input", "Remote Monitor", "Virtual Display", "Virtual Desktop", "Playnite", "Terminate" };
+        private static readonly string[] Tools = { "Desktop", "Steam Big Picture", "Virtual Display", "Virtual Desktop", "Playnite" };
+
+        // Only of use next to a stream that is already open
+        private static readonly string[] Extras = { "Remote Input", "Remote Monitor", "Terminate" };
+
+        private static volatile bool _listStop;
+
+        /// <summary>Ends a list that is being read, so it is not in the way of a stream.</summary>
+        public static void StopListing() { _listStop = true; }
 
         // ------------------------------------------------------------------ the program
 
@@ -158,7 +166,18 @@ namespace LibraryManager.Stream
             {
                 var output = p.StandardOutput.ReadToEndAsync();
                 p.StandardError.ReadToEndAsync();
-                if (!p.WaitForExit(30000)) { try { p.Kill(); } catch (InvalidOperationException) { } error = "Moonlight did not answer"; return null; }
+                _listStop = false;
+                for (var i = 0; i < 300 && !_listStop && !p.WaitForExit(100); i++) { }
+                if (!p.HasExited)
+                {
+                    // It waits for every cover picture, and the PC can take very long over one. What it got so far is kept
+                    try { p.Kill(); } catch (InvalidOperationException) { }
+                    Log.Write("list not finished, using the saved one");
+                    var saved = Saved(host, artFolder);
+                    if (saved.Count == 0) error = "Moonlight did not answer";
+                    return saved.Count == 0 ? null : saved;
+                }
+                p.WaitForExit();
                 text = output.Wait(3000) ? output.Result : "";
                 if (p.ExitCode != 0) { error = "Moonlight could not read the games"; Log.Write("list failed, code " + p.ExitCode); return null; }
             }
@@ -175,7 +194,32 @@ namespace LibraryManager.Stream
                 if (name.Length == 0 || name.Contains("\"") || name.EndsWith("\\", StringComparison.Ordinal)) continue;   // cannot be passed on safely
                 games.Add(new Game { Id = id, Name = name, Hdr = f[2] == "true", Tool = Tools.Contains(name, StringComparer.OrdinalIgnoreCase), Art = Thumbnail(f[6], id, artFolder) });
             }
-            return games.OrderBy(g => g.Tool).ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            return Sorted(games);
+        }
+
+        private static List<Game> Sorted(List<Game> games)
+        {
+            return games.Where(g => !Extras.Contains(g.Name, StringComparer.OrdinalIgnoreCase)).OrderBy(g => g.Tool).ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+
+        /// <summary>The games as Moonlight itself remembers them, with the pictures it has. Takes no time and starts nothing.</summary>
+        public static List<Game> Saved(string host, string artFolder)
+        {
+            var games = new List<Game>();
+            var pictures = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Moonlight Game Streaming Project\Moonlight\cache\boxart", host);
+            using (var hosts = Registry.CurrentUser.OpenSubKey(RegistryPath + @"\hosts"))
+                if (hosts != null) foreach (var n in hosts.GetSubKeyNames())
+                    using (var apps = hosts.OpenSubKey(n + @"\apps"))
+                    using (var h = hosts.OpenSubKey(n))
+                        if (apps != null && string.Equals(h.GetValue("uuid") as string, host, StringComparison.OrdinalIgnoreCase)) foreach (var a in apps.GetSubKeyNames())
+                            using (var k = apps.OpenSubKey(a))
+                            {
+                                var name = k.GetValue("name") as string;
+                                long id;
+                                if (string.IsNullOrEmpty(name) || name.Contains("\"") || name.EndsWith("\\", StringComparison.Ordinal) || !long.TryParse(Convert.ToString(k.GetValue("id")), out id) || Flag(k, "hidden")) continue;
+                                games.Add(new Game { Id = id, Name = name, Hdr = Flag(k, "hdr"), Tool = Tools.Contains(name, StringComparer.OrdinalIgnoreCase), Art = Thumbnail(new Uri(Path.Combine(pictures, id + ".png")).AbsoluteUri, id, artFolder) });
+                            }
+            return Sorted(games);
         }
 
         private static List<string> Fields(string line)
