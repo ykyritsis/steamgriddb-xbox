@@ -18,7 +18,7 @@
         </Storyboard>
 
         <DataTemplate x:Key="GameRow" x:DataType="local:StreamGame">
-            <Grid Margin="0,0,0,6" Padding="8" Background="{StaticResource Row}" CornerRadius="8" ColumnSpacing="8" XYFocusKeyboardNavigation="Enabled">
+            <Grid Margin="0,0,0,6" Padding="8" Background="{StaticResource Row}" CornerRadius="8" ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -65,7 +65,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <Grid XYFocusKeyboardNavigation="Enabled">
+            <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="72" />
@@ -143,7 +143,7 @@
                     <Ellipse x:Name="NowDot" Width="7" Height="7" VerticalAlignment="Center" Fill="{StaticResource Accent}" />
                     <TextBlock x:Name="NowState" Foreground="{StaticResource Soft}" Style="{StaticResource Small}" AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
-                <StackPanel Margin="0,5,0,0" Orientation="Horizontal" XYFocusKeyboardNavigation="Enabled">
+                <StackPanel Margin="0,5,0,0" Orientation="Horizontal">
                     <Button x:Name="ResumeButton" Height="34" Margin="0,0,8,0" Click="Resume_Click" Content="Resume" Style="{StaticResource GreenButton}" />
                     <Button x:Name="ApplyButton" Height="34" Margin="0,0,8,0" Click="Apply_Click" Content="Reconnect" Style="{StaticResource GreenButton}" Visibility="Collapsed" />
                     <Button x:Name="EndButton" Height="34" Margin="0,0,8,0" Click="End_Click" Content="End stream" Style="{StaticResource SecondaryButton}" />
@@ -153,10 +153,10 @@
         </Grid>
 
         <!--  Stream quality  -->
-        <Grid x:Name="QualityRow" Grid.Row="2" Margin="0,8,0,0" ColumnSpacing="6" XYFocusKeyboardNavigation="Enabled" />
+        <Grid x:Name="QualityRow" Grid.Row="2" Margin="0,8,0,0" ColumnSpacing="6" />
 
         <!--  Games  -->
-        <Grid x:Name="GamesHeader" Grid.Row="3" Margin="0,14,0,8" ColumnSpacing="8" XYFocusKeyboardNavigation="Enabled">
+        <Grid x:Name="GamesHeader" Grid.Row="3" Margin="0,14,0,8" ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -167,7 +167,7 @@
                 <TextBlock x:Name="GamesCount" VerticalAlignment="Center" Style="{StaticResource Head}" />
                 <ProgressRing x:Name="GamesRing" Width="14" Height="14" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
             </StackPanel>
-            <Button x:Name="AddAllButton" Grid.Column="1" Height="34" Click="AddAll_Click" Style="{StaticResource SecondaryButton}">
+            <Button x:Name="AddAllButton" AutomationProperties.Name="Add all to Xbox app" Grid.Column="1" Height="34" Click="AddAll_Click" Style="{StaticResource SecondaryButton}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Image x:Name="AddAllLogo" Width="16" Height="16" />
                     <TextBlock x:Name="AddAllText" Text="Add all to Xbox app" />
