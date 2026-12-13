@@ -5,7 +5,7 @@
     xmlns:local="using:SteamGridDB.Xbox"
     RequestedTheme="Dark">
 
-    <!--  The widget's frame: three tabs, each a page of its own that is opened the first time it is used  -->
+    <!--  The widget's frame: four tabs, each a page of its own that is opened the first time it is used  -->
     <Grid>
         <Rectangle x:Name="Backdrop" Fill="{StaticResource Surface}" />
         <Grid x:Name="Main">
@@ -27,27 +27,34 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Button x:Name="LibraryTab" Height="38" HorizontalAlignment="Stretch" Padding="4,0" AutomationProperties.Name="Library" Click="Tab_Click" Style="{StaticResource Flat}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon x:Name="LibraryGlyph" FontFamily="Segoe MDL2 Assets" FontSize="15" Glyph="&#xE8F1;" />
-                        <TextBlock Text="Library" />
+                <Button x:Name="LibraryTab" Height="48" HorizontalAlignment="Stretch" Padding="2,0" AutomationProperties.Name="Library" Click="Tab_Click" Style="{StaticResource Flat}">
+                    <StackPanel Spacing="3">
+                        <FontIcon x:Name="LibraryGlyph" FontFamily="Segoe MDL2 Assets" FontSize="16" Glyph="&#xE8F1;" />
+                        <TextBlock HorizontalAlignment="Center" FontSize="12" Text="Library" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="OptiTab" Grid.Column="1" Height="38" HorizontalAlignment="Stretch" Padding="4,0" AutomationProperties.Name="OptiHelper" Click="Tab_Click" Style="{StaticResource Flat}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon x:Name="OptiGlyph" FontFamily="Segoe MDL2 Assets" FontSize="15" Glyph="&#xEC4A;" />
-                        <TextBlock Text="OptiHelper" />
+                <Button x:Name="StreamTab" Grid.Column="1" Height="48" HorizontalAlignment="Stretch" Padding="2,0" AutomationProperties.Name="Streaming" Click="Tab_Click" Style="{StaticResource Flat}">
+                    <StackPanel Spacing="3">
+                        <FontIcon x:Name="StreamGlyph" FontFamily="Segoe MDL2 Assets" FontSize="16" Glyph="&#xE753;" />
+                        <TextBlock HorizontalAlignment="Center" FontSize="12" Text="Streaming" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="TasksTab" Grid.Column="2" Height="38" HorizontalAlignment="Stretch" Padding="4,0" AutomationProperties.Name="Task Manager" Click="Tab_Click" Style="{StaticResource Flat}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon x:Name="TasksGlyph" FontFamily="Segoe MDL2 Assets" FontSize="15" Glyph="&#xE9D9;" />
-                        <TextBlock Text="Task Manager" />
+                <Button x:Name="OptiTab" Grid.Column="2" Height="48" HorizontalAlignment="Stretch" Padding="2,0" AutomationProperties.Name="OptiHelper" Click="Tab_Click" Style="{StaticResource Flat}">
+                    <StackPanel Spacing="3">
+                        <FontIcon x:Name="OptiGlyph" FontFamily="Segoe MDL2 Assets" FontSize="16" Glyph="&#xEC4A;" />
+                        <TextBlock HorizontalAlignment="Center" FontSize="12" Text="OptiHelper" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="HelpButton" Grid.Column="3" Width="34" Height="38" AutomationProperties.Name="Help" Style="{StaticResource IconButton}" ToolTipService.ToolTip="Help">
+                <Button x:Name="TasksTab" Grid.Column="3" Height="48" HorizontalAlignment="Stretch" Padding="2,0" AutomationProperties.Name="Task Manager" Click="Tab_Click" Style="{StaticResource Flat}">
+                    <StackPanel Spacing="3">
+                        <FontIcon x:Name="TasksGlyph" FontFamily="Segoe MDL2 Assets" FontSize="16" Glyph="&#xE9D9;" />
+                        <TextBlock HorizontalAlignment="Center" FontSize="12" Text="Task Manager" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="HelpButton" Grid.Column="4" Width="34" Height="48" AutomationProperties.Name="Help" Style="{StaticResource IconButton}" ToolTipService.ToolTip="Help">
                     <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource Muted}" Glyph="&#xE897;" />
                     <Button.Flyout>
                         <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -96,6 +103,7 @@
                 </Grid>
             </Border>
             <Frame x:Name="LibraryFrame" Grid.Row="3" Visibility="Collapsed" />
+            <Frame x:Name="StreamFrame" Grid.Row="3" Visibility="Collapsed" />
             <Frame x:Name="OptiFrame" Grid.Row="3" Visibility="Collapsed" />
             <Frame x:Name="TasksFrame" Grid.Row="3" Visibility="Collapsed" />
             <!--  What the controller buttons do, only with a controller  -->

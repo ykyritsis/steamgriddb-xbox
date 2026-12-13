@@ -26,7 +26,7 @@ namespace SteamGridDB.Xbox.Services
         private static readonly string[] logs =
         {
             "crash-log.txt", @"Companion\companion.log", @"Companion\companion.log.1", @"Companion\state.json", @"Companion\settings.json",
-            @"Agent\agent.log", @"XboxLibraryHelper\result.txt", "covers.json"
+            @"Agent\agent.log", @"Streaming\streaming.log", @"XboxLibraryHelper\result.txt", "covers.json"
         };
 
         public static async Task<StorageFile> CreateAsync()

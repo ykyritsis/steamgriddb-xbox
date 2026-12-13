@@ -26,7 +26,7 @@ namespace SteamGridDB.Xbox
     }
 
     /// <summary>
-    /// The widget's frame: Library, OptiHelper and Task Manager. A page is created when its tab is first opened and then
+    /// The widget's frame: Library, Streaming, OptiHelper and Task Manager. A page is created when its tab is first opened and then
     /// kept, so switching is instant and nothing runs for a tab that is never used.
     /// </summary>
     public sealed partial class HubPage : Page
@@ -40,6 +40,7 @@ namespace SteamGridDB.Xbox
         }
 
         private readonly HubTab[] tabs;
+        private readonly HubTab streamTab, optiTab;
         private HubTab current;
         private XboxGameBarWidget widget;
 
@@ -49,7 +50,8 @@ namespace SteamGridDB.Xbox
             tabs = new[]
             {
                 new HubTab { Button = LibraryTab, Glyph = LibraryGlyph, Frame = LibraryFrame, Page = typeof(PrimaryWidget) },
-                new HubTab { Button = OptiTab, Glyph = OptiGlyph, Frame = OptiFrame, Page = typeof(OptiPage) },
+                (streamTab = new HubTab { Button = StreamTab, Glyph = StreamGlyph, Frame = StreamFrame, Page = typeof(StreamPage) }),
+                (optiTab = new HubTab { Button = OptiTab, Glyph = OptiGlyph, Frame = OptiFrame, Page = typeof(OptiPage) }),
                 new HubTab { Button = TasksTab, Glyph = TasksGlyph, Frame = TasksFrame, Page = typeof(TasksPage) }
             };
             KeyDown += HubPage_KeyDown;

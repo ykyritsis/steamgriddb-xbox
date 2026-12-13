@@ -1,0 +1,292 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+
+using Microsoft.Win32;
+
+using TaskWidget.Agent;
+
+namespace LibraryManager.Stream
+{
+    /// <summary>
+    /// Everything that has to do with the Moonlight program on this device. It is used through its own command line and
+    /// windows. Its saved certificate and key are never read.
+    /// </summary>
+    internal static class Moonlight
+    {
+        public static string RegistryPath = @"Software\Moonlight Game Streaming Project\Moonlight";
+
+        private static readonly string[] Tools = { "Desktop", "Steam Big Picture", "Remote Input", "Remote Monitor", "Virtual Display", "Virtual Desktop", "Playnite", "Terminate" };
+
+        // ------------------------------------------------------------------ the program
+
+        public static string Find(string last)
+        {
+            foreach (var p in Candidates(last))
+                try { if (!string.IsNullOrEmpty(p) && File.Exists(p)) return p; } catch (ArgumentException) { }
+            return null;
+        }
+
+        private static IEnumerable<string> Candidates(string last)
+        {
+            const string exe = "Moonlight.exe", folder = "Moonlight Game Streaming";
+            yield return last;
+            foreach (var root in new[] { Environment.GetEnvironmentVariable("ProgramW6432"), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs") })
+                if (!string.IsNullOrEmpty(root)) yield return Path.Combine(root, folder, exe);
+
+            // Installed somewhere else
+            foreach (var hive in new[] { Registry.LocalMachine, Registry.CurrentUser })
+                foreach (var key in new[] { @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall" })
+                    using (var list = hive.OpenSubKey(key))
+                        if (list != null) foreach (var name in list.GetSubKeyNames())
+                            using (var app = list.OpenSubKey(name))
+                            {
+                                var title = app == null ? null : app.GetValue("DisplayName") as string;
+                                var place = app == null ? null : app.GetValue("InstallLocation") as string;
+                                if (title != null && title.StartsWith("Moonlight", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(place)) yield return Path.Combine(place.Trim('"'), exe);
+                            }
+
+            // The portable version is found by itself once it has been opened
+            foreach (var p in Process.GetProcessesByName("Moonlight"))
+                using (p) yield return PathOf(p.Id);
+        }
+
+        private static string PathOf(int pid)
+        {
+            var h = Native.OpenProcess(Native.QueryLimited, false, pid);
+            if (h == IntPtr.Zero) return null;
+            try { var sb = new StringBuilder(1024); var n = sb.Capacity; return Native.QueryFullProcessImageName(h, 0, sb, ref n) ? sb.ToString() : null; }
+            finally { Native.CloseHandle(h); }
+        }
+
+        public static string Version(string path)
+        {
+            try
+            {
+                var v = FileVersionInfo.GetVersionInfo(path);
+                return v.FileMajorPart == 0 ? null : v.FileMajorPart + "." + v.FileMinorPart + (v.FileBuildPart > 0 ? "." + v.FileBuildPart : "");
+            }
+            catch (IOException) { return null; }
+        }
+
+        /// <summary>The quality set in Moonlight itself, shown where the player has not chosen another.</summary>
+        public static Quality Own()
+        {
+            using (var k = Registry.CurrentUser.OpenSubKey(RegistryPath))
+            {
+                if (k == null) return new Quality();
+                int w = Number(k, "width"), h = Number(k, "height");
+                return new Quality { Size = w > 0 && h > 0 ? w + "x" + h : null, Fps = Number(k, "fps"), Kbps = Number(k, "bitrate"), Hdr = Flag(k, "hdr") ? "on" : "off", Stats = "off" };
+            }
+        }
+
+        private static int Number(RegistryKey k, string name) { int n; return int.TryParse(Convert.ToString(k.GetValue(name)), out n) ? n : 0; }
+        private static bool Flag(RegistryKey k, string name) { return string.Equals(Convert.ToString(k.GetValue(name)), "true", StringComparison.OrdinalIgnoreCase); }
+
+        // ------------------------------------------------------------------ the PCs it knows
+
+        public static List<Host> Hosts()
+        {
+            var found = new List<Host>();
+            using (var hosts = Registry.CurrentUser.OpenSubKey(RegistryPath + @"\hosts"))
+                if (hosts != null) foreach (var name in hosts.GetSubKeyNames())
+                    using (var k = hosts.OpenSubKey(name))
+                    {
+                        var id = k == null ? null : k.GetValue("uuid") as string;
+                        if (string.IsNullOrEmpty(id) || !id.All(c => char.IsLetterOrDigit(c) || c == '-')) continue;   // it goes on command lines
+                        int order; int.TryParse(name, out order);
+                        var port = Number(k, "localport");
+                        found.Add(new Host
+                        {
+                            Id = id, Name = k.GetValue("hostname") as string ?? "PC", Order = order, Port = port > 0 && port < 65536 ? port : 47989,
+                            Paired = (Convert.ToString(k.GetValue("srvcert")) ?? "").Length > 20,   // only whether there is one
+                            Mac = Mac(k.GetValue("mac") as string),
+                            // The router may have given the PC a new address since: Moonlight keeps the latest, and the name helps too
+                            Addresses = new[] { "localaddress", "manualaddress", "hostname", "remoteaddress" }.Select(n => k.GetValue(n) as string)
+                                .Where(a => !string.IsNullOrEmpty(a) && Uri.CheckHostName(a) != UriHostNameType.Unknown).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()
+                        });
+                    }
+            return found;
+        }
+
+        // Moonlight keeps it as text, one character for every byte
+        private static byte[] Mac(string text)
+        {
+            const string start = "@ByteArray(";
+            if (text == null || !text.StartsWith(start, StringComparison.Ordinal) || !text.EndsWith(")", StringComparison.Ordinal)) return null;
+            var mac = text.Substring(start.Length, text.Length - start.Length - 1);
+            return mac.Length == 6 && mac.All(c => c < 256) && mac.Any(c => c != 0) ? mac.Select(c => (byte)c).ToArray() : null;
+        }
+
+        // ------------------------------------------------------------------ the games on a PC
+
+        /// <summary>Names as Moonlight saved them: what it prints has lost letters that are not in the system's code page.</summary>
+        private static Dictionary<long, string> Names(string host)
+        {
+            var names = new Dictionary<long, string>();
+            using (var hosts = Registry.CurrentUser.OpenSubKey(RegistryPath + @"\hosts"))
+                if (hosts != null) foreach (var n in hosts.GetSubKeyNames())
+                    using (var k = hosts.OpenSubKey(n))
+                        if (k != null && string.Equals(k.GetValue("uuid") as string, host, StringComparison.OrdinalIgnoreCase))
+                            using (var apps = k.OpenSubKey("apps"))
+                                if (apps != null) foreach (var a in apps.GetSubKeyNames())
+                                    using (var app = apps.OpenSubKey(a))
+                                    {
+                                        long id;
+                                        var name = app == null ? null : app.GetValue("name") as string;
+                                        if (name != null && long.TryParse(Convert.ToString(app.GetValue("id")), out id)) names[id] = name;
+                                    }
+            return names;
+        }
+
+        /// <summary>Asks Moonlight for the PC's games. Takes a few seconds; nothing is shown on screen.</summary>
+        public static List<Game> List(string exe, string host, string artFolder, out string error)
+        {
+            error = null;
+            var start = new ProcessStartInfo(exe, "list " + host + " --csv") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.Default };
+            string text;
+            using (var p = Process.Start(start))
+            {
+                var output = p.StandardOutput.ReadToEndAsync();
+                p.StandardError.ReadToEndAsync();
+                if (!p.WaitForExit(30000)) { try { p.Kill(); } catch (InvalidOperationException) { } error = "Moonlight did not answer"; return null; }
+                text = output.Wait(3000) ? output.Result : "";
+                if (p.ExitCode != 0) { error = "Moonlight could not read the games"; Log.Write("list failed, code " + p.ExitCode); return null; }
+            }
+
+            var names = Names(host);
+            var games = new List<Game>();
+            foreach (var line in text.Split('\n').Skip(1))
+            {
+                var f = Fields(line.Trim());
+                long id;
+                if (f.Count < 7 || !long.TryParse(f[1], out id) || f[4] == "true") continue;   // hidden in Moonlight
+                string name;
+                if (!names.TryGetValue(id, out name)) name = f[0];
+                if (name.Length == 0 || name.Contains("\"") || name.EndsWith("\\", StringComparison.Ordinal)) continue;   // cannot be passed on safely
+                games.Add(new Game { Id = id, Name = name, Hdr = f[2] == "true", Tool = Tools.Contains(name, StringComparer.OrdinalIgnoreCase), Art = Thumbnail(f[6], id, artFolder) });
+            }
+            return games.OrderBy(g => g.Tool).ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+
+        private static List<string> Fields(string line)
+        {
+            var fields = new List<string>();
+            var field = new StringBuilder();
+            var quoted = false;
+            foreach (var c in line)
+            {
+                if (c == '"') quoted = !quoted;
+                else if (c == ',' && !quoted) { fields.Add(field.ToString()); field.Clear(); }
+                else field.Append(c);
+            }
+            fields.Add(field.ToString());
+            return fields;
+        }
+
+        /// <summary>Moonlight's pictures are about a megabyte each; the tab needs them small.</summary>
+        private static string Thumbnail(string url, long id, string folder)
+        {
+            Uri uri;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out uri) || uri.Scheme != "file" || uri.IsUnc) return null;
+            try
+            {
+                var source = new FileInfo(uri.LocalPath);
+                if (!source.Exists || source.Length > 20000000) return null;
+                var name = id + "-" + source.LastWriteTimeUtc.Ticks.ToString("x") + ".jpg";
+                var target = Path.Combine(folder, name);
+                if (File.Exists(target)) return name;
+                Directory.CreateDirectory(folder);
+                foreach (var old in Directory.GetFiles(folder, id + "-*.jpg")) try { File.Delete(old); } catch (IOException) { }
+                using (var image = Image.FromFile(source.FullName))
+                using (var small = new Bitmap(240, 320))
+                using (var g = Graphics.FromImage(small))
+                {
+                    var scale = Math.Max(240.0 / image.Width, 320.0 / image.Height);
+                    float w = (float)(image.Width * scale), h = (float)(image.Height * scale);
+                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                    g.Clear(Color.FromArgb(0x23, 0x24, 0x28));
+                    g.DrawImage(image, (240 - w) / 2, (320 - h) / 2, w, h);
+                    small.Save(target, ImageFormat.Jpeg);
+                }
+                return name;
+            }
+            catch (Exception ex) when (ex is IOException || ex is OutOfMemoryException || ex is ExternalException || ex is UnauthorizedAccessException) { return null; }
+        }
+
+        // ------------------------------------------------------------------ the stream
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr h, StringBuilder s, int max);
+        [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+        [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr h);
+        [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+
+        /// <summary>The window Moonlight draws the stream in, whoever started it. Its other windows are of another kind.</summary>
+        public static IntPtr StreamWindow()
+        {
+            var ids = new HashSet<int>();
+            foreach (var p in Process.GetProcessesByName("Moonlight")) using (p) ids.Add(p.Id);
+            if (ids.Count == 0) return IntPtr.Zero;
+            var found = IntPtr.Zero;
+            Native.EnumWindows((h, l) =>
+            {
+                int pid;
+                Native.GetWindowThreadProcessId(h, out pid);
+                if (!ids.Contains(pid) || !Native.IsWindowVisible(h)) return true;
+                var sb = new StringBuilder(64);
+                GetClassName(h, sb, 64);
+                if (sb.ToString() != "SDL_app") return true;
+                found = h;
+                return false;
+            }, IntPtr.Zero);
+            return found;
+        }
+
+        /// <summary>Ends the stream the way closing its window does. The game stays open on the PC.</summary>
+        public static bool End()
+        {
+            var w = StreamWindow();
+            if (w == IntPtr.Zero) return true;
+            PostMessage(w, 0x10, IntPtr.Zero, IntPtr.Zero);
+            for (var i = 0; i < 60; i++)
+            {
+                Thread.Sleep(100);
+                if (StreamWindow() == IntPtr.Zero) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Closes the game on the PC with Moonlight's own command. Null when that worked.</summary>
+        public static string Quit(string exe, string host)
+        {
+            using (var p = Process.Start(new ProcessStartInfo(exe, "quit " + host) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Minimized }))
+            {
+                if (p == null) return "Moonlight did not start";
+                if (p.WaitForExit(25000)) return p.ExitCode == 0 ? null : "The PC did not close the game";
+                try { p.Kill(); } catch (InvalidOperationException) { }
+                return "The PC did not close the game";
+            }
+        }
+
+        /// <summary>Game Bar is in front when the widget starts a stream, so the stream has to be brought forward.</summary>
+        public static void BringForward()
+        {
+            var w = StreamWindow();
+            if (w == IntPtr.Zero || GetForegroundWindow() == w) return;
+            // F24: Windows only lets the program with the last key press do this
+            keybd_event(0x87, 0, 0, UIntPtr.Zero);
+            keybd_event(0x87, 0, 2, UIntPtr.Zero);
+            SetForegroundWindow(w);
+        }
+    }
+}

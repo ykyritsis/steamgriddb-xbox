@@ -42,7 +42,7 @@ namespace SteamGridDB.Xbox
         }
 
         /// <summary>
-        /// Opens OptiHelper when a game is running and Library otherwise. OptiHelper's helper is what notices games, so
+        /// Opens Streaming during a stream, OptiHelper when a game is running and Library otherwise. OptiHelper's helper is what notices games, so
         /// people who never opened that tab always get Library.
         /// </summary>
         private async Task OpenFirstTabAsync()
@@ -50,7 +50,7 @@ namespace SteamGridDB.Xbox
             JsonObject state = CompanionLink.WasUsed ? CompanionLink.ReadState() : null;
 
             shownGame = RunningGame(state);
-            Open(tabs[shownGame.Length > 0 ? 1 : 0]);
+            Open(StreamLink.IsStreaming ? streamTab : shownGame.Length > 0 ? optiTab : tabs[0]);
 
             if (!CompanionLink.WasUsed || CompanionLink.IsAlive(state))
             {
@@ -90,16 +90,36 @@ namespace SteamGridDB.Xbox
                 return;
             }
 
-            Open(tabs[1]);
+            Open(optiTab);
             (OptiFrame.Content as OptiPage)?.ShowRunningGame();
+        }
+
+        private bool streamShown;
+
+        /// <summary>Opens on the stream's controls the first time the widget is opened during a stream.</summary>
+        private void OpenForStream()
+        {
+            bool streaming = StreamLink.IsStreaming;
+
+            if (streaming && !streamShown && SetupLayer.Visibility != Visibility.Visible && (LibraryFrame.Content as PrimaryWidget)?.IsInTheMiddle != true &&
+                VisualTreeHelper.GetOpenPopups(Window.Current).Count == 0)
+            {
+                Open(streamTab);
+            }
+
+            streamShown = streaming;
         }
 
         private async void Widget_VisibleChanged(Microsoft.Gaming.XboxGameBar.XboxGameBarWidget sender, object args)
         {
             await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
             {
+                // Nothing on the Streaming tab is worth a running helper while nobody looks
+                (current?.Frame.Content as StreamPage)?.SetActive(sender.Visible);
+
                 if (sender.Visible)
                 {
+                    OpenForStream();
                     OpenForNewGame();
                 }
                 else
@@ -263,7 +283,7 @@ namespace SteamGridDB.Xbox
             }
         }
 
-        private async Task<ContentDialogResult> ShowDialogAsync(string title, object content, string primary, string close, string secondary = "")
+        internal async Task<ContentDialogResult> ShowDialogAsync(string title, object content, string primary, string close, string secondary = "")
         {
             ContentDialog dialog = new ContentDialog
             {
@@ -296,7 +316,18 @@ namespace SteamGridDB.Xbox
 
         private void WatchControllers()
         {
-            EventHandler<Gamepad> changed = async (s, e) => await Dispatcher.RunAsync(CoreDispatcherPriority.Low, ShowHints);
+            CoreDispatcher dispatcher = Dispatcher;
+            EventHandler<Gamepad> changed = async (s, e) =>
+            {
+                try
+                {
+                    await dispatcher.RunAsync(CoreDispatcherPriority.Low, ShowHints);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine(ex.ToString());   // the widget's window closed at that moment
+                }
+            };
 
             Gamepad.GamepadAdded += changed;
             Gamepad.GamepadRemoved += changed;

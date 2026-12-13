@@ -115,6 +115,10 @@
     <Compile Include="OptiPage.xaml.cs">
       <DependentUpon>OptiPage.xaml</DependentUpon>
     </Compile>
+    <Compile Include="StreamPage.xaml.cs">
+      <DependentUpon>StreamPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Services\StreamLink.cs" />
     <Compile Include="TasksPage.xaml.cs">
       <DependentUpon>TasksPage.xaml</DependentUpon>
     </Compile>
@@ -230,6 +234,7 @@
     <Content Include="Assets\Icons\icon.targetsize-256.png" />
     <Content Include="Assets\Icons\icon.targetsize-32.png" />
     <Content Include="Assets\Icons\icon.targetsize-44.png" />
+    <Content Include="Assets\CloudBadge.png" />
     <Content Include="Assets\LargeTile.scale-100.png" />
     <Content Include="Assets\LargeTile.scale-125.png" />
     <Content Include="Assets\LargeTile.scale-150.png" />
@@ -293,6 +298,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="OptiPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="StreamPage.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

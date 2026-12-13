@@ -65,7 +65,7 @@ namespace OptiHelper.Companion
             "handler|bugsplat|dotnet|vcredist|directx|physx|ue4prereq|ue5prereq|benchmark|server|editor|tool", RegexOptions.IgnoreCase);
 
         private static readonly HashSet<string> NotGames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        { "Steamworks Common Redistributables", "Lossless Scaling", "SteamVR", "Steam Linux Runtime", "Proton Experimental", "Wallpaper Engine" };
+        { "Moonlight", "StreamPlay", "Steamworks Common Redistributables", "Lossless Scaling", "SteamVR", "Steam Linux Runtime", "Proton Experimental", "Wallpaper Engine" };
 
         /// <summary>Scans everything (slow: run it off the main loop).</summary>
         public static List<LibraryGame> Scan(OptiScaler opti)

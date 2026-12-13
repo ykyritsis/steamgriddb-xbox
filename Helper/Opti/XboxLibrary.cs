@@ -115,7 +115,7 @@ namespace OptiHelper.Companion
             if (!File.Exists(exe)) return null;
             // steam.exe, explorer.exe and the like start something else: that game is found through its own launcher
             if (exe.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows), StringComparison.OrdinalIgnoreCase)) return null;
-            return Regex.IsMatch(Path.GetFileNameWithoutExtension(name), "^(steam|EpicGamesLauncher|EALauncher|EADesktop|upc|UbisoftConnect|Battle\\.net|GalaxyClient|recomplauncher|Playnite.*)$", RegexOptions.IgnoreCase) ? null : exe;
+            return Regex.IsMatch(Path.GetFileNameWithoutExtension(name), "^(steam|EpicGamesLauncher|EALauncher|EADesktop|upc|UbisoftConnect|Battle\\.net|GalaxyClient|recomplauncher|Playnite.*|StreamPlay)$", RegexOptions.IgnoreCase) ? null : exe;
         }
 
         /// <summary>The added game a program belongs to, or null.</summary>

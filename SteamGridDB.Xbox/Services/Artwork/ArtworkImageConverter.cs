@@ -23,6 +23,57 @@ namespace SteamGridDB.Xbox.Services.Artwork
         // much larger, so small images are scaled up to at least this size
         public const uint MinimumSize = 512;
 
+        /// <summary>Draws a badge over the top right of a square cover. Both are PNGs, the badge with transparency.</summary>
+        public static async Task<IBuffer> AddBadgeAsync(IBuffer cover, IBuffer badge)
+        {
+            using (var coverStream = new InMemoryRandomAccessStream())
+            using (var badgeStream = new InMemoryRandomAccessStream())
+            using (var output = new InMemoryRandomAccessStream())
+            {
+                await coverStream.WriteAsync(cover);
+                await badgeStream.WriteAsync(badge);
+                coverStream.Seek(0);
+                badgeStream.Seek(0);
+
+                BitmapDecoder decoder = await BitmapDecoder.CreateAsync(coverStream);
+                uint width = decoder.PixelWidth, height = decoder.PixelHeight, side = Math.Min(width, height) / 5, gap = side / 5;
+                byte[] pixels = await GetPixelsAsync(decoder, width, height);
+                byte[] mark = await GetPixelsAsync(await BitmapDecoder.CreateAsync(badgeStream), side, side);
+
+                for (uint y = 0; y < side; y++)
+                {
+                    for (uint x = 0; x < side; x++)
+                    {
+                        uint from = (y * side + x) * 4, to = ((y + gap) * width + width - side - gap + x) * 4;
+                        int alpha = mark[from + 3];
+
+                        for (uint c = 0; c < 3; c++)
+                        {
+                            pixels[to + c] = (byte)((mark[from + c] * alpha + pixels[to + c] * (255 - alpha)) / 255);
+                        }
+
+                        pixels[to + 3] = (byte)Math.Max(pixels[to + 3], alpha);
+                    }
+                }
+
+                BitmapEncoder encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, output);
+                encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Straight, width, height, 96, 96, pixels);
+                await encoder.FlushAsync();
+
+                var buffer = new Windows.Storage.Streams.Buffer((uint)output.Size);
+                output.Seek(0);
+
+                return await output.ReadAsync(buffer, (uint)output.Size, InputStreamOptions.None);
+            }
+        }
+
+        private static async Task<byte[]> GetPixelsAsync(BitmapDecoder decoder, uint width, uint height)
+        {
+            var size = new BitmapTransform { ScaledWidth = width, ScaledHeight = height, InterpolationMode = BitmapInterpolationMode.Fant };
+
+            return (await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Straight, size, ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage)).DetachPixelData();
+        }
+
         /// <param name="source">Raw downloaded image bytes.</param>
         /// <param name="asJpeg">Encode as JPEG instead of PNG (for target files with a .jpg extension).</param>
         /// <param name="maxSize">Maximum width/height of the output.</param>

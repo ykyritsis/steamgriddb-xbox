@@ -306,8 +306,11 @@ namespace SteamGridDB.Xbox
             List<string> folders = store.Folders.ToList();
             bool includeLaunchers = store.IncludeLaunchers;
             List<ScannedGame> launcherGames = includeLaunchers ? await GetSteamGamesAsync() : new List<ScannedGame>();
-            List<CustomGameEntry> customGames = await CustomLibraryWriter.GetEntriesAsync();
-            List<string> listedTitles = host.ListedTitles;
+            List<CustomGameEntry> allCustomGames = await CustomLibraryWriter.GetEntriesAsync();
+            // Streamed games belong to the Streaming tab. One does not count as having the game installed
+            List<CustomGameEntry> customGames = allCustomGames.Where(g => !Services.StreamLink.IsStreamed(g)).ToList();
+            List<string> streamed = allCustomGames.Where(Services.StreamLink.IsStreamed).Select(g => g.Title).ToList();
+            List<string> listedTitles = host.ListedTitles.Where(t => !streamed.Contains(t)).ToList();
             ScanResult scan = null;
 
             await Task.Run(() =>
