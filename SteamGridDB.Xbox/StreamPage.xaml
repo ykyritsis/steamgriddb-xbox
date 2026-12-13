@@ -178,9 +178,9 @@
             </Button>
         </Grid>
 
-        <ScrollViewer x:Name="GamesView" Grid.Row="4" Margin="0,0,-14,0" Padding="0,0,14,0" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="GamesView" IsTabStop="False" Grid.Row="4" Margin="0,0,-14,0" Padding="0,0,14,0" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel>
-                <ItemsControl x:Name="Games" ItemTemplate="{StaticResource GameRow}" />
+                <ItemsControl x:Name="Games" IsTabStop="False" ItemTemplate="{StaticResource GameRow}" />
                 <TextBlock x:Name="MissingText" Margin="8,8,8,14" Style="{StaticResource Head}" TextWrapping="Wrap" />
             </StackPanel>
         </ScrollViewer>
