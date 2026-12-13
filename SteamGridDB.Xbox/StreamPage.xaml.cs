@@ -48,7 +48,7 @@ namespace SteamGridDB.Xbox
         public bool Added { get => added; set => Set(ref added, value); }
         public bool Open { get => open; set => Set(ref open, value); }
 
-        public string About => open ? "Open on the PC" : IsDesktop ? "Your whole PC, for games not listed here" : string.Empty;
+        public string About => open ? "Open on the PC" : IsDesktop ? "For games not in the list" : string.Empty;
         public SolidColorBrush AboutColor => Palette.Get(open ? "Accent" : "Muted");
         public Visibility AboutShown => About.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         public string KeepText => added ? "In Xbox app" : "Add to Xbox app";
@@ -653,7 +653,8 @@ namespace SteamGridDB.Xbox
 
                 ImageSource xbox = AddAllLogo.Source;
 
-                foreach (JsonObject g in games)
+                // The desktop first: below a long list nobody would find it
+                foreach (JsonObject g in games.OrderByDescending(g => AgentLink.Str(g, "name") == "Desktop"))
                 {
                     string art = AgentLink.Str(g, "art");
 
