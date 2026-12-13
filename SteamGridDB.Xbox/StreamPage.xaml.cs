@@ -82,7 +82,7 @@ namespace SteamGridDB.Xbox
         private readonly Dictionary<string, string> names = new Dictionary<string, string>();
 
         private JsonObject state;
-        private string lastText, listKey, flowing, host, link, attention;
+        private string lastText, listKey, host, link, attention;
         private DateTime pinged = DateTime.MinValue, since = DateTime.MinValue, noteUntil = DateTime.MinValue, sureUntil = DateTime.MinValue;
         private long lastNote = -1, nowArtFor = -1;
         private List<CustomGameEntry> added = new List<CustomGameEntry>();
@@ -93,6 +93,10 @@ namespace SteamGridDB.Xbox
         public StreamPage()
         {
             InitializeComponent();
+            TopCard.LeftButton.Click += Client_Click;
+            TopCard.RightButton.Click += Pc_Click;
+            TopCard.AttentionButton.Click += Attention_Click;
+            TopCard.RightLogo.Source = new BitmapImage(new Uri("ms-appx:///Assets/Sunshine.png"));
             Games.ItemsSource = tiles;
             MakeQuality();
             ShowClient(null);
@@ -115,7 +119,7 @@ namespace SteamGridDB.Xbox
             if (!active)
             {
                 timer.Stop();
-                ShowFlow(false);
+                TopCard.Show(LinkLook.Idle);
 
                 return;
             }
@@ -202,30 +206,30 @@ namespace SteamGridDB.Xbox
         {
             bool found = AgentLink.Bool(client, "found");
 
-            ClientName.Text = "Moonlight";
-            ClientState.Text = client == null ? "Looking" : found ? AgentLink.Str(client, "version") is string v ? "Found, version " + v : "Found" : "Not on this device";
-            ClientDot.Fill = Palette.Get(client == null ? "Outline" : found ? "Accent" : "Amber");
-            ClientLogo.Opacity = found ? 1 : 0.4;
-            SetLogo(ClientLogo, AgentLink.Str(client, "logo"));
-            ClientGlyph.Visibility = ClientLogo.Source == null ? Visibility.Visible : Visibility.Collapsed;
-            ClientGlyph.Foreground = Palette.Get(found ? "White" : "Muted");
-            Windows.UI.Xaml.Automation.AutomationProperties.SetName(ClientButton, "Moonlight, " + ClientState.Text);
+            TopCard.LeftName.Text = "Moonlight";
+            TopCard.LeftState.Text = client == null ? "Looking" : found ? AgentLink.Str(client, "version") is string v ? "Found, version " + v : "Found" : "Not on this device";
+            TopCard.LeftDot.Fill = Palette.Get(client == null ? "Outline" : found ? "Accent" : "Amber");
+            TopCard.LeftLogo.Opacity = found ? 1 : 0.4;
+            SetLogo(TopCard.LeftLogo, AgentLink.Str(client, "logo"));
+            TopCard.LeftGlyph.Visibility = TopCard.LeftLogo.Source == null ? Visibility.Visible : Visibility.Collapsed;
+            TopCard.LeftGlyph.Foreground = Palette.Get(found ? "White" : "Muted");
+            Windows.UI.Xaml.Automation.AutomationProperties.SetName(TopCard.LeftButton, "Moonlight, " + TopCard.LeftState.Text);
         }
 
         private void ShowPc(JsonObject pc)
         {
             bool online = link == "online";
 
-            PcName.Text = AgentLink.Str(pc, "name") ?? "Your PC";
-            PcState.Text = state == null || link == "checking" ? "Looking" : online ? (AgentLink.Str(pc, "kind") ?? "Sunshine") + " is ready" : link == "waking" ? "Waking" : link == "offline" ? "Off or asleep" : "Not added yet";
-            PcDot.Fill = Palette.Get(online ? "Accent" : state == null || link == "checking" ? "Outline" : "Amber");
+            TopCard.RightName.Text = AgentLink.Str(pc, "name") ?? "Your PC";
+            TopCard.RightState.Text = state == null || link == "checking" ? "Looking" : online ? (AgentLink.Str(pc, "kind") ?? "Sunshine") + " is ready" : link == "waking" ? "Waking" : link == "offline" ? "Off or asleep" : "Not added yet";
+            TopCard.RightDot.Fill = Palette.Get(online ? "Accent" : state == null || link == "checking" ? "Outline" : "Amber");
             // Sunshine's logo is also Vibeshine's; Apollo has its own
             string kind = AgentLink.Str(pc, "kind");
-            PcLogo.Visibility = pc != null && kind != "Apollo" ? Visibility.Visible : Visibility.Collapsed;
-            PcLogo.Opacity = online ? 1 : 0.4;
-            PcGlyph.Visibility = PcLogo.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
-            PcGlyph.Foreground = Palette.Get(online ? "White" : "Muted");
-            Windows.UI.Xaml.Automation.AutomationProperties.SetName(PcButton, PcName.Text + ", " + PcState.Text);
+            TopCard.RightLogo.Visibility = pc != null && kind != "Apollo" ? Visibility.Visible : Visibility.Collapsed;
+            TopCard.RightLogo.Opacity = online ? 1 : 0.4;
+            TopCard.RightGlyph.Visibility = TopCard.RightLogo.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            TopCard.RightGlyph.Foreground = Palette.Get(online ? "White" : "Muted");
+            Windows.UI.Xaml.Automation.AutomationProperties.SetName(TopCard.RightButton, TopCard.RightName.Text + ", " + TopCard.RightState.Text);
         }
 
         private static ImageSource Picture(string art, int width) => art == null ? null : new BitmapImage(new Uri("ms-appdata:///local/Streaming/art/" + art)) { DecodePixelWidth = width };
@@ -243,37 +247,12 @@ namespace SteamGridDB.Xbox
         {
             bool ready = link == "online" && AgentLink.Bool(AgentLink.Obj(state, "client"), "found");
 
-            LinkLine.Fill = Palette.Get(ready || streaming ? "Accent" : "Outline");
-            LinkLine.Opacity = streaming ? 0.35 : 1;
-            LinkBreak.Visibility = !ready && !streaming && link != "checking" && link != "waking" ? Visibility.Visible : Visibility.Collapsed;
-            ShowFlow(streaming || link == "waking");
+            TopCard.Show(streaming ? LinkLook.Flowing : ready ? LinkLook.On : link == "waking" ? LinkLook.Trying : link == "checking" ? LinkLook.Idle : LinkLook.Broken);
         }
 
-        private void ShowFlow(bool on)
-        {
-            if (flowing == on.ToString())
-            {
-                return;
-            }
-
-            flowing = on.ToString();
-
-            var flow = (Storyboard)Resources["Flow"];
-
-            if (on)
-            {
-                flow.Begin();
-            }
-            else
-            {
-                flow.Stop();
-            }
-        }
-
-        /// <summary>One thing at a time: the first that stands between the player and a game.</summary>
         private void ShowAttention(JsonObject client, string busy)
         {
-            string pc = PcName.Text;
+            string pc = TopCard.RightName.Text;
             bool canWake = AgentLink.Bool(Pcs().FirstOrDefault(h => AgentLink.Str(h, "id") == host), "wake");
             string text = null, button = null;
 
@@ -303,12 +282,12 @@ namespace SteamGridDB.Xbox
             }
 
             // While a stream is open it proves the rest; the PC may be too busy to answer in time
-            Attention.Visibility = text != null && AgentLink.Obj(state, "stream") == null ? Visibility.Visible : Visibility.Collapsed;
-            AttentionText.Text = text ?? string.Empty;
-            AttentionButton.Content = button;
-            AttentionButton.Visibility = button != null ? Visibility.Visible : Visibility.Collapsed;
-            AttentionRing.IsActive = attention == "waking";
-            AttentionRing.Visibility = attention == "waking" ? Visibility.Visible : Visibility.Collapsed;
+            TopCard.Attention.Visibility = text != null && AgentLink.Obj(state, "stream") == null ? Visibility.Visible : Visibility.Collapsed;
+            TopCard.AttentionText.Text = text ?? string.Empty;
+            TopCard.AttentionButton.Content = button;
+            TopCard.AttentionButton.Visibility = button != null ? Visibility.Visible : Visibility.Collapsed;
+            TopCard.AttentionRing.IsActive = attention == "waking";
+            TopCard.AttentionRing.Visibility = attention == "waking" ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private async void Attention_Click(object sender, RoutedEventArgs e)
@@ -351,13 +330,13 @@ namespace SteamGridDB.Xbox
                     flyout.Hide();
                 };
                 panel.Children.Add(open);
-                flyout.ShowAt(ClientButton);
+                flyout.ShowAt(TopCard.LeftButton);
             }
             else
             {
                 panel.Children.Add(new TextBlock { Text = "Not found yet", FontSize = 15, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
                 panel.Children.Add(Line("Looked in Program Files, the installed apps, and programs that are running now. A portable copy is found once it has been opened."));
-                new Flyout { Content = panel, Placement = FlyoutPlacementMode.Bottom }.ShowAt(ClientButton);
+                new Flyout { Content = panel, Placement = FlyoutPlacementMode.Bottom }.ShowAt(TopCard.LeftButton);
             }
         }
 
@@ -387,7 +366,7 @@ namespace SteamGridDB.Xbox
 
             if (link == "offline" && AgentLink.Bool(pcs.FirstOrDefault(h => AgentLink.Str(h, "id") == host), "wake"))
             {
-                var wake = new MenuFlyoutItem { Text = "Wake " + PcName.Text };
+                var wake = new MenuFlyoutItem { Text = "Wake " + TopCard.RightName.Text };
 
                 wake.Click += (s, a) => StreamLink.Send("wake");
                 menu.Items.Add(wake);
@@ -397,7 +376,7 @@ namespace SteamGridDB.Xbox
 
             other.Click += (s, a) => StreamLink.Send("open");
             menu.Items.Add(other);
-            menu.ShowAt(PcButton);
+            menu.ShowAt(TopCard.RightButton);
         }
 
         // ------------------------------------------------------------------ the game that is open
@@ -420,17 +399,17 @@ namespace SteamGridDB.Xbox
             string name = AgentLink.Str(now, "name") ?? (busy == "starting" ? starting : null);
 
             Now.Visibility = Visibility.Visible;
-            NowName.Text = name == "Desktop" ? PcName.Text + " desktop" : name ?? "A game";
+            NowName.Text = name == "Desktop" ? TopCard.RightName.Text + " desktop" : name ?? "A game";
             openName = name;
             NowDot.Fill = Palette.Get(streaming ? "Accent" : "Amber");
-            NowState.Text = busy == "starting" ? "Connecting to " + PcName.Text
+            NowState.Text = busy == "starting" ? "Connecting to " + TopCard.RightName.Text
                 : busy == "reconnecting" ? "Reconnecting"
                 : busy == "ending" ? "Ending the stream"
-                : busy == "stats" ? "Streaming from " + PcName.Text
-                : busy == "quitting" ? "Closing the game on " + PcName.Text
+                : busy == "stats" ? "Streaming from " + TopCard.RightName.Text
+                : busy == "quitting" ? "Closing the game on " + TopCard.RightName.Text + ". Can take a minute"
                 : streaming && changed ? "Reconnect to use the new quality"
-                : streaming ? "Streaming from " + PcName.Text + Minutes(AgentLink.Num(stream, "since"))
-                : "Still open on " + PcName.Text;
+                : streaming ? "Streaming from " + TopCard.RightName.Text + Minutes(AgentLink.Num(stream, "since"))
+                : "Still open on " + TopCard.RightName.Text;
             ResumeButton.Visibility = !streaming && idle && name != null ? Visibility.Visible : Visibility.Collapsed;
             EndButton.Visibility = streaming && idle ? Visibility.Visible : Visibility.Collapsed;
             ApplyButton.Visibility = streaming && idle && changed ? Visibility.Visible : Visibility.Collapsed;
@@ -666,7 +645,7 @@ namespace SteamGridDB.Xbox
                     {
                         Id = (long)AgentLink.Num(g, "id"),
                         Name = name,
-                        Title = name == "Desktop" ? PcName.Text + " desktop" : name,
+                        Title = name == "Desktop" ? TopCard.RightName.Text + " desktop" : name,
                         IsTool = AgentLink.Bool(g, "tool"),
                         ArtFile = art,
                         Art = name == "Desktop" ? null : Picture(art, 80),
@@ -688,13 +667,13 @@ namespace SteamGridDB.Xbox
             GamesCount.Text = tiles.Count == 0 ? string.Empty : tiles.Count(t => !t.IsTool).ToString();
             RefreshButton.IsEnabled = link == "online" && !listing;
 
-            MissingText.Text = tiles.Count == 0 ? string.Empty : "Game missing? Add it on " + PcName.Text + " in " + (AgentLink.Str(Pcs().FirstOrDefault(h => AgentLink.Str(h, "id") == host), "kind") ?? "Sunshine") + " under Applications, and it shows up here";
+            MissingText.Text = tiles.Count == 0 ? string.Empty : "Game missing? Add it on " + TopCard.RightName.Text + " in " + (AgentLink.Str(Pcs().FirstOrDefault(h => AgentLink.Str(h, "id") == host), "kind") ?? "Sunshine") + " under Applications, and it shows up here";
 
             string problem = AgentLink.Str(state, "listError");
             string nothing = tiles.Count > 0 ? null
-                : listing || link == "online" && problem == null && AgentLink.Num(state, "beat") > 0 && DateTime.UtcNow - since < TimeSpan.FromSeconds(8) ? "Reading the games on " + PcName.Text
-                : link == "online" ? (problem ?? PcName.Text + " offers no games yet") + ". Vibeshine can add your Steam games under Integrations; in Sunshine you add them yourself"
-                : link == "offline" ? "The games on " + PcName.Text + " show up here once it is on"
+                : listing || link == "online" && problem == null && AgentLink.Num(state, "beat") > 0 && DateTime.UtcNow - since < TimeSpan.FromSeconds(8) ? "Reading the games on " + TopCard.RightName.Text
+                : link == "online" ? (problem ?? TopCard.RightName.Text + " offers no games yet") + ". Vibeshine can add your Steam games under Integrations; in Sunshine you add them yourself"
+                : link == "offline" ? "The games on " + TopCard.RightName.Text + " show up here once it is on"
                 : null;
 
             Nothing.Visibility = nothing != null ? Visibility.Visible : Visibility.Collapsed;
@@ -760,7 +739,7 @@ namespace SteamGridDB.Xbox
         }
 
         private List<CustomGameEntry> EntriesOf(StreamGame tile) =>
-            added.Where(e => StreamLink.NameOf(e) == tile.Name && string.Equals(StreamLink.PcOf(e), PcName.Text, StringComparison.OrdinalIgnoreCase)).ToList();
+            added.Where(e => StreamLink.NameOf(e) == tile.Name && string.Equals(StreamLink.PcOf(e), TopCard.RightName.Text, StringComparison.OrdinalIgnoreCase)).ToList();
 
         private void ShowAdded()
         {
@@ -781,7 +760,7 @@ namespace SteamGridDB.Xbox
             List<StreamGame> wanted = tiles.Where(t => !t.IsTool && !t.Added).ToList();
             var text = new TextBlock
             {
-                Text = $"Each game gets a cover with a small cloud on it. Press one in the Xbox app and it plays from {PcName.Text}.\n\nThe Xbox app restarts once to show them.",
+                Text = $"Each game gets a cover with a small cloud on it. Press one in the Xbox app and it plays from {TopCard.RightName.Text}.\n\nThe Xbox app restarts once to show them.",
                 TextWrapping = TextWrapping.Wrap
             };
 
@@ -827,7 +806,7 @@ namespace SteamGridDB.Xbox
 
             try
             {
-                string player = AgentLink.Str(state, "player"), id = host, pc = PcName.Text, key = AppSettings.SteamGridDbApiKey;
+                string player = AgentLink.Str(state, "player"), id = host, pc = TopCard.RightName.Text, key = AppSettings.SteamGridDbApiKey;
                 StorageFolder images = await CustomLibraryWriter.GetImagesFolderAsync();
                 var entries = new CustomGameEntry[wanted.Count];
                 int done = 0;

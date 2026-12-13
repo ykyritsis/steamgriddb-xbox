@@ -118,6 +118,9 @@
     <Compile Include="StreamPage.xaml.cs">
       <DependentUpon>StreamPage.xaml</DependentUpon>
     </Compile>
+    <Compile Include="LinkCard.xaml.cs">
+      <DependentUpon>LinkCard.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Services\StreamLink.cs" />
     <Compile Include="TasksPage.xaml.cs">
       <DependentUpon>TasksPage.xaml</DependentUpon>
@@ -303,6 +306,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="StreamPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="LinkCard.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

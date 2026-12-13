@@ -6,17 +6,6 @@
     RequestedTheme="Dark">
 
     <Page.Resources>
-        <!--  Dots running along the line between the two devices while a stream is open  -->
-        <Storyboard x:Key="Flow" RepeatBehavior="Forever">
-            <DoubleAnimation EnableDependentAnimation="False" Storyboard.TargetName="FlowShift" Storyboard.TargetProperty="X" From="28" To="-28" Duration="0:0:1.2" />
-            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="FlowDots" Storyboard.TargetProperty="Opacity">
-                <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0" />
-                <LinearDoubleKeyFrame KeyTime="0:0:0.3" Value="1" />
-                <LinearDoubleKeyFrame KeyTime="0:0:0.9" Value="1" />
-                <LinearDoubleKeyFrame KeyTime="0:0:1.2" Value="0" />
-            </DoubleAnimationUsingKeyFrames>
-        </Storyboard>
-
         <DataTemplate x:Key="GameRow" x:DataType="local:StreamGame">
             <Grid Margin="0,0,0,6" Padding="8" Background="{StaticResource Row}" CornerRadius="8" ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
@@ -60,70 +49,7 @@
         </Grid.RowDefinitions>
 
         <!--  This device, the PC, and the line between them  -->
-        <Grid Padding="4" Background="{StaticResource Card}" CornerRadius="10">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="72" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Button x:Name="ClientButton" Height="88" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,0" Click="Client_Click" Style="{StaticResource Flat}">
-                    <StackPanel Spacing="2">
-                        <Grid Height="30" Margin="0,0,0,4">
-                            <FontIcon x:Name="ClientGlyph" FontFamily="Segoe MDL2 Assets" FontSize="24" Glyph="&#xE7FC;" />
-                            <Image x:Name="ClientLogo" Width="30" Height="30" />
-                        </Grid>
-                        <TextBlock x:Name="ClientName" HorizontalAlignment="Center" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="6">
-                            <Ellipse x:Name="ClientDot" Width="7" Height="7" VerticalAlignment="Center" />
-                            <TextBlock x:Name="ClientState" Style="{StaticResource Small}" />
-                        </StackPanel>
-                    </StackPanel>
-                </Button>
-                <Grid Grid.Column="1" Height="20" VerticalAlignment="Center" Margin="0,0,0,18">
-                    <Rectangle x:Name="LinkLine" Height="2" VerticalAlignment="Center" RadiusX="1" RadiusY="1" />
-                    <StackPanel x:Name="FlowDots" HorizontalAlignment="Center" VerticalAlignment="Center" Orientation="Horizontal" Spacing="5" Opacity="0">
-                        <StackPanel.RenderTransform>
-                            <TranslateTransform x:Name="FlowShift" />
-                        </StackPanel.RenderTransform>
-                        <Ellipse Width="6" Height="6" Fill="{StaticResource Accent}" />
-                        <Ellipse Width="6" Height="6" Fill="{StaticResource Accent}" />
-                        <Ellipse Width="6" Height="6" Fill="{StaticResource Accent}" />
-                    </StackPanel>
-                    <Border x:Name="LinkBreak" Width="24" Height="20" HorizontalAlignment="Center" Background="{StaticResource Card}">
-                        <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{StaticResource Amber}" Glyph="&#xE711;" />
-                    </Border>
-                </Grid>
-                <Button x:Name="PcButton" Grid.Column="2" Height="88" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,0" Click="Pc_Click" Style="{StaticResource Flat}">
-                    <StackPanel Spacing="2">
-                        <Grid Height="30" Margin="0,0,0,4">
-                            <FontIcon x:Name="PcGlyph" FontFamily="Segoe MDL2 Assets" FontSize="24" Glyph="&#xE977;" />
-                            <Image x:Name="PcLogo" Width="30" Height="30" Source="ms-appx:///Assets/Sunshine.png" Visibility="Collapsed" />
-                        </Grid>
-                        <TextBlock x:Name="PcName" HorizontalAlignment="Center" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="6">
-                            <Ellipse x:Name="PcDot" Width="7" Height="7" VerticalAlignment="Center" />
-                            <TextBlock x:Name="PcState" Style="{StaticResource Small}" />
-                        </StackPanel>
-                    </StackPanel>
-                </Button>
-            </Grid>
-            <!--  What is missing, with the one button that helps  -->
-            <Grid x:Name="Attention" Grid.Row="1" Margin="4,2,4,4" Padding="12,8,8,8" Background="{StaticResource Row}" CornerRadius="8" Visibility="Collapsed">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <ProgressRing x:Name="AttentionRing" Width="16" Height="16" Margin="0,0,10,0" Foreground="{StaticResource Accent}" VerticalAlignment="Center" Visibility="Collapsed" />
-                <TextBlock x:Name="AttentionText" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" FontSize="13" Foreground="{StaticResource Soft}" TextWrapping="Wrap" />
-                <Button x:Name="AttentionButton" Grid.Column="2" Height="34" Margin="10,0,0,0" Click="Attention_Click" Style="{StaticResource GreenButton}" />
-            </Grid>
-        </Grid>
+        <local:LinkCard x:Name="TopCard" />
 
         <!--  The game being streamed, or left open on the PC  -->
         <Grid x:Name="Now" Grid.Row="1" Margin="0,8,0,0" Padding="10" Background="{StaticResource AccentRow}" CornerRadius="10" ColumnSpacing="12" Visibility="Collapsed">
@@ -163,7 +89,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <TextBlock x:Name="GamesTitle" FontSize="15" FontWeight="SemiBold" Text="On your PC" />
+                <TextBlock x:Name="GamesTitle" Style="{StaticResource Title}" Text="On your PC" />
                 <TextBlock x:Name="GamesCount" VerticalAlignment="Center" Style="{StaticResource Head}" />
                 <ProgressRing x:Name="GamesRing" Width="14" Height="14" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
             </StackPanel>

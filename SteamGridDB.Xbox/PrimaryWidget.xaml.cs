@@ -128,12 +128,53 @@ namespace SteamGridDB.Xbox
             {
                 busy = value;
 
-                // Thin progress bar above the status text while anything is loading or being applied
-                if (BusyBar != null)
-                {
-                    BusyBar.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
-                }
+                ShowNote();
+                ShowCard();
             }
+        }
+
+        // Results and progress show in a bar at the bottom and leave again by themselves
+        private readonly DispatcherTimer noteTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+
+        private void StartNotes()
+        {
+            StatusText.RegisterPropertyChangedCallback(TextBlock.TextProperty, (s, p) => ShowNote());
+            noteTimer.Tick += (s, e) =>
+            {
+                noteTimer.Stop();
+                NoteBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+            };
+            TopCard.ShowOnly();
+            ShowCard();
+        }
+
+        private void ShowNote()
+        {
+            NoteRing.IsActive = busy;
+            NoteRing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+            NoteBar.Visibility = string.IsNullOrEmpty(StatusText.Text) ? Visibility.Collapsed : Visibility.Visible;
+            noteTimer.Stop();
+            noteTimer.Start();
+        }
+
+        private Windows.UI.Xaml.Media.Imaging.BitmapImage xboxLogo;
+
+        /// <summary>The card at the top: how many games there are, and whether the Xbox app shows them as they are now.</summary>
+        private void ShowCard()
+        {
+            int games = GameEntries.Count(g => g.Platform != GamePlatform.App);
+            int bare = GameEntries.Count(g => g.Platform != GamePlatform.App && g.PlaceholderVisibility == Visibility.Visible);
+
+            if (xboxLogo == null)
+            {
+                xboxLogo = StreamLink.XboxLogo();
+            }
+
+            TopCard.SetLeft("Your games", games == 0 && busy ? "Looking" : bare > 0 ? $"{bare} without a cover" : games == 0 ? "None yet" : $"{games} with a cover",
+                games == 0 ? "Outline" : bare > 0 ? "Amber" : "Accent", null, "\uE8F1");
+            TopCard.SetRight("Xbox app", artworkChangedSinceXboxRestart ? "Refresh to show changes" : games == 0 && busy ? "Looking" : "Up to date",
+                artworkChangedSinceXboxRestart ? "Amber" : games == 0 ? "Outline" : "Accent", xboxLogo, "\uE990");
+            TopCard.Show(busy ? LinkLook.Trying : artworkChangedSinceXboxRestart ? LinkLook.Waiting : games == 0 ? LinkLook.Idle : LinkLook.On);
         }
 
         // Incremented every time the artwork panel opens or closes, so late results from a previous game are discarded
@@ -207,6 +248,7 @@ namespace SteamGridDB.Xbox
             GameEntries = new ObservableCollection<GameEntry>();
             DisplayedEntries = new ObservableCollection<GameEntry>();
             InitializeComponent();
+            StartNotes();
 
             // Restore the sort choice from last time (the change handler saves it again, which is harmless)
             SortBox.SelectedIndex = Math.Max(0, Math.Min(2, AppSettings.LibrarySort));
@@ -394,6 +436,7 @@ namespace SteamGridDB.Xbox
             GamesTabText.Text = gameCount > 0 ? $"Games ({gameCount})" : "Games";
             AppsTabText.Text = appCount > 0 ? $"Apps ({appCount})" : "Apps";
 
+            ShowCard();
             StyleTab(GamesTabButton, selectedTab == LibraryTab.Games);
             StyleTab(AppsTabButton, ShowingApps);
             StyleTab(AddGamesTabButton, selectedTab == LibraryTab.AddGames);

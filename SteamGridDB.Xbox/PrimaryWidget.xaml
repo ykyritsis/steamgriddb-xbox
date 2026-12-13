@@ -19,12 +19,53 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
+            <!--  The games, the Xbox app, and whether it shows them as they are  -->
+            <local:LinkCard x:Name="TopCard" Margin="14,10,14,0">
+                <local:LinkCard.Actions>
+                    <Grid Margin="4,2,4,4" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Button
+                            x:Name="FixLibraryButton"
+                            AutomationProperties.Name="Fix my library"
+                            Click="FixLibraryButton_Click"
+                            Content="Fix my library"
+                            HorizontalAlignment="Stretch"
+                            Style="{StaticResource GreenButton}"
+                            ToolTipService.ToolTip="Apply the best cover to every game (Y)" />
+                        <Button
+                            x:Name="AddGamesButton"
+                            Click="AddGamesButton_Click"
+                            HorizontalAlignment="Stretch"
+                            IsEnabled="False"
+                            Style="{StaticResource GreenButton}"
+                            ToolTipService.ToolTip="The Xbox app restarts briefly while its library is updated (Y)"
+                            Visibility="Collapsed">
+                            <TextBlock
+                                x:Name="AddGamesButtonText"
+                                Text="Add games to Xbox library"
+                                TextTrimming="CharacterEllipsis" />
+                        </Button>
+                        <Button
+                            x:Name="ForceRestartButton"
+                            Grid.Column="1"
+                            Click="ForceRestartButton_Click"
+                            Content="Refresh Xbox app"
+                            Style="{StaticResource SecondaryButton}"
+                            ToolTipService.ToolTip="Close and reopen the Xbox app now so new covers show straight away (X)" />
+                    </Grid>
+                </local:LinkCard.Actions>
+            </local:LinkCard>
+
             <!--  Games / Apps / Add games  -->
-            <Grid Padding="14,10,10,0">
+            <Grid Grid.Row="1" Padding="14,10,10,0">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -95,8 +136,8 @@
             <!--  Filter and sort, for the Games and Apps tabs  -->
             <Grid
                 x:Name="FilterPanel"
-                Grid.Row="1"
-                Padding="14,12,14,8"
+                Grid.Row="2"
+                Padding="14,8,14,8"
                 ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -120,6 +161,7 @@
                     x:Name="FilterButton"
                     Grid.Column="1"
                     AutomationProperties.Name="Filter"
+                    Background="{StaticResource Card}"
                     Style="{StaticResource BoxedIconButton}"
                     ToolTipService.ToolTip="Filter">
                     <FontIcon x:Name="FilterGlyph" FontFamily="Segoe MDL2 Assets" FontSize="15" Glyph="&#xE71C;" />
@@ -149,9 +191,9 @@
                     Grid.Column="2"
                     Width="148"
                     Height="34"
-                    Padding="14,5,0,7"
+                    Padding="12,5,0,7"
                     AutomationProperties.Name="Sort games"
-                    CornerRadius="17"
+                    CornerRadius="8"
                     SelectionChanged="SortBox_SelectionChanged">
                     <ComboBoxItem Content="Name (A-Z)" IsSelected="True" />
                     <ComboBoxItem Content="Platform" />
@@ -162,13 +204,13 @@
             <!--  Finds games the Xbox app does not list and adds them  -->
             <local:AddGamesPanel
                 x:Name="AddGames"
-                Grid.Row="2"
+                Grid.Row="3"
                 Visibility="Collapsed" />
 
             <!--  Game entries list  -->
             <Grid
                 x:Name="LibraryListPanel"
-                Grid.Row="2">
+                Grid.Row="3">
                 <!--  Shown when the selected tab has nothing in it  -->
                 <TextBlock
                     x:Name="EmptyTabText"
@@ -218,7 +260,7 @@
                         <Style TargetType="ListViewItem">
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                             <Setter Property="Padding" Value="0" />
-                            <Setter Property="Margin" Value="0,0,0,4" />
+                            <Setter Property="Margin" Value="0,0,0,6" />
                             <Setter Property="Background" Value="{StaticResource Row}" />
                             <Setter Property="BorderThickness" Value="0" />
                             <Setter Property="IsTabStop" Value="False" />
@@ -230,7 +272,7 @@
                                             Background="{TemplateBinding Background}"
                                             CornerRadius="8">
                                             <ContentPresenter
-                                                Margin="8,6,4,6"
+                                                Margin="8"
                                                 HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                 VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                                 Content="{TemplateBinding Content}"
@@ -260,7 +302,7 @@
                         <DataTemplate x:DataType="models:GameEntry">
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="48" />
+                                    <ColumnDefinition Width="40" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
@@ -268,13 +310,13 @@
                                 <!--  Game image - Modern rounded  -->
                                 <Grid
                                     Grid.Column="0"
-                                    Width="48"
-                                    Height="48"
-                                    CornerRadius="8">
+                                    Width="40"
+                                    Height="40"
+                                    CornerRadius="6">
                                     <Grid.Clip>
-                                        <RectangleGeometry Rect="0,0,48,48" />
+                                        <RectangleGeometry Rect="0,0,40,40" />
                                     </Grid.Clip>
-                                    <Border Background="{StaticResource Pill}" CornerRadius="8">
+                                    <Border Background="{StaticResource Card}" CornerRadius="6">
                                         <Grid>
                                             <Image
                                                 Source="{x:Bind Image, Mode=OneWay}"
@@ -284,7 +326,7 @@
                                                 HorizontalAlignment="Center"
                                                 VerticalAlignment="Center"
                                                 FontFamily="Segoe MDL2 Assets"
-                                                FontSize="22"
+                                                FontSize="18"
                                                 Foreground="{StaticResource Muted}"
                                                 Glyph="&#xE7FC;"
                                                 Visibility="{x:Bind PlaceholderVisibility, Mode=OneWay}" />
@@ -300,7 +342,6 @@
                                     <!--  Game Name  -->
                                     <TextBlock
                                         FontSize="14"
-                                        FontWeight="SemiBold"
                                         Foreground="White"
                                         Text="{x:Bind Name, Mode=OneWay}"
                                         TextTrimming="CharacterEllipsis"
@@ -322,40 +363,41 @@
                                     Grid.Column="2"
                                     Margin="8,0,0,0"
                                     Orientation="Horizontal"
+                                    Spacing="6"
                                     VerticalAlignment="Center">
                                     <Button
                                         Click="ChangeCover_Click"
-                                        Style="{StaticResource IconButton}"
+                                        Style="{StaticResource BoxedIconButton}"
                                         Tag="{x:Bind}"
                                         AutomationProperties.Name="Change cover"
                                         ToolTipService.ToolTip="Change cover">
                                         <FontIcon
                                             FontFamily="Segoe MDL2 Assets"
-                                            FontSize="16"
+                                            FontSize="14"
                                             Glyph="&#xE70F;" />
                                     </Button>
                                     <Button
                                         Click="RestoreBackup_Click"
-                                        Style="{StaticResource IconButton}"
+                                        Style="{StaticResource BoxedIconButton}"
                                         Tag="{x:Bind}"
                                         Visibility="{x:Bind RestoreButtonVisibility, Mode=OneWay}"
                                         AutomationProperties.Name="Restore original cover"
                                         ToolTipService.ToolTip="Restore original cover">
                                         <FontIcon
                                             FontFamily="Segoe MDL2 Assets"
-                                            FontSize="16"
+                                            FontSize="14"
                                             Glyph="&#xE7A7;" />
                                     </Button>
                                     <Button
                                         Click="RemoveCustomEntry_Click"
-                                        Style="{StaticResource IconButton}"
+                                        Style="{StaticResource BoxedIconButton}"
                                         Tag="{x:Bind}"
                                         Visibility="{x:Bind RemoveButtonVisibility, Mode=OneWay}"
                                         AutomationProperties.Name="Remove from the Xbox app"
                                         ToolTipService.ToolTip="Remove from the Xbox app">
                                         <FontIcon
                                             FontFamily="Segoe MDL2 Assets"
-                                            FontSize="16"
+                                            FontSize="14"
                                             Glyph="&#xE74D;" />
                                     </Button>
                                 </StackPanel>
@@ -366,63 +408,17 @@
                 </ListView>
             </Grid>
 
-            <!--  The tab's main action, and what is going on  -->
-            <StackPanel
-                Grid.Row="3"
-                Padding="14,10,14,12"
-                BorderBrush="{StaticResource Line}"
-                BorderThickness="0,1,0,0"
-                Spacing="8">
-                <ProgressBar
-                    x:Name="BusyBar"
-                    Height="2"
-                    Background="Transparent"
-                    Foreground="{StaticResource Accent}"
-                    IsIndeterminate="True"
-                    Visibility="Collapsed" />
-                <Grid ColumnSpacing="8">
+            <!--  Results and progress  -->
+            <Border x:Name="NoteBar" Grid.Row="4" Margin="14,6,14,10" Padding="12,9" Background="{StaticResource Card}" CornerRadius="8" Visibility="Collapsed">
+                <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Button
-                        x:Name="FixLibraryButton"
-                        AutomationProperties.Name="Fix my library"
-                        Click="FixLibraryButton_Click"
-                        Content="Fix my library"
-                        HorizontalAlignment="Stretch"
-                        Style="{StaticResource GreenButton}"
-                        ToolTipService.ToolTip="Apply the best cover to every game (Y)" />
-                    <Button
-                        x:Name="AddGamesButton"
-                        Click="AddGamesButton_Click"
-                        HorizontalAlignment="Stretch"
-                        IsEnabled="False"
-                        Style="{StaticResource GreenButton}"
-                        ToolTipService.ToolTip="The Xbox app restarts briefly while its library is updated (Y)"
-                        Visibility="Collapsed">
-                        <TextBlock
-                            x:Name="AddGamesButtonText"
-                            Text="Add games to Xbox library"
-                            TextTrimming="CharacterEllipsis" />
-                    </Button>
-                    <Button
-                        x:Name="ForceRestartButton"
-                        Grid.Column="1"
-                        Click="ForceRestartButton_Click"
-                        Content="Refresh Xbox app"
-                        Style="{StaticResource SecondaryButton}"
-                        ToolTipService.ToolTip="Close and reopen the Xbox app now so new covers show straight away (X)" />
+                    <ProgressRing x:Name="NoteRing" Width="16" Height="16" Margin="0,0,10,0" Foreground="{StaticResource Accent}" VerticalAlignment="Center" Visibility="Collapsed" />
+                    <TextBlock x:Name="StatusText" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" FontSize="13" MaxLines="3" Text="Loading..." TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
                 </Grid>
-                <TextBlock
-                    x:Name="StatusText"
-                    FontSize="12"
-                    Foreground="{StaticResource Muted}"
-                    MaxLines="2"
-                    Text="Loading..."
-                    TextTrimming="CharacterEllipsis"
-                    TextWrapping="Wrap" />
-            </StackPanel>
+            </Border>
         </Grid>
 
         <!--  Grid Selection Panel - Full Screen Slide Up  -->

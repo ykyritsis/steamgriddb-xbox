@@ -18,6 +18,7 @@
     <SolidColorBrush x:Key="AccentRow" Color="#354839" />
     <SolidColorBrush x:Key="Amber" Color="#E0B060" />
     <SolidColorBrush x:Key="AmberFill" Color="#7A5A1E" />
+    <SolidColorBrush x:Key="AmberRow" Color="#2E2717" />
     <SolidColorBrush x:Key="Danger" Color="#7A3434" />
 
     <!--  One button look for rows, tabs and actions: the colour stays, hover and press only lighten it  -->
@@ -77,7 +78,7 @@
     <!--  Actions  -->
     <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource Flat}">
         <Setter Property="Background" Value="{StaticResource Neutral}" />
-        <Setter Property="Height" Value="36" />
+        <Setter Property="Height" Value="34" />
         <Setter Property="Padding" Value="14,0" />
     </Style>
     <Style x:Key="GreenButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
@@ -107,6 +108,11 @@
     </Style>
 
     <!--  Text  -->
+    <Style x:Key="Title" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
     <Style x:Key="Head" TargetType="TextBlock">
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Foreground" Value="{StaticResource Muted}" />

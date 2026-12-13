@@ -27,10 +27,9 @@ namespace SteamGridDB.Xbox
 
         private static SolidColorBrush Brush(byte r, byte g, byte b, byte a = 255) { return new SolidColorBrush(Color.FromArgb(a, r, g, b)); }
 
-        private readonly SolidColorBrush cpuBrush = Brush(0x5A, 0xB8, 0xF5), gpuBrush = Brush(0x6C, 0xCB, 0x6E), ramBrush = Brush(0xA7, 0x8B, 0xFA), vramBrush = Brush(0xE0, 0xB0, 0x60);
-        private readonly SolidColorBrush diskBrush = Brush(0x4F, 0xC7, 0xB8), netBrush = Brush(0xEC, 0x83, 0xB0);
+        private readonly SolidColorBrush green = Palette.Get("Accent"), amber = Palette.Get("Amber");
         private readonly SolidColorBrush white = Brush(255, 255, 255), muted = Brush(0x9A, 0x9C, 0xA1), card = Brush(0x23, 0x24, 0x28), row = Brush(0x1F, 0x20, 0x24);
-        private readonly SolidColorBrush selectedRow = Brush(0x35, 0x48, 0x39), clear = new SolidColorBrush(Colors.Transparent), tabOn = Brush(0x2C, 0x2D, 0x31);
+        private readonly SolidColorBrush selectedRow = Brush(0x35, 0x48, 0x39), clear = Palette.Get("Clear"), tabOn = Brush(0x2C, 0x2D, 0x31);
         private readonly SolidColorBrush endIdle = Brush(0x7A, 0x34, 0x34), endSure = Brush(0xC4, 0x3B, 0x3B);
 
         private sealed class Item
@@ -50,7 +49,7 @@ namespace SteamGridDB.Xbox
             public string Key, IconFile;
         }
 
-        private sealed class Stat { public TextBlock Value, Detail; public ColumnDefinition Done, Left; }
+        private sealed class Stat { public TextBlock Value, Detail; public ColumnDefinition Done, Left; public Border Bar; }
 
         private sealed class Graph
         {
@@ -81,16 +80,16 @@ namespace SteamGridDB.Xbox
         public TasksPage()
         {
             InitializeComponent();
-            cpu = MakeStat(0, "CPU", cpuBrush);
-            gpu = MakeStat(1, "GPU", gpuBrush);
-            ram = MakeStat(2, "RAM", ramBrush);
-            vram = MakeStat(3, "VRAM", vramBrush);
-            MakeGraph("cpu", "CPU", cpuBrush);
-            MakeGraph("gpu", "GPU", gpuBrush);
-            MakeGraph("ram", "RAM", ramBrush);
-            MakeGraph("vram", "VRAM", vramBrush);
-            MakeGraph("disk", "Disk", diskBrush);
-            MakeGraph("net", "Network", netBrush, true);
+            cpu = MakeStat(0, "CPU");
+            gpu = MakeStat(1, "GPU");
+            ram = MakeStat(2, "RAM");
+            vram = MakeStat(3, "VRAM");
+            MakeGraph("cpu", "CPU");
+            MakeGraph("gpu", "GPU");
+            MakeGraph("ram", "RAM");
+            MakeGraph("vram", "VRAM");
+            MakeGraph("disk", "Disk");
+            MakeGraph("net", "Network", true);
 
             sort = ApplicationData.Current.LocalSettings.Values["tasks-sort"] as string ?? "cpu";
             var menu = new MenuFlyout();
@@ -149,43 +148,41 @@ namespace SteamGridDB.Xbox
 
         private static TextBlock Text(string text, double size, Brush brush) { return new TextBlock { Text = text, FontSize = size, Foreground = brush, VerticalAlignment = VerticalAlignment.Center }; }
 
-        private Stat MakeStat(int column, string title, Brush brush)
+        private Stat MakeStat(int column, string title)
         {
-            var s = new Stat { Value = Text("-", 23, brush), Done = new ColumnDefinition { Width = new GridLength(0, GridUnitType.Star) }, Left = new ColumnDefinition { Width = new GridLength(100, GridUnitType.Star) } };
+            var s = new Stat { Value = Text("-", 20, white), Done = new ColumnDefinition { Width = new GridLength(0, GridUnitType.Star) }, Left = new ColumnDefinition { Width = new GridLength(100, GridUnitType.Star) } };
             s.Detail = Text("", 11, muted);
-            s.Detail.Margin = new Thickness(0, 7, 0, 0);
             s.Detail.TextTrimming = TextTrimming.CharacterEllipsis;
             s.Value.FontWeight = FontWeights.SemiBold;
-            s.Value.Margin = new Thickness(0, 1, 0, 8);
-            var bar = new Grid { Height = 2, Background = Brush(255, 255, 255, 0x1C) };
+            s.Bar = new Border { Background = green, CornerRadius = new CornerRadius(1.5) };
+            var bar = new Grid { Height = 3, Margin = new Thickness(10, 5, 10, 5), CornerRadius = new CornerRadius(1.5), Background = Palette.Get("Neutral") };
             bar.ColumnDefinitions.Add(s.Done);
             bar.ColumnDefinitions.Add(s.Left);
-            bar.Children.Add(new Rectangle { Fill = brush });
-            var body = new StackPanel();
-            body.Children.Add(Text(title, 13, muted));
-            body.Children.Add(s.Value);
-            body.Children.Add(bar);
-            body.Children.Add(s.Detail);
-            var box = new Border { Background = card, CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 9, 10, 9), Child = body };
-            Grid.SetColumn(box, column);
-            Stats.Children.Add(box);
+            bar.Children.Add(s.Bar);
+            var body = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            foreach (var t in new[] { Text(title, 12, muted), s.Value, s.Detail }) { t.HorizontalAlignment = HorizontalAlignment.Center; body.Children.Add(t); }
+            body.Children.Insert(2, bar);
+            Grid.SetColumn(body, column);
+            Stats.Children.Add(body);
             return s;
         }
 
-        private static void SetStat(Stat s, double percent)
+        private void SetStat(Stat s, double percent)
         {
+            s.Value.Foreground = percent >= 90 ? amber : white;
+            s.Bar.Background = percent >= 90 ? amber : green;
             s.Value.Text = Math.Round(percent) + "%";
             s.Done.Width = new GridLength(percent, GridUnitType.Star);
             s.Left.Width = new GridLength(100 - percent, GridUnitType.Star);
         }
 
-        private void MakeGraph(string key, string title, SolidColorBrush brush, bool autoScale = false)
+        private void MakeGraph(string key, string title, bool autoScale = false)
         {
             var g = new Graph
             {
-                Key = key, AutoScale = autoScale, Value = Text("", 15, brush), Detail = Text("", 12, muted), Canvas = new Canvas { Height = 46 },
-                Line = new Polyline { Stroke = brush, StrokeThickness = 1.5, StrokeLineJoin = PenLineJoin.Round },
-                Fill = new Polygon { Fill = new SolidColorBrush(brush.Color) { Opacity = 0.16 } }
+                Key = key, AutoScale = autoScale, Value = Text("", 15, white), Detail = Text("", 12, muted), Canvas = new Canvas { Height = 46 },
+                Line = new Polyline { Stroke = green, StrokeThickness = 1.5, StrokeLineJoin = PenLineJoin.Round },
+                Fill = new Polygon { Fill = new SolidColorBrush(green.Color) { Opacity = 0.16 } }
             };
             g.Value.FontWeight = FontWeights.SemiBold;
             g.Detail.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -228,12 +225,12 @@ namespace SteamGridDB.Xbox
         {
             var v = new RowView
             {
-                Icon = new Image { Width = 20, Height = 20 }, NoIcon = new FontIcon { FontFamily = new FontFamily("Segoe MDL2 Assets"), Glyph = "", FontSize = 16, Foreground = muted },
+                Icon = new Image { Width = 24, Height = 24 }, NoIcon = new FontIcon { FontFamily = new FontFamily("Segoe MDL2 Assets"), Glyph = "", FontSize = 16, Foreground = muted },
                 Name = Text("", 14, white), Cpu = Text("", 13, muted), Gpu = Text("", 13, muted), Ram = Text("", 13, white)
             };
             v.Name.TextTrimming = TextTrimming.CharacterEllipsis;
             var g = new Grid();
-            foreach (var width in new[] { new GridLength(32), new GridLength(1, GridUnitType.Star), new GridLength(54), new GridLength(54), new GridLength(74) })
+            foreach (var width in new[] { new GridLength(36), new GridLength(1, GridUnitType.Star), new GridLength(54), new GridLength(54), new GridLength(74) })
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
             v.Icon.HorizontalAlignment = v.NoIcon.HorizontalAlignment = HorizontalAlignment.Left;
             g.Children.Add(v.Icon);
@@ -247,7 +244,7 @@ namespace SteamGridDB.Xbox
             }
             v.Button = new Button
             {
-                Style = Palette.Style("Flat"), Content = g, Height = 38, Padding = new Thickness(10, 0, 8, 0), Background = row,
+                Style = Palette.Style("Flat"), Content = g, Height = 44, Padding = new Thickness(10, 0, 8, 0), Background = row,
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch
             };
             v.Button.Click += (s, e) => Select(v.Key == selected ? null : v.Key);
@@ -269,8 +266,8 @@ namespace SteamGridDB.Xbox
             var live = age < 5000;
             // A quiet agent wakes by itself on the ping; start one only when it is gone.
             if (!live && (age > 55000 || now - watchingSince > TimeSpan.FromSeconds(3))) await AgentLink.StartAsync();
-            LiveDot.Fill = live ? gpuBrush : muted;
-            LiveText.Text = live ? "Live" : "Starting";
+            LiveDot.Fill = live ? green : muted;
+            LiveText.Text = !live || processes == 0 ? "Starting" : apps + (apps == 1 ? " app" : " apps") + "  •  " + processes + " processes";
             if (now > sureUntil && sure) AskSure(false);
 
             var beat = (long)AgentLink.Num(state, "beat");
@@ -339,7 +336,7 @@ namespace SteamGridDB.Xbox
         /// <summary>"11.5 / 32 GB": short enough for a tile on a narrow widget.</summary>
         private static string Short(double usedMb, double totalMb) { return totalMb <= 0 ? "" : (usedMb / 1024).ToString("0.0") + " / " + Math.Round(totalMb / 1024) + " GB"; }
 
-        private static string ShortGpu(string name)
+        internal static string ShortGpu(string name)
         {
             foreach (var maker in new[] { "AMD", "Radeon", "NVIDIA", "GeForce", "Intel(R)", "Intel", "Arc(TM)", "(TM)", "(R)", "Graphics" }) name = name.Replace(maker, "");
             return name.Trim();
@@ -418,8 +415,8 @@ namespace SteamGridDB.Xbox
                 v.Cpu.Text = it.Cpu < 10 && it.Cpu > 0 ? it.Cpu.ToString("0.0") + "%" : Math.Round(it.Cpu) + "%";
                 v.Gpu.Text = Math.Round(it.Gpu) + "%";
                 v.Ram.Text = it.Ram >= 1000 ? (it.Ram / 1024).ToString("0.0") + " GB" : Math.Round(it.Ram) + " MB";
-                v.Cpu.Foreground = it.Cpu >= 10 ? cpuBrush : muted;
-                v.Gpu.Foreground = it.Gpu >= 10 ? gpuBrush : muted;
+                v.Cpu.Foreground = it.Cpu >= 10 ? green : muted;
+                v.Gpu.Foreground = it.Gpu >= 10 ? green : muted;
                 v.Button.Background = it.Key == selected ? selectedRow : row;
                 Windows.UI.Xaml.Automation.AutomationProperties.SetName(v.Button, it.Name + ", CPU " + v.Cpu.Text + ", GPU " + v.Gpu.Text + ", RAM " + v.Ram.Text);
                 if (v.IconFile != it.Icon || v.Icon.Source == null)
@@ -450,7 +447,7 @@ namespace SteamGridDB.Xbox
             foreach (var v in appViews.Concat(backgroundViews)) v.Button.Background = v.Key != null && v.Key == selected ? selectedRow : row;
             Item it = null;
             var can = key != null && items.TryGetValue(key, out it) && !it.System;
-            Priority.IsEnabled = EndTask.IsEnabled = can;
+            Priority.Visibility = EndTask.Visibility = can ? Visibility.Visible : Visibility.Collapsed;
             message = it != null && it.System ? it.Name + " is part of Windows" : null;
             messageUntil = DateTime.MaxValue;
             ShowSummary();
@@ -487,9 +484,10 @@ namespace SteamGridDB.Xbox
         private void ShowSummary()
         {
             Item it;
-            if (sure && selected != null && items.TryGetValue(selected, out it)) Summary.Text = "Unsaved work in " + it.Name + " will be lost";
-            else if (message != null && DateTime.UtcNow < messageUntil) Summary.Text = message;
-            else Summary.Text = processes == 0 ? "" : apps + (apps == 1 ? " app" : " apps") + " · " + processes + " processes";
+            items.TryGetValue(selected ?? "", out it);
+            var text = sure && it != null ? "Unsaved work in " + it.Name + " will be lost" : message != null && DateTime.UtcNow < messageUntil ? message : it?.Name;
+            Summary.Text = text ?? "";
+            NoteBar.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
         }
 
         private void Page_KeyDown(object sender, KeyRoutedEventArgs e)

@@ -27,7 +27,7 @@ namespace SteamGridDB.Xbox
         private static SolidColorBrush B(byte r, byte g, byte b, byte a = 0xFF) => new SolidColorBrush(Color.FromArgb(a, r, g, b));
         private readonly SolidColorBrush Green = Palette.Get("Accent"), Orange = Palette.Get("Amber"), Red = B(0xEF, 0x72, 0x72), Grey = B(0x6E, 0x70, 0x76);
         private readonly SolidColorBrush White = Palette.Get("White"), MutedText = Palette.Get("Muted"), Clear = Palette.Get("Clear");
-        private readonly SolidColorBrush RowBg = Palette.Get("Row"), CardBg = Palette.Get("Card"), CardOnBg = Palette.Get("AccentRow");
+        private readonly SolidColorBrush RowBg = Palette.Get("Row"), CardBg = Palette.Get("Card");
 
         // ------------------------------------------------------------------ tiles
 
@@ -35,11 +35,9 @@ namespace SteamGridDB.Xbox
         /// opens a dropdown of choices.</summary>
         private sealed class Tile
         {
-            public Brush Off, Lit;         // background when off and on
+            public SolidColorBrush Green, Grey, White, Soft;
             public Button Button;
-            public Ellipse Dot;
             public TextBlock Title, Value, State;
-            public FontIcon Glyph;
             public MenuFlyout Menu;
             public List<(string Value, string Text, ToggleMenuFlyoutItem Item)> Choices = new List<(string, string, ToggleMenuFlyoutItem)>();
             public string Current;
@@ -63,51 +61,34 @@ namespace SteamGridDB.Xbox
                 if (Held) return;
                 On = on;
                 Value.Text = on ? onText : offText;
-                Button.Background = on ? Lit : Off;
             }
 
-            /// <summary>The light in the corner, and what it means in a word or two.</summary>
+            /// <summary>The value's colour says whether it is in use; only what needs attention also gets a word or two.</summary>
             public void SetDot(SolidColorBrush color, string state = "")
             {
-                Dot.Visibility = color == null ? Visibility.Collapsed : Visibility.Visible;
-                if (color != null) { Dot.Fill = color; State.Foreground = color; }
-                State.Text = color == null ? "" : state;
-                Windows.UI.Xaml.Automation.AutomationProperties.SetHelpText(Button, (Value.Text + " " + State.Text).Trim());
+                var idle = color == null || ReferenceEquals(color, Grey);
+                Value.Foreground = !idle ? color : On ? Green : color == null ? White : Soft;
+                State.Text = idle || ReferenceEquals(color, Green) ? "" : state;
+                State.Foreground = Value.Foreground;
+                State.Visibility = State.Text == "" ? Visibility.Collapsed : Visibility.Visible;
+                Windows.UI.Xaml.Automation.AutomationProperties.SetHelpText(Button, (Value.Text + " " + state).Trim());
             }
         }
 
-        /// <summary>Replaces a tile's icon with plain text (matches the Game Bar widgets' look).</summary>
-        private static void SetTextGlyph(Tile t, string text)
+        private Tile MakeTile(string title, Action onTap = null, (string, string)[] choices = null, Action<string> onPick = null)
         {
-            // Same element as the icon, drawn in a text font instead of the icon font: no XAML tree changes.
-            t.Glyph.FontFamily = new FontFamily("Segoe UI");
-            t.Glyph.FontWeight = FontWeights.SemiBold;
-            t.Glyph.FontSize = 16;
-            t.Glyph.Glyph = text;
-        }
-
-        private Tile MakeTile(string glyph, string title, Action onTap = null, (string, string)[] choices = null, Action<string> onPick = null)
-        {
-            var t = new Tile { Off = CardBg, Lit = CardOnBg };
-            t.Glyph = new FontIcon { FontFamily = new FontFamily("Segoe MDL2 Assets"), Glyph = glyph, FontSize = 18, Foreground = Green, HorizontalAlignment = HorizontalAlignment.Left };
-            t.Dot = new Ellipse { Width = 8, Height = 8, Fill = Grey, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-            t.Title = new TextBlock { Text = title, FontSize = 12, Foreground = MutedText, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 8, 0, 0) };
-            t.Value = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = White, TextTrimming = TextTrimming.CharacterEllipsis };
-            t.State = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-            var light = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
-            light.Children.Add(t.State);
-            light.Children.Add(t.Dot);
-            var top = new Grid();
-            top.Children.Add(t.Glyph);
-            top.Children.Add(light);
-            var body = new StackPanel();
-            body.Children.Add(top);
+            var t = new Tile { Green = Green, Grey = Grey, White = White, Soft = Palette.Get("Soft") };
+            t.Title = new TextBlock { Text = title, FontSize = 11, Foreground = MutedText, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center };
+            t.Value = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = White, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center };
+            t.State = new TextBlock { FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center, Visibility = Visibility.Collapsed };
+            var body = new StackPanel { Spacing = 1 };
             body.Children.Add(t.Title);
             body.Children.Add(t.Value);
+            body.Children.Add(t.State);
             t.Button = new Button
             {
-                Style = Palette.Style("Flat"), Content = body, Background = CardBg, Padding = new Thickness(12, 10, 12, 10), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                VerticalAlignment = VerticalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, MinHeight = 78
+                Style = Palette.Style("Flat"), Content = body, Background = CardBg, Padding = new Thickness(6, 6, 6, 7), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch, MinHeight = 48
             };
             SetName(t.Button, title);
             if (choices != null)
@@ -121,9 +102,9 @@ namespace SteamGridDB.Xbox
         }
 
         /// <summary>A tile whose dropdown items say what each choice does, in plain words.</summary>
-        private Tile MakeHintTile(string glyph, string title, (string Value, string Label, string Hint)[] choices, Action<string> onPick)
+        private Tile MakeHintTile(string title, (string Value, string Label, string Hint)[] choices, Action<string> onPick)
         {
-            var t = MakeTile(glyph, title);
+            var t = MakeTile(title);
             t.Menu = new MenuFlyout();
             foreach (var c in choices) AddHintChoice(t, c.Value, c.Label, c.Hint, onPick);
             t.Button.Flyout = t.Menu;
@@ -198,17 +179,14 @@ namespace SteamGridDB.Xbox
 
         private static void SetName(UIElement e, string name) => Windows.UI.Xaml.Automation.AutomationProperties.SetName(e, name);
 
-        /// <summary>Lays the visible tiles out two to a row.</summary>
+        /// <summary>Lays the visible tiles out three to a row, or two in a narrow widget. The last row always fills up.</summary>
         private static void Arrange(Grid grid, IEnumerable<Tile> tiles)
         {
-            if (grid.ColumnDefinitions.Count == 0)
-            {
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            }
+            while (grid.ColumnDefinitions.Count < 6) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             var all = tiles.ToList();
             var visible = all.Where(t => t.Visible).ToList();
-            var rows = Math.Max(1, (visible.Count + 1) / 2);
+            var across = Window.Current.Bounds.Width < 420 ? 2 : 3;
+            var rows = Math.Max(1, (visible.Count + across - 1) / across);
             grid.Visibility = visible.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             while (grid.RowDefinitions.Count < rows) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             while (grid.RowDefinitions.Count > rows) grid.RowDefinitions.RemoveAt(grid.RowDefinitions.Count - 1);
@@ -219,9 +197,10 @@ namespace SteamGridDB.Xbox
             }
             for (var i = 0; i < visible.Count; i++)
             {
-                Grid.SetRow(visible[i].Button, i / 2);
-                Grid.SetColumn(visible[i].Button, i % 2);
-                Grid.SetColumnSpan(visible[i].Button, i % 2 == 0 && i == visible.Count - 1 ? 2 : 1);   // no hole at the end
+                var inRow = Math.Min(across, visible.Count - i / across * across);
+                Grid.SetRow(visible[i].Button, i / across);
+                Grid.SetColumn(visible[i].Button, i % across * (6 / inRow));
+                Grid.SetColumnSpan(visible[i].Button, 6 / inRow);
             }
         }
 
@@ -245,40 +224,41 @@ namespace SteamGridDB.Xbox
         public OptiPage()
         {
             InitializeComponent();
+            TopCard.ShowOnly();
 
-            borderless = MakeTile("", "Borderless", onTap: ToggleBorderless);
-            upscaler = MakeTile("\uE8A3", "Upscaler", choices: new[]
+            borderless = MakeTile("Borderless", onTap: ToggleBorderless);
+            upscaler = MakeTile("Upscaler", choices: new[]
             {
                 ("auto", "Auto"), ("fsr4", "FSR 4.1.2"), ("fsr4lite", "FSR 4.1.2 Lite (INT8)"), ("fsr31", "FSR 3.1.5"), ("fsr2", "FSR 2.3.4"), ("xess", "XeSS")
             }, onPick: v => CompanionLink.Send("set", r => r["upscaler"] = JsonValue.CreateStringValue(v)));
-            frameGen = MakeHintTile("", "Frame generation", new[]
+            frameGen = MakeHintTile("Frame generation", new[]
             {
                 ("off", "Off", "No generated frames."),
                 ("fsrfg", "FSR frame gen", "adds about 2x the frames. Works on most GPUs."),
                 ("xefg", "XeSS frame gen", "Intel's ML version, about 2x. Works on AMD and NVIDIA too."),
             }, v => CompanionLink.Send("set", r => r["frameGen"] = JsonValue.CreateStringValue(v)));
-            fgMulti = MakeHintTile("\uE8EF", "Multiplier", new[]
+            fgMulti = MakeHintTile("Multiplier", new[]
             {
                 ("2", "2x", "one extra frame for every real one. For more on Radeon, use Lossless Scaling."),
                 ("3", "3x", "two extra frames."),
                 ("4", "4x", "three extra frames."),
             }, v => CompanionLink.Send("set", r => r["fgMulti"] = JsonValue.CreateNumberValue(int.Parse(v))));
-            fgInput = MakeHintTile("\uE8AB", "Frame gen input", new[]
+            fgInput = MakeHintTile("Frame gen input", new[]
             {
                 ("upscaler", "OptiFG", "works in any game. Keep HUD fix on."),
                 ("dlssg", "Game's DLSS frame gen", "for games that ship DLSS frame gen."),
                 ("fsrfg", "Game's FSR 3.1 frame gen", "for games that ship FSR 3.1 frame gen."),
             }, v => CompanionLink.Send("set", r => r["fgInput"] = JsonValue.CreateStringValue(v)));
-            hudFix = MakeHintTile("\uE7B3", "HUD ghosting fix", new[]
+            hudFix = MakeHintTile("HUD ghosting fix", new[]
             {
                 ("on", "On", "stops menus and HUD from ghosting in frame gen. Turn off if the game crashes."),
                 ("off", "Off", "no fix. HUD may ghost or smear when frame gen is on."),
             }, v => CompanionLink.Send("set", r => r["hudFix"] = JsonValue.CreateStringValue(v)));
-            stats = MakeTile("", "Stats overlay", choices: new[] { ("off", "Off"), ("fps", "FPS"), ("simple", "FPS + frame time"), ("detailed", "Detailed"), ("latency", "Detailed + anti-lag timing") },
+            stats = MakeTile("Stats overlay", choices: new[] { ("off", "Off"), ("fps", "FPS"), ("simple", "FPS + frame time"), ("detailed", "Detailed"), ("latency", "Detailed + anti-lag timing") },
                 onPick: v => CompanionLink.Send("set", r => r["stats"] = JsonValue.CreateStringValue(v)));
-            overlay = MakeTile("\uE8E9", "Overlay size", choices: new[] { ("1", "1x"), ("1.5", "1.5x"), ("2", "2x (max)") },
+            overlay = MakeTile("Overlay size", choices: new[] { ("1", "1x"), ("1.5", "1.5x"), ("2", "2x (max)") },
                 onPick: v => CompanionLink.Send("set", r => r["overlay"] = JsonValue.CreateStringValue(v)));
-            latency = MakeHintTile("\uE916", "Anti-lag", new[]
+            latency = MakeHintTile("Anti-lag", new[]
             {
                 ("game", "Game's setting", "follows Reflex in the game's own menu."),
                 ("antilag2", "Anti-Lag 2", "AMD's method. Best choice on Radeon."),
@@ -286,26 +266,25 @@ namespace SteamGridDB.Xbox
                 ("latencyflex", "LatencyFlex", "works on any card. Try it if the others stutter."),
                 ("reflexoff", "Off", "no lag reduction."),
             }, v => CompanionLink.Send("set", r => r["latency"] = JsonValue.CreateStringValue(v)));
-            install = MakeTile("", "OptiScaler", onTap: InstallOrRemove);
-            SetTextGlyph(install, "OPTI");
+            install = MakeTile("OptiScaler", onTap: InstallOrRemove);
 
-            lsOn = MakeTile("", "Lossless Scaling", onTap: ToggleLossless);
-            lsFrameGen = MakeTile("", "Multiplier", choices: new[] { ("off", "Off"), ("x2", "2x"), ("x3", "3x"), ("x4", "4x"), ("x5", "5x"), ("x6", "6x"), ("x8", "8x"), ("x10", "10x"), ("adaptive", "Adaptive") },
+            lsOn = MakeTile("Lossless Scaling", onTap: ToggleLossless);
+            lsFrameGen = MakeTile("Multiplier", choices: new[] { ("off", "Off"), ("x2", "2x"), ("x3", "3x"), ("x4", "4x"), ("x5", "5x"), ("x6", "6x"), ("x8", "8x"), ("x10", "10x"), ("adaptive", "Adaptive") },
                 onPick: v => SendLs("framegen", v));
-            lsTarget = MakeTile("", "Adaptive target", choices: new[] { ("60", "60 fps"), ("90", "90 fps"), ("120", "120 fps"), ("144", "144 fps") },
+            lsTarget = MakeTile("Adaptive target", choices: new[] { ("60", "60 fps"), ("90", "90 fps"), ("120", "120 fps"), ("144", "144 fps") },
                 onPick: v => SendLs("target", v));
-            lsScaling = MakeTile("", "Upscaling", choices: new[]
+            lsScaling = MakeTile("Upscaling", choices: new[]
             {
                 ("Off", "Off"), ("LS1", "LS1"), ("FSR", "FSR"), ("NIS", "NIS"), ("SGSR", "SGSR"), ("Integer", "Integer"), ("Nearest", "Nearest"), ("Anime4K", "Anime4K")
             }, onPick: v => SendLs("scaling", v));
-            lsSharp = MakeTile("", "Sharpness", choices: Enumerable.Range(0, 11).Select(i => (i.ToString(), i.ToString())).ToArray(), onPick: v => SendLs("sharpness", v));
-            lsFlow = MakeTile("", "Flow scale", choices: new[] { ("25", "25%"), ("50", "50%"), ("65", "65%"), ("75", "75%"), ("85", "85%"), ("100", "100%") },
+            lsSharp = MakeTile("Sharpness", choices: Enumerable.Range(0, 11).Select(i => (i.ToString(), i.ToString())).ToArray(), onPick: v => SendLs("sharpness", v));
+            lsFlow = MakeTile("Flow scale", choices: new[] { ("25", "25%"), ("50", "50%"), ("65", "65%"), ("75", "75%"), ("85", "85%"), ("100", "100%") },
                 onPick: v => SendLs("flow", v));
-            lsFit = MakeTile("", "Fit", choices: new[] { ("AspectRatio", "Keep shape"), ("Fullscreen", "Fill screen") }, onPick: v => SendLs("fit", v));
-            lsFps = MakeTile("", "FPS counter", onTap: () => ToggleLs(lsFps, "fps", "true", "false"));
-            lsPerf = MakeTile("", "Performance mode", onTap: () => ToggleLs(lsPerf, "perf", "PERFORMANCE", "BALANCED"));
-            lsSync = MakeTile("\uE895", "Sync", choices: new[] { ("OFF", "Off"), ("DEFAULT", "Default"), ("VSYNC1", "V-Sync") }, onPick: v => SendLs("sync", v));
-            lsCapture = MakeTile("", "Capture", choices: new[] { ("DXGI", "DXGI"), ("WGC", "WGC") }, onPick: v => SendLs("capture", v));
+            lsFit = MakeTile("Fit", choices: new[] { ("AspectRatio", "Keep shape"), ("Fullscreen", "Fill screen") }, onPick: v => SendLs("fit", v));
+            lsFps = MakeTile("FPS counter", onTap: () => ToggleLs(lsFps, "fps", "true", "false"));
+            lsPerf = MakeTile("Performance mode", onTap: () => ToggleLs(lsPerf, "perf", "PERFORMANCE", "BALANCED"));
+            lsSync = MakeTile("Sync", choices: new[] { ("OFF", "Off"), ("DEFAULT", "Default"), ("VSYNC1", "V-Sync") }, onPick: v => SendLs("sync", v));
+            lsCapture = MakeTile("Capture", choices: new[] { ("DXGI", "DXGI"), ("WGC", "WGC") }, onPick: v => SendLs("capture", v));
 
             foreach (var (tile, when) in new[]
             {
@@ -373,7 +352,6 @@ namespace SteamGridDB.Xbox
             try
             {
                 ShowMessage();
-                GpuText.Text = CompanionLink.Str(state, "gpuName") ?? "";
                 if (!alive)
                 {
                     GameView.Visibility = Visibility.Collapsed;
@@ -393,7 +371,7 @@ namespace SteamGridDB.Xbox
                 GameView.Visibility = !all && hasGame ? Visibility.Visible : Visibility.Collapsed;
                 LibraryView.Visibility = all ? Visibility.Visible : Visibility.Collapsed;
                 LsIcon.Source = Art(CompanionLink.Str(state, "losslessIcon"));
-                if (all) { EmptyPanel.Visibility = Visibility.Collapsed; ShowLibrary(); }
+                if (all) { EmptyPanel.Visibility = Visibility.Collapsed; ShowAll(CompanionLink.Arr(state, "library")); ShowLibrary(); }
                 else if (hasGame) { EmptyPanel.Visibility = Visibility.Collapsed; ShowGame(); }
                 else Empty("No game running", "Start a game and its settings show up here.", true);
             }
@@ -402,6 +380,7 @@ namespace SteamGridDB.Xbox
 
         private void Empty(string title, string text, bool button)
         {
+            ShowAll(null);
             EmptyPanel.Visibility = Visibility.Visible;
             EmptyTitle.Text = title;
             EmptyText.Text = text;
@@ -431,33 +410,20 @@ namespace SteamGridDB.Xbox
             {
                 seenMessageId = id;
                 MessageText.Text = text;
+                NoteBar.Visibility = Visibility.Visible;
                 messageUntil = DateTime.UtcNow.AddSeconds(8);
             }
-            if (DateTime.UtcNow > messageUntil) MessageText.Text = "";
-        }
-
-        private void Header(string name, string sub, string art, string icon)
-        {
-            GameName.Text = name;
-            GameSub.Text = sub;
-            BannerImage.Source = Art(art);
-            BannerShade.Visibility = BannerImage.Source == null ? Visibility.Collapsed : Visibility.Visible;
-            var img = Art(icon);
-            IconBrush.ImageSource = img;
-            IconGlyph.Visibility = img == null ? Visibility.Visible : Visibility.Collapsed;
+            if (DateTime.UtcNow > messageUntil) NoteBar.Visibility = Visibility.Collapsed;
         }
 
         private void ShowGame()
         {
-            var exe = CompanionLink.Str(game, "exe") ?? "";
             var running = CompanionLink.Bool(game, "running");
             var fps = CompanionLink.Num(game, "liveFps");
-            var frameMs = CompanionLink.Num(game, "liveFrameMs");
-            var readout = running && CompanionLink.Bool(game, "liveLink") && fps > 0
-                ? "  ·  " + Math.Round(fps) + " fps  ·  " + frameMs.ToString("0.0") + " ms"
-                  + (CompanionLink.Num(game, "liveLow1Fps") > 0 ? "  ·  1% low " + Math.Round(CompanionLink.Num(game, "liveLow1Fps")) : "") : "";
-            Header(CompanionLink.Str(game, "name") ?? "Game", System.IO.Path.GetFileName(exe) + (running ? readout : "  ·  closed"),
-                CompanionLink.Str(game, "art") ?? CompanionLink.Str(game, "cover"), CompanionLink.Str(game, "cover") ?? CompanionLink.Str(game, "icon"));
+            var low = CompanionLink.Num(game, "liveLow1Fps");
+            var readout = running && CompanionLink.Bool(game, "liveLink") && fps > 0 ? Math.Round(fps) + " fps" + (low > 0 ? "  •  1% low " + Math.Round(low) : "") : running ? "Running" : "Closed";
+            TopCard.SetLeft(CompanionLink.Str(game, "name") ?? "Game", readout, running ? "Accent" : "Outline", Art(CompanionLink.Str(game, "cover") ?? CompanionLink.Str(game, "icon")), "\uE7FC");
+            TopCard.Art.ImageSource = Art(CompanionLink.Str(game, "art") ?? CompanionLink.Str(game, "cover"));
 
             // ---- Borderless
             var window = CompanionLink.Str(game, "window");
@@ -557,18 +523,18 @@ namespace SteamGridDB.Xbox
             DownloadBar.Value = CompanionLink.Num(opti, "progress");
             Arrange(OptiTiles, optiTiles);
 
-            if (antiCheat.Count > 0) Status(OptiDot, OptiStatus, Red, "Blocked: anti-cheat");
-            else if (!string.IsNullOrEmpty(other)) Status(OptiDot, OptiStatus, Red, "Another tool's OptiScaler is here");
-            else if (downloading || busy != "") Status(OptiDot, OptiStatus, Orange, downloading ? "Downloading..." : busy == "install" ? "Installing..." : busy == "repair" ? "Repairing..." : "Removing...");
-            else if (pending == "install") Status(OptiDot, OptiStatus, Orange, "Installs when the game closes");
-            else if (pending == "remove") Status(OptiDot, OptiStatus, Orange, "Comes out when the game closes");
-            else if (!installed) Status(OptiDot, OptiStatus, Grey, tech.Count == 0 ? "No DLSS, FSR or XeSS here" : "Not installed");
-            else if (CompanionLink.Bool(game, "damaged")) Status(OptiDot, OptiStatus, Red, "Needs repair");
-            else if (!running) Status(OptiDot, OptiStatus, Green, "Ready. Starts with the game");
-            else if (live == "notloaded") Status(OptiDot, OptiStatus, Orange, "Restart the game once");
-            else if (live == "restart") Status(OptiDot, OptiStatus, Orange, "Restart needed");
-            else if (live == "applying") Status(OptiDot, OptiStatus, Orange, "Switching...");
-            else Status(OptiDot, OptiStatus, Green, "Active");
+            if (antiCheat.Count > 0) Opti(Red, "Blocked: anti-cheat");
+            else if (!string.IsNullOrEmpty(other)) Opti(Red, "Another tool's copy");
+            else if (downloading || busy != "") Opti(Orange, downloading ? "Downloading..." : busy == "install" ? "Installing..." : busy == "repair" ? "Repairing..." : "Removing...");
+            else if (pending == "install") Opti(Orange, "Installs on close");
+            else if (pending == "remove") Opti(Orange, "Removed on close");
+            else if (!installed) Opti(Grey, tech.Count == 0 ? "Not for this game" : "Not installed");
+            else if (CompanionLink.Bool(game, "damaged")) Opti(Red, "Needs repair");
+            else if (!running) Opti(Green, "Ready");
+            else if (live == "notloaded") Opti(Orange, "Restart the game");
+            else if (live == "restart") Opti(Orange, "Restart needed");
+            else if (live == "applying") Opti(Orange, "Switching...");
+            else Opti(Green, "Active");
 
             // ---- Lossless Scaling
             var ls = CompanionLink.Obj(game, "lossless");
@@ -678,6 +644,13 @@ namespace SteamGridDB.Xbox
         private string KeyOf(Tile t) => t == upscaler ? "upscaler" : t == frameGen ? "frameGen" : t == fgMulti ? "fgMulti" : t == fgInput ? "fgInput" : t == hudFix ? "hudFix"
             : t == latency ? "latency" : t == stats ? "stats" : t == overlay ? "overlay" : "";
 
+        private void Opti(SolidColorBrush color, string what)
+        {
+            TopCard.SetRight("OptiScaler", what, "Accent", null, "\uEC4A");
+            TopCard.RightDot.Fill = color;
+            TopCard.Show(color == Green ? LinkLook.On : color == Orange ? LinkLook.Waiting : color == Red ? LinkLook.Broken : LinkLook.Idle);
+        }
+
         private static void Status(Ellipse dot, TextBlock text, SolidColorBrush color, string what) { dot.Fill = color; text.Text = what; }
 
         private static List<string> Names(JsonArray arr) =>
@@ -692,6 +665,18 @@ namespace SteamGridDB.Xbox
         };
 
         // ------------------------------------------------------------------ library
+
+        /// <summary>The card without a game: all games, and the graphics card they run on.</summary>
+        private void ShowAll(JsonArray list)
+        {
+            var games = list?.Count ?? 0;
+            var with = list?.Count(v => v.ValueType == JsonValueType.Object && CompanionLink.Bool(v.GetObject(), "installed")) ?? 0;
+            var gpu = CompanionLink.Str(state, "gpuName");
+            TopCard.Art.ImageSource = null;
+            TopCard.SetLeft(list == null ? "No game" : "Your games", list == null ? "Nothing running" : games == 0 ? "Looking" : games + " found", games > 0 ? "Accent" : "Outline", null, "\uE7FC");
+            TopCard.SetRight(string.IsNullOrEmpty(gpu) ? "Graphics card" : TasksPage.ShortGpu(gpu), with > 0 ? "OptiScaler in " + with : "Ready", string.IsNullOrEmpty(gpu) ? "Outline" : "Accent", null, "\uE950");
+            TopCard.Show(with > 0 ? LinkLook.On : LinkLook.Idle);
+        }
 
         private void ShowLibrary()
         {
@@ -719,19 +704,19 @@ namespace SteamGridDB.Xbox
             var other = CompanionLink.Str(g, "other");
             var busy = string.Equals(exe, busyExe, StringComparison.OrdinalIgnoreCase);
 
-            var grid = new Grid { Background = RowBg, CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 6, 8, 6), ColumnSpacing = 12 };
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
+            var grid = new Grid { Background = RowBg, CornerRadius = new CornerRadius(8), Padding = new Thickness(8), ColumnSpacing = 12 };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             // The cover the Xbox app shows, as picked on the Library tab; else the game's wide art or icon
-            var artBorder = new Border { Width = 48, Height = 48, CornerRadius = new CornerRadius(8), Background = Palette.Get("Pill") };
+            var artBorder = new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(6), Background = Palette.Get("Card") };
             var art = Art(CompanionLink.Str(g, "cover")) ?? Art(CompanionLink.Str(g, "art")) ?? Art(CompanionLink.Str(g, "icon"));
             if (art != null) artBorder.Background = new ImageBrush { ImageSource = art, Stretch = Stretch.UniformToFill };
             grid.Children.Add(artBorder);
 
             var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            info.Children.Add(new TextBlock { Text = name, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = White, TextTrimming = TextTrimming.CharacterEllipsis });
+            info.Children.Add(new TextBlock { Text = name, FontSize = 14, Foreground = White, TextTrimming = TextTrimming.CharacterEllipsis });
             var canUpscale = CompanionLink.Bool(g, "canUpscale");
             var tech = Names(CompanionLink.Arr(g, "tech")).Where(x => !x.EndsWith("frame gen")).Take(4).ToList();
             var statusRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 2, 0, 0) };
@@ -755,7 +740,7 @@ namespace SteamGridDB.Xbox
             {
                 var button = new Button
                 {
-                    Style = Palette.Style(installed && !damaged ? "SecondaryButton" : "GreenButton"), Content = damaged ? "Repair" : installed ? "Remove" : "Install", Height = 32, MinWidth = 78, FontSize = 13,
+                    Style = Palette.Style(installed && !damaged ? "SecondaryButton" : "GreenButton"), Content = damaged ? "Repair" : installed ? "Remove" : "Install", Height = 34, MinWidth = 78, FontSize = 13,
                     VerticalAlignment = VerticalAlignment.Center, IsEnabled = !busy && string.IsNullOrEmpty(busyExe)
                 };
                 SetName(button, (damaged ? "Repair OptiScaler in " : installed ? "Remove OptiScaler from " : "Install OptiScaler in ") + name);

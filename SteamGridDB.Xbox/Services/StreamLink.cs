@@ -63,6 +63,23 @@ namespace SteamGridDB.Xbox.Services
             }
         }
 
+        /// <summary>The Xbox app's own logo, which the helper copies from the app on this device. Null until it has.</summary>
+        public static Windows.UI.Xaml.Media.Imaging.BitmapImage XboxLogo()
+        {
+            if (File.Exists(Path.Combine(folder, "art", "logo-xbox.png")))
+            {
+                return new Windows.UI.Xaml.Media.Imaging.BitmapImage(new Uri("ms-appdata:///local/Streaming/art/logo-xbox.png")) { DecodePixelWidth = 64 };
+            }
+
+            if (lastStart == DateTime.MinValue)
+            {
+                Ping();
+                _ = StartAsync();
+            }
+
+            return null;
+        }
+
         /// <summary>Starts the helper. It keeps itself to one copy, so an extra call does nothing.</summary>
         public static async Task StartAsync()
         {

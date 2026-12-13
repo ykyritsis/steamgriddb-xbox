@@ -332,12 +332,12 @@ namespace LibraryManager.Stream
         }
 
         /// <summary>Counts a line in the log Moonlight is writing now: the only way to know that it did something.</summary>
-        private static int Logged(string text)
+        private static int Logged(string text, DateTime since = default(DateTime))
         {
             try
             {
                 var log = new DirectoryInfo(Path.GetTempPath()).GetFiles("Moonlight-*.log").OrderByDescending(f => f.CreationTimeUtc).FirstOrDefault();
-                if (log == null) return 0;
+                if (log == null || log.CreationTimeUtc < since.AddSeconds(-1)) return 0;
                 using (var reader = new StreamReader(new FileStream(log.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)))
                 {
                     var n = 0;
@@ -377,21 +377,43 @@ namespace LibraryManager.Stream
             return true;
         }
 
-        /// <summary>Closes the game on the PC with Moonlight's own command. Null when that worked.</summary>
+        /// <summary>
+        /// Closes the game on the PC with Moonlight's own command, which also gives the PC its own screen back. Null when the PC
+        /// confirmed it. While a game is still starting the PC can take the better part of a minute to get round to it, and
+        /// Moonlight gives up before that, so this asks again: the PC only says yes once nothing is open any more.
+        /// </summary>
         public static string Quit(string exe, string host)
         {
-            using (var p = Process.Start(new ProcessStartInfo(exe, "quit " + host) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Minimized }))
+            var until = DateTime.UtcNow.AddSeconds(100);
+            for (var attempt = 1; DateTime.UtcNow < until; attempt++)
             {
-                if (p == null) return "Moonlight did not start";
-                // Some builds keep their window open after the PC has agreed
-                for (var i = 0; i < 125; i++)
+                var asked = DateTime.UtcNow;
+                using (var p = Process.Start(new ProcessStartInfo(exe, "quit " + host) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Minimized }))
                 {
-                    if (p.WaitForExit(200)) return p.ExitCode == 0 ? null : "The PC did not close the game";
-                    if (Logged("<cancel>1") > 0) { if (!p.WaitForExit(1000)) try { p.Kill(); } catch (InvalidOperationException) { } return null; }
+                    if (p == null) return "Moonlight did not start";
+                    for (var i = 0; i < 150; i++)
+                    {
+                        var left = p.WaitForExit(200);
+                        // Some builds keep their window open after the PC has agreed
+                        if (Logged("<cancel>1", asked) > 0 || left && p.ExitCode == 0)
+                        {
+                            if (!left && !p.WaitForExit(1000)) Stop(p);
+                            if (attempt > 1) Log.Write("quit: confirmed at attempt " + attempt);
+                            return null;
+                        }
+                        if (left) break;
+                    }
+                    Stop(p);
                 }
-                try { p.Kill(); } catch (InvalidOperationException) { }
-                return "The PC did not close the game";
+                Log.Write("quit: no answer yet, attempt " + attempt);
+                Thread.Sleep(1500);
             }
+            return "The PC did not confirm that the game closed";
+        }
+
+        private static void Stop(Process p)
+        {
+            try { if (!p.HasExited) p.Kill(); } catch (Exception ex) when (ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception) { }
         }
 
         /// <summary>Game Bar is in front when the widget starts a stream, so the stream has to be brought forward.</summary>
