@@ -7,6 +7,7 @@ namespace LibraryManager.Stream
     [DataContract]
     internal sealed class State
     {
+        [DataMember(Name = "xboxLogo")] public string XboxLogo;   // the same
         [DataMember(Name = "beat")] public long Beat;             // unix ms: the widget's alive test
         [DataMember(Name = "client")] public Client Client;
         [DataMember(Name = "hosts")] public List<Host> Hosts;
@@ -29,6 +30,7 @@ namespace LibraryManager.Stream
     [DataContract]
     internal sealed class Client
     {
+        [DataMember(Name = "logo")] public string Logo;           // file name in the art folder
         [DataMember(Name = "found")] public bool Found;
         [DataMember(Name = "path")] public string Path;
         [DataMember(Name = "version")] public string Version;
@@ -82,6 +84,7 @@ namespace LibraryManager.Stream
         [DataMember(Name = "kbps")] public int Kbps;
         [DataMember(Name = "hdr")] public string Hdr;             // on, off
         [DataMember(Name = "stats")] public string Stats;         // on, off
+        [DataMember(Name = "vrr")] public string Vrr;             // on, off
 
         public string Arguments()
         {
@@ -91,6 +94,8 @@ namespace LibraryManager.Stream
             if (Kbps > 0) a += " --bitrate " + Kbps;
             if (!string.IsNullOrEmpty(Hdr)) a += Hdr == "on" ? " --hdr" : " --no-hdr";
             if (!string.IsNullOrEmpty(Stats)) a += Stats == "on" ? " --performance-overlay" : " --no-performance-overlay";
+            // Moonlight lets the screen follow the stream (VRR) only without V-Sync, and its frame pacing would hold frames back
+            if (!string.IsNullOrEmpty(Vrr)) a += Vrr == "on" ? " --no-vsync --no-frame-pacing" : " --vsync";
             return a;
         }
     }

@@ -17,21 +17,34 @@
             </DoubleAnimationUsingKeyFrames>
         </Storyboard>
 
-        <DataTemplate x:Key="GameTile" x:DataType="local:StreamTile">
-            <Grid Width="{x:Bind Width, Mode=OneWay}" Height="{x:Bind Height, Mode=OneWay}" Background="{StaticResource Card}" CornerRadius="8">
-                <TextBlock Margin="8" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource Soft}" Text="{x:Bind Name}" TextAlignment="Center" TextWrapping="Wrap" Visibility="{x:Bind NoArt}" />
-                <Image Source="{x:Bind Art}" Stretch="UniformToFill" />
-                <!--  In the Xbox app's library  -->
-                <Border Margin="6" Width="28" Height="28" HorizontalAlignment="Right" VerticalAlignment="Top" Background="#E6107C10" CornerRadius="14" Visibility="{x:Bind Added, Mode=OneWay}">
-                    <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="White" Glyph="&#xE753;" />
+        <DataTemplate x:Key="GameRow" x:DataType="local:StreamGame">
+            <Grid Margin="0,0,0,6" Padding="8" Background="{StaticResource Row}" CornerRadius="8" ColumnSpacing="8" XYFocusKeyboardNavigation="Enabled">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Width="40" Height="40" Background="{StaticResource Card}" CornerRadius="6">
+                    <Grid>
+                        <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="18" Foreground="{StaticResource Soft}" Glyph="{x:Bind Glyph}" />
+                        <Image Source="{x:Bind Art}" Stretch="UniformToFill" />
+                    </Grid>
                 </Border>
-                <!--  Open on the PC  -->
-                <Border Margin="6" Padding="8,3" HorizontalAlignment="Left" VerticalAlignment="Bottom" Background="#E6141517" CornerRadius="10" Visibility="{x:Bind Open, Mode=OneWay}">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <Ellipse Width="6" Height="6" VerticalAlignment="Center" Fill="{StaticResource Accent}" />
-                        <TextBlock FontSize="11" Text="Open" />
+                <StackPanel Grid.Column="1" Margin="4,0,0,0" VerticalAlignment="Center">
+                    <TextBlock FontSize="14" MaxLines="2" Text="{x:Bind Title}" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                    <TextBlock Foreground="{x:Bind AboutColor, Mode=OneWay}" Style="{StaticResource Small}" Text="{x:Bind About, Mode=OneWay}" TextWrapping="Wrap" Visibility="{x:Bind AboutShown, Mode=OneWay}" />
+                </StackPanel>
+                <Button Grid.Column="2" AutomationProperties.Name="{x:Bind PlayName}" Click="Play_Click" DataContext="{x:Bind}" Style="{StaticResource BoxedIconButton}" ToolTipService.ToolTip="Play now">
+                    <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{StaticResource Accent}" Glyph="&#xE768;" />
+                </Button>
+                <Button Grid.Column="3" Width="146" Height="34" Padding="6,0" AutomationProperties.Name="{x:Bind KeepName, Mode=OneWay}" Click="Keep_Click" DataContext="{x:Bind}" Style="{StaticResource SecondaryButton}">
+                    <StackPanel Orientation="Horizontal">
+                        <FontIcon Margin="0,0,7,0" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource Accent}" Glyph="&#xE73E;" Visibility="{x:Bind AddedShown, Mode=OneWay}" />
+                        <Image Width="16" Height="16" Margin="0,0,7,0" Source="{x:Bind XboxLogo}" Visibility="{x:Bind LogoShown, Mode=OneWay}" />
+                        <TextBlock FontSize="13" Foreground="{x:Bind KeepColor, Mode=OneWay}" Text="{x:Bind KeepText, Mode=OneWay}" />
                     </StackPanel>
-                </Border>
+                </Button>
             </Grid>
         </DataTemplate>
     </Page.Resources>
@@ -58,9 +71,12 @@
                     <ColumnDefinition Width="72" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Button x:Name="ClientButton" Height="82" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,0" Click="Client_Click" Style="{StaticResource Flat}">
+                <Button x:Name="ClientButton" Height="88" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,0" Click="Client_Click" Style="{StaticResource Flat}">
                     <StackPanel Spacing="2">
-                        <FontIcon x:Name="ClientGlyph" FontFamily="Segoe MDL2 Assets" FontSize="24" Glyph="&#xE7FC;" Margin="0,0,0,4" />
+                        <Grid Height="30" Margin="0,0,0,4">
+                            <FontIcon x:Name="ClientGlyph" FontFamily="Segoe MDL2 Assets" FontSize="24" Glyph="&#xE7FC;" />
+                            <Image x:Name="ClientLogo" Width="30" Height="30" />
+                        </Grid>
                         <TextBlock x:Name="ClientName" HorizontalAlignment="Center" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                         <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="6">
                             <Ellipse x:Name="ClientDot" Width="7" Height="7" VerticalAlignment="Center" />
@@ -82,9 +98,12 @@
                         <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{StaticResource Amber}" Glyph="&#xE711;" />
                     </Border>
                 </Grid>
-                <Button x:Name="PcButton" Grid.Column="2" Height="82" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,0" Click="Pc_Click" Style="{StaticResource Flat}">
+                <Button x:Name="PcButton" Grid.Column="2" Height="88" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,0" Click="Pc_Click" Style="{StaticResource Flat}">
                     <StackPanel Spacing="2">
-                        <FontIcon x:Name="PcGlyph" FontFamily="Segoe MDL2 Assets" FontSize="24" Glyph="&#xE977;" Margin="0,0,0,4" />
+                        <Grid Height="30" Margin="0,0,0,4">
+                            <FontIcon x:Name="PcGlyph" FontFamily="Segoe MDL2 Assets" FontSize="24" Glyph="&#xE977;" />
+                            <Image x:Name="PcLogo" Width="30" Height="30" Source="ms-appx:///Assets/Sunshine.png" Visibility="Collapsed" />
+                        </Grid>
                         <TextBlock x:Name="PcName" HorizontalAlignment="Center" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                         <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="6">
                             <Ellipse x:Name="PcDot" Width="7" Height="7" VerticalAlignment="Center" />
@@ -144,14 +163,14 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <TextBlock x:Name="GamesTitle" FontSize="15" FontWeight="SemiBold" Text="Games" />
+                <TextBlock x:Name="GamesTitle" FontSize="15" FontWeight="SemiBold" Text="On your PC" />
                 <TextBlock x:Name="GamesCount" VerticalAlignment="Center" Style="{StaticResource Head}" />
                 <ProgressRing x:Name="GamesRing" Width="14" Height="14" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
             </StackPanel>
             <Button x:Name="AddAllButton" Grid.Column="1" Height="34" Click="AddAll_Click" Style="{StaticResource SecondaryButton}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource Accent}" Glyph="&#xE710;" />
-                    <TextBlock x:Name="AddAllText" Text="Add all" />
+                    <Image x:Name="AddAllLogo" Width="16" Height="16" />
+                    <TextBlock x:Name="AddAllText" Text="Add all to Xbox app" />
                 </StackPanel>
             </Button>
             <Button x:Name="RefreshButton" Grid.Column="2" AutomationProperties.Name="Read the games again" Click="Refresh_Click" Style="{StaticResource BoxedIconButton}" ToolTipService.ToolTip="Read the games again">
@@ -159,29 +178,12 @@
             </Button>
         </Grid>
 
-        <GridView
-            x:Name="Games"
-            Grid.Row="4"
-            Margin="-4,0,-10,0"
-            Padding="0,2,6,10"
-            IsItemClickEnabled="True"
-            ItemClick="Games_ItemClick"
-            ItemTemplate="{StaticResource GameTile}"
-            SelectionMode="None"
-            SizeChanged="Games_SizeChanged"
-            TabNavigation="Once">
-            <GridView.ItemContainerStyle>
-                <Style TargetType="GridViewItem">
-                    <Setter Property="Margin" Value="4" />
-                    <Setter Property="Padding" Value="0" />
-                    <Setter Property="MinWidth" Value="0" />
-                    <Setter Property="MinHeight" Value="0" />
-                    <Setter Property="CornerRadius" Value="8" />
-                    <Setter Property="FocusVisualMargin" Value="-3" />
-                    <Setter Property="UseSystemFocusVisuals" Value="True" />
-                </Style>
-            </GridView.ItemContainerStyle>
-        </GridView>
+        <ScrollViewer x:Name="GamesView" Grid.Row="4" Margin="0,0,-14,0" Padding="0,0,14,0" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <ItemsControl x:Name="Games" ItemTemplate="{StaticResource GameRow}" />
+                <TextBlock x:Name="MissingText" Margin="8,8,8,14" Style="{StaticResource Head}" TextWrapping="Wrap" />
+            </StackPanel>
+        </ScrollViewer>
         <StackPanel x:Name="Nothing" Grid.Row="4" Margin="20,24,20,0" VerticalAlignment="Top" Spacing="10" Visibility="Collapsed">
             <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="30" Foreground="{StaticResource Outline}" Glyph="&#xE753;" />
             <TextBlock x:Name="NothingText" FontSize="13" Foreground="{StaticResource Muted}" TextAlignment="Center" TextWrapping="Wrap" />

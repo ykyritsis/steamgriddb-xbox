@@ -24,46 +24,48 @@ using SteamGridDB.Xbox.Services.Xbox;
 
 namespace SteamGridDB.Xbox
 {
-    /// <summary>One game the PC offers.</summary>
-    public sealed class StreamTile : INotifyPropertyChanged
+    /// <summary>One game the PC offers, or its desktop.</summary>
+    public sealed class StreamGame : INotifyPropertyChanged
     {
-        private static readonly string[] sizes = { nameof(Width), nameof(Height) };
-        private Visibility added = Visibility.Collapsed, open = Visibility.Collapsed;
+        private bool added, open;
 
         public event PropertyChangedEventHandler PropertyChanged;
 
         public long Id { get; set; }
+
+        /// <summary>The name the PC knows it by.</summary>
         public string Name { get; set; }
+        public string Title { get; set; }
         public string ArtFile { get; set; }
         public bool IsTool { get; set; }
         public ImageSource Art { get; set; }
-        public Visibility NoArt => Art == null ? Visibility.Visible : Visibility.Collapsed;
-        public double Width { get; private set; } = 100;
-        public double Height { get; private set; } = 133;
+        public ImageSource XboxLogo { get; set; }
 
-        public Visibility Added { get => added; set { if (added != value) { added = value; Tell(nameof(Added)); } } }
-        public Visibility Open { get => open; set { if (open != value) { open = value; Tell(nameof(Open)); } } }
+        public bool IsDesktop => Name == "Desktop";
+        public string Glyph => IsDesktop ? "\uE977" : "\uE7FC";
+        public string PlayName => "Play " + Title;
 
-        // What a screen reader says
-        public override string ToString() => Name + (Added == Visibility.Visible ? ", in your library" : string.Empty) + (Open == Visibility.Visible ? ", open" : string.Empty);
+        public bool Added { get => added; set => Set(ref added, value); }
+        public bool Open { get => open; set => Set(ref open, value); }
 
-        public void Resize(double width)
+        public string About => open ? "Open on the PC" : IsDesktop ? "Your whole PC, for games not listed here" : string.Empty;
+        public SolidColorBrush AboutColor => Palette.Get(open ? "Accent" : "Muted");
+        public Visibility AboutShown => About.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        public string KeepText => added ? "In Xbox app" : "Add to Xbox app";
+        public string KeepName => added ? Title + " is in the Xbox app. Remove" : "Add " + Title + " to the Xbox app";
+        public SolidColorBrush KeepColor => Palette.Get(added ? "Muted" : "White");
+        public Visibility AddedShown => added ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility LogoShown => !added && XboxLogo != null ? Visibility.Visible : Visibility.Collapsed;
+
+        // All of the row's texts follow from these two, so everything is read again
+        private void Set(ref bool field, bool value)
         {
-            if (Math.Abs(width - Width) < 0.5)
+            if (field != value)
             {
-                return;
-            }
-
-            Width = width;
-            Height = Math.Round(width * 4 / 3);
-
-            foreach (string name in sizes)
-            {
-                Tell(name);
+                field = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
             }
         }
-
-        private void Tell(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 
     /// <summary>
@@ -72,7 +74,7 @@ namespace SteamGridDB.Xbox
     /// </summary>
     public sealed partial class StreamPage : Page, IHubPage
     {
-        private readonly ObservableCollection<StreamTile> tiles = new ObservableCollection<StreamTile>();
+        private readonly ObservableCollection<StreamGame> tiles = new ObservableCollection<StreamGame>();
         private readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         private readonly Dictionary<string, TextBlock> qualityTexts = new Dictionary<string, TextBlock>();
         private readonly Dictionary<string, Button> qualityButtons = new Dictionary<string, Button>();
@@ -203,6 +205,9 @@ namespace SteamGridDB.Xbox
             ClientName.Text = "Moonlight";
             ClientState.Text = client == null ? "Looking" : found ? AgentLink.Str(client, "version") is string v ? "Found, version " + v : "Found" : "Not on this device";
             ClientDot.Fill = Palette.Get(client == null ? "Outline" : found ? "Accent" : "Amber");
+            ClientLogo.Opacity = found ? 1 : 0.4;
+            SetLogo(ClientLogo, AgentLink.Str(client, "logo"));
+            ClientGlyph.Visibility = ClientLogo.Source == null ? Visibility.Visible : Visibility.Collapsed;
             ClientGlyph.Foreground = Palette.Get(found ? "White" : "Muted");
             Windows.UI.Xaml.Automation.AutomationProperties.SetName(ClientButton, "Moonlight, " + ClientState.Text);
         }
@@ -214,8 +219,24 @@ namespace SteamGridDB.Xbox
             PcName.Text = AgentLink.Str(pc, "name") ?? "Your PC";
             PcState.Text = state == null || link == "checking" ? "Looking" : online ? (AgentLink.Str(pc, "kind") ?? "Sunshine") + " is ready" : link == "waking" ? "Waking" : link == "offline" ? "Off or asleep" : "Not added yet";
             PcDot.Fill = Palette.Get(online ? "Accent" : state == null || link == "checking" ? "Outline" : "Amber");
+            // Sunshine's logo is also Vibeshine's; Apollo has its own
+            string kind = AgentLink.Str(pc, "kind");
+            PcLogo.Visibility = pc != null && kind != "Apollo" ? Visibility.Visible : Visibility.Collapsed;
+            PcLogo.Opacity = online ? 1 : 0.4;
+            PcGlyph.Visibility = PcLogo.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
             PcGlyph.Foreground = Palette.Get(online ? "White" : "Muted");
             Windows.UI.Xaml.Automation.AutomationProperties.SetName(PcButton, PcName.Text + ", " + PcState.Text);
+        }
+
+        private static ImageSource Picture(string art, int width) => art == null ? null : new BitmapImage(new Uri("ms-appdata:///local/Streaming/art/" + art)) { DecodePixelWidth = width };
+
+        private static void SetLogo(Image image, string file)
+        {
+            if (image.Tag as string != file)
+            {
+                image.Tag = file;
+                image.Source = Picture(file, 64);
+            }
         }
 
         private void ShowLine(bool streaming)
@@ -399,7 +420,8 @@ namespace SteamGridDB.Xbox
             string name = AgentLink.Str(now, "name") ?? (busy == "starting" ? starting : null);
 
             Now.Visibility = Visibility.Visible;
-            NowName.Text = name ?? "A game";
+            NowName.Text = name == "Desktop" ? PcName.Text + " desktop" : name ?? "A game";
+            openName = name;
             NowDot.Fill = Palette.Get(streaming ? "Accent" : "Amber");
             NowState.Text = busy == "starting" ? "Connecting to " + PcName.Text
                 : busy == "reconnecting" ? "Reconnecting"
@@ -413,7 +435,7 @@ namespace SteamGridDB.Xbox
             ApplyButton.Visibility = streaming && idle && changed ? Visibility.Visible : Visibility.Collapsed;
             QuitButton.Visibility = idle ? Visibility.Visible : Visibility.Collapsed;
 
-            StreamTile tile = tiles.FirstOrDefault(t => t.Name == name);
+            StreamGame tile = tiles.FirstOrDefault(t => t.Name == name);
 
             if (nowArtFor != (tile?.Id ?? 0))
             {
@@ -429,7 +451,7 @@ namespace SteamGridDB.Xbox
             return minutes < 1 ? string.Empty : minutes < 60 ? $"  •  {(int)minutes} min" : $"  •  {(int)minutes / 60} h {(int)minutes % 60} min";
         }
 
-        private string starting;
+        private string starting, openName;
 
         private void Play(string name)
         {
@@ -437,7 +459,7 @@ namespace SteamGridDB.Xbox
             StreamLink.Send("play", name);
         }
 
-        private void Resume_Click(object sender, RoutedEventArgs e) => Play(NowName.Text);
+        private void Resume_Click(object sender, RoutedEventArgs e) => Play(openName);
 
         private void End_Click(object sender, RoutedEventArgs e) => StreamLink.Send("end");
 
@@ -477,7 +499,7 @@ namespace SteamGridDB.Xbox
 
         private void MakeQuality()
         {
-            foreach (var (key, title) in new[] { ("size", "Resolution"), ("fps", "Frame rate"), ("kbps", "Bitrate"), ("hdr", "HDR"), ("stats", "Stats") })
+            foreach (var (key, title) in new[] { ("size", "Resolution"), ("fps", "Frame rate"), ("kbps", "Bitrate"), ("hdr", "HDR"), ("vrr", "VRR"), ("stats", "Stats") })
             {
                 var value = new TextBlock { FontSize = 13, FontWeight = Windows.UI.Text.FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Text = "-" };
                 var words = new StackPanel { Spacing = 1 };
@@ -558,7 +580,7 @@ namespace SteamGridDB.Xbox
                 return;
             }
 
-            if (key == "hdr" || key == "stats")
+            if (key == "hdr" || key == "vrr" || key == "stats")
             {
                 SetQuality(key, (now ?? Value(own, key)) == "on" ? "off" : "on");
 
@@ -576,6 +598,17 @@ namespace SteamGridDB.Xbox
                 values = values.Concat(new[] { fits }).OrderBy(v => double.Parse(v.Split('x').Last(), CultureInfo.InvariantCulture)).ToArray();
             }
 
+            // Just below the screen's own rate, so every frame stays within what VRR can follow
+            string vrrRate = null;
+
+            if (key == "fps" && fits != null && (Value(chosen, "vrr") ?? Value(own, "vrr")) == "on")
+            {
+                double rate = double.Parse(fits, CultureInfo.InvariantCulture);
+
+                vrrRate = Math.Floor(rate - rate * rate / 3600).ToString(CultureInfo.InvariantCulture);
+                values = values.Concat(new[] { vrrRate }).Distinct().OrderBy(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+            }
+
             AddChoice(menu, key, "As in Moonlight (" + Words(key, Value(own, key)) + ")", null, now == null);
             menu.Items.Add(new MenuFlyoutSeparator());
 
@@ -583,7 +616,7 @@ namespace SteamGridDB.Xbox
             {
                 string text = key == "size" ? value.Replace("x", " × ") : Words(key, value);
 
-                AddChoice(menu, key, text + (value == fits ? "  •  this screen" : string.Empty), value, now == value);
+                AddChoice(menu, key, text + (value == vrrRate ? "  •  best with VRR" : value == fits ? "  •  this screen" : string.Empty), value, now == value);
             }
 
             menu.ShowAt(qualityButtons[key]);
@@ -616,28 +649,34 @@ namespace SteamGridDB.Xbox
                 listKey = key;
                 nowArtFor = -1;
                 tiles.Clear();
+                SetLogo(AddAllLogo, AgentLink.Str(state, "xboxLogo"));
+
+                ImageSource xbox = AddAllLogo.Source;
 
                 foreach (JsonObject g in games)
                 {
                     string art = AgentLink.Str(g, "art");
 
-                    tiles.Add(new StreamTile
+                    string name = AgentLink.Str(g, "name");
+
+                    tiles.Add(new StreamGame
                     {
                         Id = (long)AgentLink.Num(g, "id"),
-                        Name = AgentLink.Str(g, "name"),
+                        Name = name,
+                        Title = name == "Desktop" ? PcName.Text + " desktop" : name,
                         IsTool = AgentLink.Bool(g, "tool"),
                         ArtFile = art,
-                        Art = art == null ? null : new BitmapImage(new Uri("ms-appdata:///local/Streaming/art/" + art)) { DecodePixelWidth = 240 }
+                        Art = name == "Desktop" ? null : Picture(art, 80),
+                        XboxLogo = xbox
                     });
                 }
 
-                Arrange();
                 ShowAdded();
             }
 
-            foreach (StreamTile tile in tiles)
+            foreach (StreamGame tile in tiles)
             {
-                tile.Open = openId != 0 && tile.Id == (long)openId ? Visibility.Visible : Visibility.Collapsed;
+                tile.Open = openId != 0 && tile.Id == (long)openId;
             }
 
             GamesHeader.Visibility = tiles.Count > 0 || listing || link == "online" ? Visibility.Visible : Visibility.Collapsed;
@@ -645,6 +684,8 @@ namespace SteamGridDB.Xbox
             GamesRing.Visibility = listing ? Visibility.Visible : Visibility.Collapsed;
             GamesCount.Text = tiles.Count == 0 ? string.Empty : tiles.Count(t => !t.IsTool).ToString();
             RefreshButton.IsEnabled = link == "online" && !listing;
+
+            MissingText.Text = tiles.Count == 0 ? string.Empty : "Game missing? Add it on " + PcName.Text + " in " + (AgentLink.Str(Pcs().FirstOrDefault(h => AgentLink.Str(h, "id") == host), "kind") ?? "Sunshine") + " under Applications, and it shows up here";
 
             string problem = AgentLink.Str(state, "listError");
             string nothing = tiles.Count > 0 ? null
@@ -657,51 +698,44 @@ namespace SteamGridDB.Xbox
             NothingText.Text = nothing ?? string.Empty;
         }
 
-        private void Games_SizeChanged(object sender, SizeChangedEventArgs e) => Arrange();
-
-        private void Arrange()
+        private void Play_Click(object sender, RoutedEventArgs e)
         {
-            double room = Games.ActualWidth - 6;
+            var game = (StreamGame)((FrameworkElement)sender).DataContext;
 
-            if (room < 100)
+            if (AgentLink.Str(state, "busy") != null)
             {
                 return;
             }
 
-            int columns = Math.Max(3, (int)Math.Round(room / 118));
-            double width = Math.Floor(room / columns) - 8;
-
-            foreach (StreamTile tile in tiles)
+            if (AgentLink.Obj(state, "stream") != null)
             {
-                tile.Resize(width);
-            }
-        }
+                Note("Something is streaming already. End that stream first", true);
 
-        private void Games_ItemClick(object sender, ItemClickEventArgs e)
-        {
-            var tile = (StreamTile)e.ClickedItem;
-            var menu = new MenuFlyout();
-            bool isAdded = tile.Added == Visibility.Visible;
-            var play = new MenuFlyoutItem { Text = tile.Open == Visibility.Visible ? "Resume" : "Play", Icon = new FontIcon { FontFamily = new FontFamily("Segoe MDL2 Assets"), Glyph = "" }, IsEnabled = AgentLink.Str(state, "busy") == null && AgentLink.Obj(state, "stream") == null };
-            var keep = new MenuFlyoutItem { Text = isAdded ? "Remove from the Xbox app" : "Add to the Xbox app", Icon = new FontIcon { FontFamily = new FontFamily("Segoe MDL2 Assets"), Glyph = isAdded ? "" : "" }, IsEnabled = !adding };
+                return;
+            }
 
             // When the PC sleeps, the player wakes it first
-            play.Click += (s, a) => Play(tile.Name);
-            keep.Click += async (s, a) =>
+            Play(game.Name);
+        }
+
+        private async void Keep_Click(object sender, RoutedEventArgs e)
+        {
+            var button = (Button)sender;
+            var game = (StreamGame)button.DataContext;
+
+            if (!game.Added)
             {
-                if (isAdded)
-                {
-                    await RemoveAsync(tile);
-                }
-                else
-                {
-                    await AddAsync(new List<StreamTile> { tile });
-                }
-            };
-            menu.Items.Add(new MenuFlyoutItem { Text = tile.Name, IsEnabled = false });
-            menu.Items.Add(play);
-            menu.Items.Add(keep);
-            menu.ShowAt(Games.ContainerFromItem(tile) as FrameworkElement ?? Games);
+                await AddAsync(new List<StreamGame> { game });
+
+                return;
+            }
+
+            var menu = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+            var remove = new MenuFlyoutItem { Text = "Remove from Xbox app", Icon = new FontIcon { FontFamily = new FontFamily("Segoe MDL2 Assets"), Glyph = "\uE74D" }, IsEnabled = !adding };
+
+            remove.Click += async (s, a) => await RemoveAsync(game);
+            menu.Items.Add(remove);
+            menu.ShowAt(button);
         }
 
         private void Refresh_Click(object sender, RoutedEventArgs e) => StreamLink.Send("refresh");
@@ -722,26 +756,26 @@ namespace SteamGridDB.Xbox
             }
         }
 
-        private List<CustomGameEntry> EntriesOf(StreamTile tile) =>
+        private List<CustomGameEntry> EntriesOf(StreamGame tile) =>
             added.Where(e => StreamLink.NameOf(e) == tile.Name && string.Equals(StreamLink.PcOf(e), PcName.Text, StringComparison.OrdinalIgnoreCase)).ToList();
 
         private void ShowAdded()
         {
-            foreach (StreamTile tile in tiles)
+            foreach (StreamGame tile in tiles)
             {
-                tile.Added = EntriesOf(tile).Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                tile.Added = EntriesOf(tile).Count > 0;
             }
 
-            int left = tiles.Count(t => !t.IsTool && t.Added == Visibility.Collapsed), games = tiles.Count(t => !t.IsTool);
+            int left = tiles.Count(t => !t.IsTool && !t.Added), games = tiles.Count(t => !t.IsTool);
 
-            AddAllText.Text = left == games ? "Add all" : "Add " + left + " more";
+            AddAllText.Text = left == games ? "Add all to Xbox app" : "Add " + left + " more to Xbox app";
             AddAllButton.Visibility = left > 0 ? Visibility.Visible : Visibility.Collapsed;
             AddAllButton.IsEnabled = !adding;
         }
 
         private async void AddAll_Click(object sender, RoutedEventArgs e)
         {
-            List<StreamTile> wanted = tiles.Where(t => !t.IsTool && t.Added == Visibility.Collapsed).ToList();
+            List<StreamGame> wanted = tiles.Where(t => !t.IsTool && !t.Added).ToList();
             var text = new TextBlock
             {
                 Text = $"Each game gets a cover with a small cloud on it. Press one in the Xbox app and it plays from {PcName.Text}.\n\nThe Xbox app restarts once to show them.",
@@ -778,7 +812,7 @@ namespace SteamGridDB.Xbox
             return true;
         }
 
-        private async Task AddAsync(List<StreamTile> wanted)
+        private async Task AddAsync(List<StreamGame> wanted)
         {
             if (!CanChangeLibrary())
             {
@@ -806,7 +840,7 @@ namespace SteamGridDB.Xbox
 
                         try
                         {
-                            entries[i] = await StreamLink.CreateEntryAsync(player, id, pc, tile.Name, tile.ArtFile, client, images);
+                            entries[i] = await StreamLink.CreateEntryAsync(player, id, pc, tile.Name, tile.Title, tile.IsTool, tile.ArtFile, client, images);
                             Progress($"Finding covers ({++done} of {wanted.Count})");
                         }
                         finally
@@ -826,7 +860,7 @@ namespace SteamGridDB.Xbox
                 int kept = await CustomLibraryWriter.CountEntriesAsync(ids);
 
                 await ReadAddedAsync();
-                Finish(kept == ids.Count ? (kept == 1 ? $"{wanted[0].Name} is in the Xbox app now" : $"{kept} games are in the Xbox app now")
+                Finish(kept == ids.Count ? (kept == 1 ? $"{wanted[0].Title} is in the Xbox app now" : $"{kept} games are in the Xbox app now")
                     : $"The Xbox app kept {kept} of {ids.Count} games. Close it completely and add the rest again", kept != ids.Count);
             }
             catch (Exception ex)
@@ -836,7 +870,7 @@ namespace SteamGridDB.Xbox
             }
         }
 
-        private async Task RemoveAsync(StreamTile tile)
+        private async Task RemoveAsync(StreamGame tile)
         {
             if (!CanChangeLibrary())
             {
@@ -851,7 +885,7 @@ namespace SteamGridDB.Xbox
             {
                 await CustomLibraryWriter.RemoveEntriesAsync(EntriesOf(tile).Select(e => e.Id));
                 await ReadAddedAsync();
-                Finish(tile.Name + " is no longer in the Xbox app", false);
+                Finish(tile.Title + " is no longer in the Xbox app", false);
             }
             catch (Exception ex)
             {

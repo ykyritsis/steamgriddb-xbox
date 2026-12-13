@@ -235,6 +235,7 @@
     <Content Include="Assets\Icons\icon.targetsize-32.png" />
     <Content Include="Assets\Icons\icon.targetsize-44.png" />
     <Content Include="Assets\CloudBadge.png" />
+    <Content Include="Assets\Sunshine.png" />
     <Content Include="Assets\LargeTile.scale-100.png" />
     <Content Include="Assets\LargeTile.scale-125.png" />
     <Content Include="Assets\LargeTile.scale-150.png" />

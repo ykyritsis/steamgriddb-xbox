@@ -21,7 +21,7 @@ namespace LibraryManager.Stream
         private static readonly object Gate = new object();
         private static readonly TimeSpan ListAge = TimeSpan.FromMinutes(10);
 
-        private static string _work, _art, _note, _busy, _listError, _testClient, _testArguments = "";
+        private static string _xboxLogo, _work, _art, _note, _busy, _listError, _testClient, _testArguments = "";
         private static long _noteId;
         private static Settings _settings;
         private static List<Host> _hosts = new List<Host>();
@@ -54,6 +54,7 @@ namespace LibraryManager.Stream
                 _settings = Places.Load();
                 Places.InstallPlayer();
                 foreach (var old in Directory.GetFiles(_work, "req-*")) File.Delete(old);   // never act on a press from an earlier session
+                _xboxLogo = Logos.OfXboxApp(_art);
                 LookAround();
                 new Thread(Watch) { IsBackground = true }.Start();
                 try { Run(); } finally { _stop = true; }
@@ -164,6 +165,7 @@ namespace LibraryManager.Stream
                 case "fps": q.Fps = n >= 10 && n <= 480 ? n : 0; break;
                 case "kbps": q.Kbps = n >= 500 && n <= 500000 ? n : 0; break;
                 case "hdr": q.Hdr = value == "on" || value == "off" ? value : null; break;
+                case "vrr": q.Vrr = value == "on" || value == "off" ? value : null; break;
                 case "stats": q.Stats = value == "on" || value == "off" ? value : null; break;
             }
         }
@@ -203,7 +205,7 @@ namespace LibraryManager.Stream
                 }
                 return new State
                 {
-                    Beat = Json.Now(), Client = _client, Hosts = Shown(), Host = host == null ? null : host.Id, Link = LinkTo(host), Games = games,
+                    Beat = Json.Now(), XboxLogo = _xboxLogo, Client = _client, Hosts = Shown(), Host = host == null ? null : host.Id, Link = LinkTo(host), Games = games,
                     Listing = _listing, ListError = _listError, Stream = stream, Running = running, Busy = _busy, Quality = _settings.Quality, Own = Moonlight.Own(), Screen = Screen(),
                     Player = Places.Player, Note = _note, NoteId = _noteId
                 };
@@ -229,7 +231,7 @@ namespace LibraryManager.Stream
         private static void LookAround()
         {
             var path = _testClient ?? Moonlight.Find(_settings.Client);
-            if (path != _client.Path) _client = new Client { Found = path != null, Path = path, Version = path == null ? null : Moonlight.Version(path) };
+            if (path != _client.Path) _client = new Client { Found = path != null, Path = path, Version = path == null ? null : Moonlight.Version(path), Logo = path == null ? null : Logos.OfProgram(path, _art) };
             if (path != null && path != _settings.Client) { _settings.Client = path; Places.Save(_settings); }
 
             var now = Moonlight.Hosts();

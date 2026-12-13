@@ -85,7 +85,7 @@ namespace LibraryManager.Stream
             {
                 if (k == null) return new Quality();
                 int w = Number(k, "width"), h = Number(k, "height");
-                return new Quality { Size = w > 0 && h > 0 ? w + "x" + h : null, Fps = Number(k, "fps"), Kbps = Number(k, "bitrate"), Hdr = Flag(k, "hdr") ? "on" : "off", Stats = "off" };
+                return new Quality { Size = w > 0 && h > 0 ? w + "x" + h : null, Fps = Number(k, "fps"), Kbps = Number(k, "bitrate"), Hdr = Flag(k, "hdr") ? "on" : "off", Stats = "off", Vrr = k.GetValue("vsync") != null && !Flag(k, "vsync") ? "on" : "off" };
             }
         }
 

@@ -116,11 +116,13 @@ namespace SteamGridDB.Xbox.Services
         public static string PcOf(CustomGameEntry entry) => Regex.Match(entry.ExecutableCommandArgs ?? string.Empty, "--pc \"([^\"]*)\"").Groups[1].Value;
 
         /// <summary>Makes the library entry of a streamed game, with a square cover that has a cloud on it.</summary>
+        /// <param name="name">What the Xbox app calls it.</param>
+        /// <param name="isTool">The desktop or Steam itself. Looking for a cover by that name would find some unrelated game.</param>
         /// <param name="art">The picture the PC offers, used when no square cover is found.</param>
-        public static async Task<CustomGameEntry> CreateEntryAsync(string player, string host, string pc, string game, string art, SteamGridDbClient client, StorageFolder imagesFolder)
+        public static async Task<CustomGameEntry> CreateEntryAsync(string player, string host, string pc, string game, string name, bool isTool, string art, SteamGridDbClient client, StorageFolder imagesFolder)
         {
-            string title = Regex.Replace(game, "[™®©]", string.Empty).Trim();
-            string cover = await LibraryCoverProvider.SaveCoverAsync(new ScannedGame { RawName = game }, title, null, true, client, imagesFolder);
+            string title = Regex.Replace(name, "[™®©]", string.Empty).Trim();
+            string cover = isTool ? string.Empty : await LibraryCoverProvider.SaveCoverAsync(new ScannedGame { RawName = game }, title, null, true, client, imagesFolder);
 
             if (cover.Length == 0 && art != null)
             {
