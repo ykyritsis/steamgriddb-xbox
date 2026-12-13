@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.4
+
+**New**
+- **Streaming tab:** play the games of your gaming PC on this device, with [Moonlight](https://moonlight-stream.org/) here and Sunshine, Vibeshine or Apollo on the PC. Nothing else has to be installed on either side.
+  - **In the Xbox app:** add a streamed game, or the PC's desktop, with its cover and a small cloud on it. Pressing it starts the stream.
+  - **Always clear what is going on:** whether Moonlight is found, whether the PC is on, and which game is streaming. A sleeping PC can be woken from here.
+  - **Picture settings:** resolution, frame rate, bitrate, HDR, VRR and the stats overlay. Stats can be switched while you play.
+  - **End stream** keeps the game open on the PC. **Quit game** closes it and waits until the PC confirms.
+
+**Changed**
+- **One look for every tab.** Each opens with a card that shows how things are. Rows, tiles, fields and colours are the same everywhere, and results show in one bar that leaves by itself.
+- The d-pad and arrow keys reach everything. Before, lists could take the focus and only scroll.
+
 ## 2.3
 
 **New**
