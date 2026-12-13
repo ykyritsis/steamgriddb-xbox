@@ -406,7 +406,7 @@ namespace SteamGridDB.Xbox
                 : busy == "reconnecting" ? "Reconnecting"
                 : busy == "ending" ? "Ending the stream"
                 : busy == "stats" ? "Streaming from " + TopCard.RightName.Text
-                : busy == "quitting" ? "Closing the game on " + TopCard.RightName.Text + ". Can take a minute"
+                : busy == "quitting" ? "Closing the game on " + TopCard.RightName.Text + ". Can take a few minutes"
                 : streaming && changed ? "Reconnect to use the new quality"
                 : streaming ? "Streaming from " + TopCard.RightName.Text + Minutes(AgentLink.Num(stream, "since"))
                 : "Still open on " + TopCard.RightName.Text;

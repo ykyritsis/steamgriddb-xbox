@@ -379,12 +379,12 @@ namespace LibraryManager.Stream
 
         /// <summary>
         /// Closes the game on the PC with Moonlight's own command, which also gives the PC its own screen back. Null when the PC
-        /// confirmed it. While a game is still starting the PC can take the better part of a minute to get round to it, and
+        /// confirmed it. While a game is still starting the PC can take minutes to get round to it, and
         /// Moonlight gives up before that, so this asks again: the PC only says yes once nothing is open any more.
         /// </summary>
         public static string Quit(string exe, string host)
         {
-            var until = DateTime.UtcNow.AddSeconds(100);
+            var until = DateTime.UtcNow.AddSeconds(240);
             for (var attempt = 1; DateTime.UtcNow < until; attempt++)
             {
                 var asked = DateTime.UtcNow;
@@ -408,7 +408,7 @@ namespace LibraryManager.Stream
                 Log.Write("quit: no answer yet, attempt " + attempt);
                 Thread.Sleep(1500);
             }
-            return "The PC did not confirm that the game closed";
+            return "The PC has not confirmed yet. The game can still close by itself";
         }
 
         private static void Stop(Process p)

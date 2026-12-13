@@ -136,7 +136,7 @@ The full list, with the reasons, is in the [changelog](CHANGELOG.md).
 - The Xbox app may need **Refresh Xbox app** before it shows a new cover.
 - The built-in launcher tiles (Steam, Battle.net, EA app and so on) are part of the Xbox app and can't be changed.
 - The Xbox app's custom game list has no official documentation, so an update to the app could break adding games until this widget catches up.
-- Streaming needs a PC that is already paired in Moonlight. A game that is still loading can take up to a minute to close with **Quit game**, and some hosts lose track of slow starting games and leave them open.
+- Streaming needs a PC that is already paired in Moonlight. **Quit game** depends on the PC: while a game is still loading, Vibeshine has taken up to three minutes to close it, and it can lose track of slow starting games and leave them open.
 - SteamGridDB results show the first 50 square covers and 50 icons. Demos need a manual search.
 - 3x and 4x XeSS frame generation need an Intel Arc GPU.
 

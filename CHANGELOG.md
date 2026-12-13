@@ -7,7 +7,7 @@
   - **In the Xbox app:** add a streamed game, or the PC's desktop, with its cover and a small cloud on it. Pressing it starts the stream.
   - **Always clear what is going on:** whether Moonlight is found, whether the PC is on, and which game is streaming. A sleeping PC can be woken from here.
   - **Picture settings:** resolution, frame rate, bitrate, HDR, VRR and the stats overlay. Stats can be switched while you play.
-  - **End stream** keeps the game open on the PC. **Quit game** closes it and waits until the PC confirms.
+  - **End stream** keeps the game open on the PC. **Quit game** asks the PC to close it and waits for the answer, which can take a few minutes while a game is still loading.
 
 **Changed**
 - **One look for every tab.** Each opens with a card that shows how things are. Rows, tiles, fields and colours are the same everywhere, and results show in one bar that leaves by itself.
