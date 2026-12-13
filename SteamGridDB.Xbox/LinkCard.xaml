@@ -20,7 +20,7 @@
 
     <Grid Background="{StaticResource Card}" CornerRadius="10">
         <!--  A game's own art, faint behind the card  -->
-        <Rectangle Opacity="0.22">
+        <Rectangle Opacity="0.13">
             <Rectangle.Fill>
                 <ImageBrush x:Name="Art" x:FieldModifier="public" Stretch="UniformToFill" />
             </Rectangle.Fill>

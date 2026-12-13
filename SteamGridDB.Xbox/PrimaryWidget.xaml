@@ -361,12 +361,12 @@
 
                                 <StackPanel
                                     Grid.Column="2"
-                                    Margin="8,0,0,0"
+                                    Margin="2,0,0,0"
                                     Orientation="Horizontal"
-                                    Spacing="6"
                                     VerticalAlignment="Center">
                                     <Button
                                         Click="ChangeCover_Click"
+                                        Margin="6,0,0,0"
                                         Style="{StaticResource BoxedIconButton}"
                                         Tag="{x:Bind}"
                                         AutomationProperties.Name="Change cover"
@@ -378,6 +378,7 @@
                                     </Button>
                                     <Button
                                         Click="RestoreBackup_Click"
+                                        Margin="6,0,0,0"
                                         Style="{StaticResource BoxedIconButton}"
                                         Tag="{x:Bind}"
                                         Visibility="{x:Bind RestoreButtonVisibility, Mode=OneWay}"
@@ -390,6 +391,7 @@
                                     </Button>
                                     <Button
                                         Click="RemoveCustomEntry_Click"
+                                        Margin="6,0,0,0"
                                         Style="{StaticResource BoxedIconButton}"
                                         Tag="{x:Bind}"
                                         Visibility="{x:Bind RemoveButtonVisibility, Mode=OneWay}"
