@@ -30,7 +30,7 @@ namespace LibraryManager.Stream
                 using (var picture = icon.ToBitmap()) picture.Save(Path.Combine(art, "logo-moonlight.png"), ImageFormat.Png);
                 return "logo-moonlight.png";
             }
-            catch (Exception ex) { Log.Write("moonlight logo: " + ex.Message); return null; }
+            catch (Exception ex) { return Kept(art, "logo-moonlight.png", ex); }   // the tab may be showing it
             finally { if (icons[0] != IntPtr.Zero) DestroyIcon(icons[0]); }
         }
 
@@ -54,7 +54,14 @@ namespace LibraryManager.Stream
                     }
                 }
             }
-            catch (Exception ex) { Log.Write("xbox logo: " + ex.Message); return null; }
+            catch (Exception ex) { return Kept(art, "logo-xbox.png", ex); }
+        }
+
+        private static string Kept(string art, string name, Exception ex)
+        {
+            if (File.Exists(Path.Combine(art, name))) return name;
+            Log.Write(name + ": " + ex.Message);
+            return null;
         }
 
         private static int Size(string file) { using (var i = Image.FromFile(file)) return i.Width; }

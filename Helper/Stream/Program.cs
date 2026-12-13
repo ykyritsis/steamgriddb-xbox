@@ -138,6 +138,7 @@ namespace LibraryManager.Stream
                 case "set":
                     Set(r.Key, r.Value ?? "");
                     Places.Save(_settings);
+                    if (r.Key == "stats" && Moonlight.StreamWindow() != IntPtr.Zero) Act("stats", () => Moonlight.ToggleStats() ? null : "The stats change when the stream starts again");
                     break;
                 case "play":
                     if (host != null) Act("starting", () => Play(host, r.Key));
@@ -367,6 +368,13 @@ namespace LibraryManager.Stream
         private static string Quit(Host h)
         {
             var name = Places.ReadSession();
+            string game = name == null ? null : name.Name;
+            if (game != null && !Moonlight.IsTool(game) && Moonlight.StreamWindow() != IntPtr.Zero)
+            {
+                var pressed = Moonlight.CloseGame();
+                Log.Write("close game: " + (pressed ? "Alt+F4 sent" : "shortcut not taken"));
+                if (pressed) for (var i = 0; i < 25 && Moonlight.StreamWindow() != IntPtr.Zero; i++) Thread.Sleep(200);   // time to save and close
+            }
             if (!Moonlight.End()) return "The stream did not close, so the game was left open";
             var error = Moonlight.Quit(_client.Path, h.Id);
             return error ?? (name == null || name.Name == null ? "Game closed on " + h.Name : name.Name + " closed on " + h.Name);

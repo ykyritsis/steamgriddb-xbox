@@ -94,8 +94,8 @@ namespace LibraryManager.Stream
             if (Kbps > 0) a += " --bitrate " + Kbps;
             if (!string.IsNullOrEmpty(Hdr)) a += Hdr == "on" ? " --hdr" : " --no-hdr";
             if (!string.IsNullOrEmpty(Stats)) a += Stats == "on" ? " --performance-overlay" : " --no-performance-overlay";
-            // Moonlight lets the screen follow the stream (VRR) only without V-Sync, and its frame pacing would hold frames back
-            if (!string.IsNullOrEmpty(Vrr)) a += Vrr == "on" ? " --no-vsync --no-frame-pacing" : " --vsync";
+            // The normal Moonlight lets the screen follow the stream (VRR) only without V-Sync, and its frame pacing would hold frames back
+            if (!string.IsNullOrEmpty(Vrr)) a += Moonlight.HasVrr ? (Vrr == "on" ? " --vrr --vsync" : " --no-vrr") : Vrr == "on" ? " --no-vsync --no-frame-pacing" : " --vsync";
             return a;
         }
     }

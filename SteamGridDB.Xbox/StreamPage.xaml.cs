@@ -407,7 +407,7 @@ namespace SteamGridDB.Xbox
             JsonObject now = stream ?? running;
 
             // "starting" has a card too, so the press is seen to do something
-            if (now == null && busy == null)
+            if (now == null && (busy == null || busy == "stats"))
             {
                 Now.Visibility = Visibility.Collapsed;
                 changed = false;
@@ -416,7 +416,7 @@ namespace SteamGridDB.Xbox
                 return;
             }
 
-            bool streaming = stream != null, idle = busy == null;
+            bool streaming = stream != null, idle = busy == null || busy == "stats";
             string name = AgentLink.Str(now, "name") ?? (busy == "starting" ? starting : null);
 
             Now.Visibility = Visibility.Visible;
@@ -426,6 +426,7 @@ namespace SteamGridDB.Xbox
             NowState.Text = busy == "starting" ? "Connecting to " + PcName.Text
                 : busy == "reconnecting" ? "Reconnecting"
                 : busy == "ending" ? "Ending the stream"
+                : busy == "stats" ? "Streaming from " + PcName.Text
                 : busy == "quitting" ? "Closing the game on " + PcName.Text
                 : streaming && changed ? "Reconnect to use the new quality"
                 : streaming ? "Streaming from " + PcName.Text + Minutes(AgentLink.Num(stream, "since"))
@@ -633,7 +634,8 @@ namespace SteamGridDB.Xbox
         private void SetQuality(string key, string value)
         {
             StreamLink.Send("set", key, value);
-            changed = AgentLink.Obj(state, "stream") != null;
+            // The stats are switched in the open stream; everything else needs a new connection
+            changed |= key != "stats" && AgentLink.Obj(state, "stream") != null;
         }
 
         // ------------------------------------------------------------------ games

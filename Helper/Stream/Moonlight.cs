@@ -26,6 +26,8 @@ namespace LibraryManager.Stream
 
         private static readonly string[] Tools = { "Desktop", "Steam Big Picture", "Virtual Display", "Virtual Desktop", "Playnite" };
 
+        public static bool IsTool(string name) { return Tools.Contains(name, StringComparer.OrdinalIgnoreCase); }
+
         // Only of use next to a stream that is already open
         private static readonly string[] Extras = { "Remote Input", "Remote Monitor", "Terminate" };
 
@@ -93,8 +95,15 @@ namespace LibraryManager.Stream
             {
                 if (k == null) return new Quality();
                 int w = Number(k, "width"), h = Number(k, "height");
-                return new Quality { Size = w > 0 && h > 0 ? w + "x" + h : null, Fps = Number(k, "fps"), Kbps = Number(k, "bitrate"), Hdr = Flag(k, "hdr") ? "on" : "off", Stats = "off", Vrr = k.GetValue("vsync") != null && !Flag(k, "vsync") ? "on" : "off" };
+                return new Quality { Size = w > 0 && h > 0 ? w + "x" + h : null, Fps = Number(k, "fps"), Kbps = Number(k, "bitrate"), Hdr = Flag(k, "hdr") ? "on" : "off", Stats = Flag(k, "showperfoverlay") ? "on" : "off",
+                    Vrr = (k.GetValue("enablevrr") != null ? Flag(k, "enablevrr") && Flag(k, "vsync") : k.GetValue("vsync") != null && !Flag(k, "vsync")) ? "on" : "off" };
             }
+        }
+
+        /// <summary>A build of Moonlight that has VRR as a setting of its own (Nonary's). It needs V-Sync on, where the normal one needs it off.</summary>
+        public static bool HasVrr
+        {
+            get { using (var k = Registry.CurrentUser.OpenSubKey(RegistryPath)) return k != null && k.GetValue("enablevrr") != null; }
         }
 
         private static int Number(RegistryKey k, string name) { int n; return int.TryParse(Convert.ToString(k.GetValue(name)), out n) ? n : 0; }
@@ -310,13 +319,76 @@ namespace LibraryManager.Stream
             return false;
         }
 
+        // ------------------------------------------------------------------ Moonlight's own shortcuts
+
+        private const int Control = 0x1D0011, Alt = 0x380012, Shift = 0x2A0010, S = 0x1F0053, K = 0x25004B, F4 = 0x3E0073;   // scan code and key
+
+
+        /// <summary>Presses keys in the stream's window only, whatever is in front.</summary>
+        internal static void Press(IntPtr window, params int[] keys)
+        {
+            foreach (var k in keys) PostMessage(window, 0x100, (IntPtr)(k & 0xFFFF), (IntPtr)(1 | (k & 0xFF0000)));
+            foreach (var k in keys.Reverse()) PostMessage(window, 0x101, (IntPtr)(k & 0xFFFF), (IntPtr)unchecked((int)0xC0000001 | (k & 0xFF0000)));
+        }
+
+        /// <summary>Counts a line in the log Moonlight is writing now: the only way to know that it did something.</summary>
+        private static int Logged(string text)
+        {
+            try
+            {
+                var log = new DirectoryInfo(Path.GetTempPath()).GetFiles("Moonlight-*.log").OrderByDescending(f => f.CreationTimeUtc).FirstOrDefault();
+                if (log == null) return 0;
+                using (var reader = new StreamReader(new FileStream(log.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)))
+                {
+                    var n = 0;
+                    for (var line = reader.ReadLine(); line != null; line = reader.ReadLine()) if (line.Contains(text)) n++;
+                    return n;
+                }
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return 0; }
+        }
+
+        private static bool Shortcut(string logged, params int[] keys)
+        {
+            var w = StreamWindow();
+            if (w == IntPtr.Zero) return false;
+            var before = Logged(logged);
+            Press(w, keys);
+            for (var i = 0; i < 12; i++) { Thread.Sleep(100); if (Logged(logged) > before) return true; }
+            return false;
+        }
+
+        /// <summary>Shows or hides the statistics in the open stream.</summary>
+        public static bool ToggleStats() { return Shortcut("stats toggle combo", Control, Alt, Shift, S); }
+
+        /// <summary>
+        /// Presses Alt+F4 in the game on the PC. The PC can lose track of a game that starts slowly and then leaves it running
+        /// when told to quit, but this reaches whatever is being played. Moonlight only passes Alt+F4 on while it captures
+        /// system keys; otherwise that would close the stream.
+        /// </summary>
+        public static bool CloseGame()
+        {
+            bool captures;
+            using (var k = Registry.CurrentUser.OpenSubKey(RegistryPath)) captures = k != null && Number(k, "capturesyskeys") != 0;
+            if (!captures && !Shortcut("keyboard grab toggle combo", Control, Alt, Shift, K)) return false;
+            var w = StreamWindow();
+            if (w == IntPtr.Zero) return false;
+            Press(w, Alt, F4);
+            return true;
+        }
+
         /// <summary>Closes the game on the PC with Moonlight's own command. Null when that worked.</summary>
         public static string Quit(string exe, string host)
         {
             using (var p = Process.Start(new ProcessStartInfo(exe, "quit " + host) { UseShellExecute = true, WindowStyle = ProcessWindowStyle.Minimized }))
             {
                 if (p == null) return "Moonlight did not start";
-                if (p.WaitForExit(25000)) return p.ExitCode == 0 ? null : "The PC did not close the game";
+                // Some builds keep their window open after the PC has agreed
+                for (var i = 0; i < 125; i++)
+                {
+                    if (p.WaitForExit(200)) return p.ExitCode == 0 ? null : "The PC did not close the game";
+                    if (Logged("<cancel>1") > 0) { if (!p.WaitForExit(1000)) try { p.Kill(); } catch (InvalidOperationException) { } return null; }
+                }
                 try { p.Kill(); } catch (InvalidOperationException) { }
                 return "The PC did not close the game";
             }

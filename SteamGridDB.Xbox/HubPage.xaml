@@ -8,7 +8,8 @@
     <!--  The widget's frame: four tabs, each a page of its own that is opened the first time it is used  -->
     <Grid>
         <Rectangle x:Name="Backdrop" Fill="{StaticResource Surface}" />
-        <Grid x:Name="Main">
+        <!--  One area for the arrow keys and the d-pad, so they reach everything  -->
+        <Grid x:Name="Main" XYFocusKeyboardNavigation="Enabled">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />

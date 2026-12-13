@@ -23,7 +23,7 @@ namespace SteamGridDB.Xbox.Services.Artwork
         // much larger, so small images are scaled up to at least this size
         public const uint MinimumSize = 512;
 
-        /// <summary>Draws a badge over the top right of a square cover. Both are PNGs, the badge with transparency.</summary>
+        /// <summary>Draws a badge over the bottom right of a square cover. Both are PNGs, the badge with transparency.</summary>
         public static async Task<IBuffer> AddBadgeAsync(IBuffer cover, IBuffer badge)
         {
             using (var coverStream = new InMemoryRandomAccessStream())
@@ -36,7 +36,7 @@ namespace SteamGridDB.Xbox.Services.Artwork
                 badgeStream.Seek(0);
 
                 BitmapDecoder decoder = await BitmapDecoder.CreateAsync(coverStream);
-                uint width = decoder.PixelWidth, height = decoder.PixelHeight, side = Math.Min(width, height) / 5, gap = side / 5;
+                uint width = decoder.PixelWidth, height = decoder.PixelHeight, side = Math.Min(width, height) * 4 / 25, gap = side / 4;
                 byte[] pixels = await GetPixelsAsync(decoder, width, height);
                 byte[] mark = await GetPixelsAsync(await BitmapDecoder.CreateAsync(badgeStream), side, side);
 
@@ -44,7 +44,7 @@ namespace SteamGridDB.Xbox.Services.Artwork
                 {
                     for (uint x = 0; x < side; x++)
                     {
-                        uint from = (y * side + x) * 4, to = ((y + gap) * width + width - side - gap + x) * 4;
+                        uint from = (y * side + x) * 4, to = ((height - side - gap + y) * width + width - side - gap + x) * 4;
                         int alpha = mark[from + 3];
 
                         for (uint c = 0; c < 3; c++)
