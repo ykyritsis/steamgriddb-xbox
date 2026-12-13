@@ -32,6 +32,24 @@ namespace OptiHelper.Companion
         /// <summary>The plugin's last report, or null when it is not there or older than 20 s (game closed).</summary>
         public static Dictionary<string, string> Status(string folder)
         {
+            // Asked several times in a row for one look at the game, and the plugin writes only every few seconds.
+            lock (LastGate)
+            {
+                if (_lastFolder == folder && unchecked(Environment.TickCount - _lastAt) < 300) return _last;
+                _last = ReadStatus(folder);
+                _lastFolder = folder;
+                _lastAt = Environment.TickCount;
+                return _last;
+            }
+        }
+
+        private static readonly object LastGate = new object();
+        private static Dictionary<string, string> _last;
+        private static string _lastFolder;
+        private static int _lastAt;
+
+        private static Dictionary<string, string> ReadStatus(string folder)
+        {
             try
             {
                 var path = Path.Combine(folder, "optihelper_live.status");

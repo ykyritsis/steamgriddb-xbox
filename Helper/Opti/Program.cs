@@ -68,10 +68,8 @@ namespace OptiHelper.Companion
                 _crashes = new CrashWatch(_opti);
                 _gpu = Scanner.Gpu();
                 _gpuName = Scanner.GpuName();
-                _ = Task.Run(async () => { try { await _opti.LatestAsync(); } catch { } });
                 new Thread(Heartbeat) { IsBackground = true, Name = "heartbeat" }.Start();
                 _library = Json.Load<List<LibraryGame>>(Path.Combine(Work, "library.json")) ?? new List<LibraryGame>();
-                ScanLibrary();
                 Loop();
             }
             return 0;
@@ -113,15 +111,25 @@ namespace OptiHelper.Companion
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", sb.ToString(), "LocalState", "Companion");
         }
 
+        private static readonly AutoResetEvent _wake = new AutoResetEvent(false);
+        private static readonly ManualResetEvent _watchedNow = new ManualResetEvent(false);
+        private static readonly TimeSpan Linger = TimeSpan.FromSeconds(60);   // how long to stay after the tab closed, with nothing to do
+
         private static void Loop()
         {
             var lastState = "";
             var lastBeat = DateTime.MinValue;
-            var quiet = 0;
+            var lastWatched = DateTime.UtcNow;
+            var errors = 0;
+            Rest.Start(Work, _wake);
+            FindRunning();
             while (true)
             {
+                var wait = 1000;
                 try
                 {
+                    var watched = Rest.Watched();
+                    if (watched) { lastWatched = DateTime.UtcNow; Rest.Quiet(false); _watchedNow.Set(); } else _watchedNow.Reset();
                     Track();
                     foreach (var req in TakeRequests())
                     {
@@ -129,24 +137,89 @@ namespace OptiHelper.Companion
                         Handle(req);
                     }
                     FinishPending();
-                    var built = BuildState(0);
-                    var state = Json.Write(built);
-                    // Rewrite on change, and at least every 2 s as the heartbeat.
-                    if (state != lastState || DateTime.UtcNow - lastBeat > TimeSpan.FromSeconds(2))
+                    if (watched)
                     {
-                        built.Beat = Json.Now();
-                        WriteState(built);
-                        lastState = state;
-                        lastBeat = DateTime.UtcNow;
+                        var built = BuildState(0);
+                        var state = Json.Write(built);
+                        // Rewrite on change, and at least every 2 s as the heartbeat.
+                        if (state != lastState || DateTime.UtcNow - lastBeat > TimeSpan.FromSeconds(2))
+                        {
+                            built.Beat = Json.Now();
+                            WriteState(built);
+                            lastState = state;
+                            lastBeat = DateTime.UtcNow;
+                        }
+                        wait = 400;   // requests and changes of the front window do not wait for this
+                    }
+                    else
+                    {
+                        wait = Unwatched();
+                        var working = _busy != null || _scanning || _pending != null || _opti.Busy;
+                        var rested = DateTime.UtcNow - lastWatched;
+                        if (!working && rested > Linger && !Needed()) { Log.Write("nothing to look after, stopping"); return; }
+                        if (!working && rested > TimeSpan.FromSeconds(5)) Rest.Quiet(true);
+                        else wait = Math.Min(wait, 1000);
+                        if (rested < Linger) wait = Math.Min(wait, 10000);
                     }
                     Borderless.Prune();
                 }
                 catch (Exception ex)
                 {
-                    if (quiet++ < 20) Log.Write("loop: " + ex);
+                    if (errors++ < 20) Log.Write("loop: " + ex);
                 }
-                Thread.Sleep(200);   // commands from the widget are answered within 200 ms
+                _wake.WaitOne(wait);
             }
+        }
+
+        private static DateTime _frontChanged;   // when another window last came to the front
+        private static IntPtr _front;
+
+        /// <summary>What a game needs while nobody looks at the tab. Returns how long nothing else is due, in milliseconds.</summary>
+        private static int Unwatched()
+        {
+            var front = Native.GetForegroundWindow();
+            if (front != _front) { _front = front; _frontChanged = DateTime.UtcNow; }
+            // A game's window is often small or untitled at first, so a new one gets a few more looks.
+            var wait = !Rest.Reports || DateTime.UtcNow - _frontChanged < TimeSpan.FromSeconds(10) ? 1000 : 60000;
+            var g = _game;
+            if (g == null) return wait;
+            var running = Games.Alive(g.Pid);
+            var folder = Path.GetDirectoryName(g.Exe);
+            var record = _opti.Record(folder);
+            if (record != null && running)
+            {
+                Scanner.IgnorePlaced(record.Files.Select(f => Path.Combine(folder, f.Path)));
+                EnsurePlugin(folder, record);
+                _opti.NoteLaunch(record, g.Started);
+                double a, b, c;
+                StatsFor(folder, true, out a, out b, out c);   // the average and 1% low cover the whole session
+                wait = Math.Min(wait, 3000);
+            }
+            var crashed = _crashes.Tick(g, record);
+            if (crashed != null) Say(crashed);
+            if (!running) return wait;
+            var inFront = Native.GetForegroundWindow() == g.Hwnd;
+            if (inFront && WantsBorderless(g.Exe)) wait = Math.Min(wait, 1000);   // a game can draw its border again at any time
+            if (inFront && Lossless.Waits((int)g.Pid, g.Exe)) wait = Math.Min(wait, 1000);
+            return wait;
+        }
+
+        /// <summary>Whether something the player set up has to happen without the widget open.</summary>
+        private static bool Needed()
+        {
+            return _settings.Borderless.Count > 0 || _opti.AnyInstalled || Lossless.AnyAuto();
+        }
+
+        /// <summary>The helper can be started in the middle of a game, with Game Bar in front: looks for it behind that.</summary>
+        private static void FindRunning()
+        {
+            try
+            {
+                _game = Games.Behind(exe => exe.IndexOf("\\steamapps\\common\\", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    _library.Any(x => x.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase)) || XboxLibrary.For(exe, Games.RootOf(exe)) != null);
+                if (_game != null) { Log.Write("game: " + _game.Name + " (" + _game.Exe + "), already running"); Lossless.Warm(_game.Exe); }
+            }
+            catch (Exception ex) { Log.Write("looking for a running game: " + ex.Message); }
         }
 
         /// <summary>Finds every game OptiScaler could go into, in the background.</summary>
@@ -207,6 +280,7 @@ namespace OptiHelper.Companion
         {
             while (true)
             {
+                _watchedNow.WaitOne();   // nobody reads it otherwise
                 Thread.Sleep(1000);
                 try
                 {
@@ -228,7 +302,7 @@ namespace OptiHelper.Companion
 
         private static void Track()
         {
-            var fg = Games.Foreground();
+            var fg = Games.Foreground(_game);
             if (fg != null)
             {
                 if (_game == null || _game.Pid != fg.Pid || _game.Hwnd != fg.Hwnd)
@@ -237,7 +311,6 @@ namespace OptiHelper.Companion
                     _game = fg;
                     Lossless.Warm(fg.Exe);   // silent start in the tray before the game is in front
                 }
-                else _game.Name = fg.Name;
                 // Lossless Scaling: start it in the game if Auto Scale did not (see Lossless.Kick).
                 if (Native.GetForegroundWindow() == fg.Hwnd)
                 {
@@ -375,6 +448,7 @@ namespace OptiHelper.Companion
         private static void Say(string message)
         {
             lock (Gate) { _message = message; _messageId++; }
+            _wake.Set();
             Log.Write("say: " + message);
         }
 
@@ -487,6 +561,7 @@ namespace OptiHelper.Companion
                 }
 
                 case "library":
+                    _ = Task.Run(async () => { try { await _opti.LatestAsync(); } catch { } });
                     ScanLibrary();
                     return;
 
