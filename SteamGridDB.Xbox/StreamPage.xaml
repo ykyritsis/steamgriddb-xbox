@@ -94,15 +94,15 @@
                 </Button>
             </Grid>
             <!--  What is missing, with the one button that helps  -->
-            <Grid x:Name="Attention" Grid.Row="1" Margin="4,2,4,4" Padding="12,8,8,8" Background="{StaticResource Row}" CornerRadius="8" ColumnSpacing="10" Visibility="Collapsed">
+            <Grid x:Name="Attention" Grid.Row="1" Margin="4,2,4,4" Padding="12,8,8,8" Background="{StaticResource Row}" CornerRadius="8" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <ProgressRing x:Name="AttentionRing" Width="16" Height="16" Foreground="{StaticResource Accent}" VerticalAlignment="Center" Visibility="Collapsed" />
+                <ProgressRing x:Name="AttentionRing" Width="16" Height="16" Margin="0,0,10,0" Foreground="{StaticResource Accent}" VerticalAlignment="Center" Visibility="Collapsed" />
                 <TextBlock x:Name="AttentionText" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" FontSize="13" Foreground="{StaticResource Soft}" TextWrapping="Wrap" />
-                <Button x:Name="AttentionButton" Grid.Column="2" Height="34" Click="Attention_Click" Style="{StaticResource GreenButton}" />
+                <Button x:Name="AttentionButton" Grid.Column="2" Height="34" Margin="10,0,0,0" Click="Attention_Click" Style="{StaticResource GreenButton}" />
             </Grid>
         </Grid>
 
@@ -124,10 +124,10 @@
                     <Ellipse x:Name="NowDot" Width="7" Height="7" VerticalAlignment="Center" Fill="{StaticResource Accent}" />
                     <TextBlock x:Name="NowState" Foreground="{StaticResource Soft}" Style="{StaticResource Small}" AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
-                <StackPanel Margin="0,5,0,0" Orientation="Horizontal" Spacing="8" XYFocusKeyboardNavigation="Enabled">
-                    <Button x:Name="ResumeButton" Height="34" Click="Resume_Click" Content="Resume" Style="{StaticResource GreenButton}" />
-                    <Button x:Name="ApplyButton" Height="34" Click="Apply_Click" Content="Reconnect to apply" Style="{StaticResource GreenButton}" Visibility="Collapsed" />
-                    <Button x:Name="EndButton" Height="34" Click="End_Click" Content="End stream" Style="{StaticResource SecondaryButton}" />
+                <StackPanel Margin="0,5,0,0" Orientation="Horizontal" XYFocusKeyboardNavigation="Enabled">
+                    <Button x:Name="ResumeButton" Height="34" Margin="0,0,8,0" Click="Resume_Click" Content="Resume" Style="{StaticResource GreenButton}" />
+                    <Button x:Name="ApplyButton" Height="34" Margin="0,0,8,0" Click="Apply_Click" Content="Reconnect" Style="{StaticResource GreenButton}" Visibility="Collapsed" />
+                    <Button x:Name="EndButton" Height="34" Margin="0,0,8,0" Click="End_Click" Content="End stream" Style="{StaticResource SecondaryButton}" />
                     <Button x:Name="QuitButton" Height="34" Click="Quit_Click" Content="Quit game" Background="{StaticResource Danger}" Style="{StaticResource SecondaryButton}" />
                 </StackPanel>
             </StackPanel>
@@ -137,7 +137,7 @@
         <Grid x:Name="QualityRow" Grid.Row="2" Margin="0,8,0,0" ColumnSpacing="6" XYFocusKeyboardNavigation="Enabled" />
 
         <!--  Games  -->
-        <Grid Grid.Row="3" Margin="0,14,0,8" ColumnSpacing="8" XYFocusKeyboardNavigation="Enabled">
+        <Grid x:Name="GamesHeader" Grid.Row="3" Margin="0,14,0,8" ColumnSpacing="8" XYFocusKeyboardNavigation="Enabled">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -189,12 +189,12 @@
 
         <!--  Results and progress  -->
         <Border x:Name="NoteBar" Grid.Row="5" Margin="0,0,0,10" Padding="12,9" Background="{StaticResource Card}" CornerRadius="8" Visibility="Collapsed">
-            <Grid ColumnSpacing="10">
+            <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <ProgressRing x:Name="NoteRing" Width="16" Height="16" Foreground="{StaticResource Accent}" VerticalAlignment="Center" Visibility="Collapsed" />
+                <ProgressRing x:Name="NoteRing" Width="16" Height="16" Margin="0,0,10,0" Foreground="{StaticResource Accent}" VerticalAlignment="Center" Visibility="Collapsed" />
                 <TextBlock x:Name="NoteText" Grid.Column="1" AutomationProperties.LiveSetting="Polite" FontSize="13" TextWrapping="Wrap" />
             </Grid>
         </Border>

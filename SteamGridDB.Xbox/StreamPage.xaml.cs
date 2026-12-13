@@ -77,6 +77,8 @@ namespace SteamGridDB.Xbox
         private readonly Dictionary<string, TextBlock> qualityTexts = new Dictionary<string, TextBlock>();
         private readonly Dictionary<string, Button> qualityButtons = new Dictionary<string, Button>();
 
+        private readonly Dictionary<string, string> names = new Dictionary<string, string>();
+
         private JsonObject state;
         private string lastText, listKey, flowing, host, link, attention;
         private DateTime pinged = DateTime.MinValue, since = DateTime.MinValue, noteUntil = DateTime.MinValue, sureUntil = DateTime.MinValue;
@@ -403,10 +405,11 @@ namespace SteamGridDB.Xbox
                 : busy == "reconnecting" ? "Reconnecting"
                 : busy == "ending" ? "Ending the stream"
                 : busy == "quitting" ? "Closing the game on " + PcName.Text
+                : streaming && changed ? "Reconnect to use the new quality"
                 : streaming ? "Streaming from " + PcName.Text + Minutes(AgentLink.Num(stream, "since"))
                 : "Still open on " + PcName.Text;
             ResumeButton.Visibility = !streaming && idle && name != null ? Visibility.Visible : Visibility.Collapsed;
-            EndButton.Visibility = streaming && idle && !changed ? Visibility.Visible : Visibility.Collapsed;
+            EndButton.Visibility = streaming && idle ? Visibility.Visible : Visibility.Collapsed;
             ApplyButton.Visibility = streaming && idle && changed ? Visibility.Visible : Visibility.Collapsed;
             QuitButton.Visibility = idle ? Visibility.Visible : Visibility.Collapsed;
 
@@ -490,6 +493,7 @@ namespace SteamGridDB.Xbox
                 QualityRow.Children.Add(button);
                 qualityTexts[key] = value;
                 qualityButtons[key] = button;
+                names[key] = title;
             }
         }
 
@@ -537,6 +541,7 @@ namespace SteamGridDB.Xbox
                 if (qualityTexts[key].Text != text || qualityTexts[key].Tag as string != mine)
                 {
                     qualityTexts[key].Text = text;
+                    Windows.UI.Xaml.Automation.AutomationProperties.SetName(qualityButtons[key], names[key] + ", " + text);
                     qualityTexts[key].Tag = mine;
                     qualityTexts[key].Foreground = Palette.Get(mine == null ? "Soft" : "Accent");
                 }
@@ -635,6 +640,7 @@ namespace SteamGridDB.Xbox
                 tile.Open = openId != 0 && tile.Id == (long)openId ? Visibility.Visible : Visibility.Collapsed;
             }
 
+            GamesHeader.Visibility = tiles.Count > 0 || listing || link == "online" ? Visibility.Visible : Visibility.Collapsed;
             GamesRing.IsActive = listing;
             GamesRing.Visibility = listing ? Visibility.Visible : Visibility.Collapsed;
             GamesCount.Text = tiles.Count == 0 ? string.Empty : tiles.Count(t => !t.IsTool).ToString();
