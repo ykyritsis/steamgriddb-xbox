@@ -140,17 +140,23 @@ namespace SteamGridDB.Xbox
 
             string text = StreamLink.ReadState();
 
+            bool fresh = false;
+
             if (text != null && text != lastText && JsonObject.TryParse(text, out JsonObject json))
             {
                 lastText = text;
                 state = json;
+                fresh = true;
             }
 
             bool alive = state != null && DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - AgentLink.Num(state, "beat") < 4000;
 
             if (alive)
             {
-                Show();
+                if (fresh)
+                {
+                    Show();
+                }
             }
             else
             {

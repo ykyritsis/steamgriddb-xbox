@@ -73,6 +73,11 @@ namespace SteamGridDB.Xbox
                     await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => Backdrop.Opacity = widget.RequestedOpacity);
                 widget.VisibleChanged += Widget_VisibleChanged;
             }
+            else
+            {
+                // Opened from Start, as a window
+                Window.Current.VisibilityChanged += (s, a) => SetShown(a.Visible);
+            }
 
             ShowRenameNote();
 
@@ -114,7 +119,11 @@ namespace SteamGridDB.Xbox
                 tab.Frame.Navigate(tab.Page, widget);
             }
 
-            (tab.Frame.Content as IHubPage)?.SetActive(true);
+            if (IsShown)
+            {
+                (tab.Frame.Content as IHubPage)?.SetActive(true);
+            }
+
             ShowHints();
         }
 

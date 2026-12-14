@@ -531,7 +531,7 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private async void SteamCheckTimer_Tick(object sender, object e)
         {
-            if (IsBusy || GridSelectionPanel.Visibility == Visibility.Visible || GameSearchPanel.Visibility == Visibility.Visible)
+            if (IsBusy || HubPage.Current?.IsShown == false || GridSelectionPanel.Visibility == Visibility.Visible || GameSearchPanel.Visibility == Visibility.Visible)
             {
                 return;
             }

@@ -37,9 +37,34 @@ namespace OptiHelper.Companion
             "crash_?(report|handler|sender|pad|dump)|bugsplat|errorreport", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         /// <summary>The window in front when it looks like a game, else null.</summary>
-        public static Tracked Foreground()
+        public static Tracked Foreground(Tracked current = null)
         {
             var hwnd = Native.GetForegroundWindow();
+            if (current != null && hwnd == current.Hwnd && hwnd != IntPtr.Zero)
+            {
+                uint same;
+                Native.GetWindowThreadProcessId(hwnd, out same);
+                if (same == current.Pid) { current.Name = NameOf(hwnd, current.Exe); return current; }
+            }
+            return Look(hwnd);
+        }
+
+        /// <summary>The frontmost window that is surely a game, whatever lies over it.</summary>
+        public static Tracked Behind(Func<string, bool> surely)
+        {
+            Tracked found = null;
+            Native.EnumWindows((h, _) =>
+            {
+                var t = Look(h);
+                if (t == null || !surely(t.Exe)) return true;
+                found = t;
+                return false;
+            }, IntPtr.Zero);
+            return found;
+        }
+
+        private static Tracked Look(IntPtr hwnd)
+        {
             if (hwnd == IntPtr.Zero || !Native.IsWindowVisible(hwnd) || Native.Cloaked(hwnd)) return null;
             if (Native.GetWindow(hwnd, Native.GW_OWNER) != IntPtr.Zero) return null;   // dialogs and pop-ups belong to something else
             uint pid;
@@ -77,8 +102,10 @@ namespace OptiHelper.Companion
 
         public static bool Alive(uint pid)
         {
-            try { using (var p = Process.GetProcessById((int)pid)) return !p.HasExited; }
-            catch { return false; }
+            var h = Native.OpenProcess(Native.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+            if (h == IntPtr.Zero) return System.Runtime.InteropServices.Marshal.GetLastWin32Error() == 5;   // there, but not ours to ask
+            try { uint code; return Native.GetExitCodeProcess(h, out code) && code == Native.STILL_ACTIVE; }
+            finally { Native.CloseHandle(h); }
         }
 
         /// <summary>

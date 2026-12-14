@@ -308,8 +308,10 @@ namespace SteamGridDB.Xbox
         /// meantime, so the helper looks again.</summary>
         public void SetActive(bool on)
         {
+            if (active == on) return;
             active = on;
             if (!on) { timer.Stop(); return; }
+            unchanged = 3;
             timer.Start();
             Refresh();
             if (DateTime.UtcNow - rescanned > TimeSpan.FromSeconds(20)) Rescan();
@@ -341,12 +343,17 @@ namespace SteamGridDB.Xbox
         // ------------------------------------------------------------------ state -> UI
 
         private JsonObject state, game;
+        private int unchanged;
 
         private async void Refresh()
         {
+            JsonObject before = state;
             state = CompanionLink.ReadState();
             await CompanionLink.EnsureRunningAsync(state);
             if (!active) return;
+            // Nothing new: only what changes with time is left, and that can wait a second
+            if (ReferenceEquals(before, state) && state != null && ++unchanged < 3) return;
+            unchanged = 0;
             var alive = CompanionLink.IsAlive(state);
             updating = true;
             try

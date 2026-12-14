@@ -163,6 +163,12 @@ namespace OptiHelper.Companion
             }
         }
 
+        /// <summary>Whether OptiScaler is in any game.</summary>
+        public bool AnyInstalled
+        {
+            get { var dir = Path.Combine(_root, "installs"); return Directory.Exists(dir) && Directory.EnumerateFiles(dir, "*.json").Any(); }
+        }
+
         public InstallRecord Record(string folder) { return folder == null ? null : Json.Load<InstallRecord>(RecordPath(folder)); }
 
         private void Save(InstallRecord r) { Json.Save(RecordPath(r.Folder), r); }

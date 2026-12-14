@@ -58,14 +58,58 @@ namespace SteamGridDB.Xbox
             }
 
             // Borderless and Lossless Scaling are applied by the helper as games start, so it runs whenever the widget does
-            await CompanionLink.EnsureRunningAsync(state);
+            await WakeAsync();
+            OpenForNewGame();
+        }
 
-            for (int i = 0; i < 20 && !CompanionLink.IsAlive(CompanionLink.ReadState()); i++)
+        /// <summary>Has OptiHelper's helper look at what is running now. It sleeps while nobody watches.</summary>
+        private static async Task WakeAsync()
+        {
+            for (int i = 0; i < 40; i++)
             {
-                await Task.Delay(200);
+                JsonObject state = CompanionLink.ReadState();
+                await CompanionLink.EnsureRunningAsync(state);
+
+                if (CompanionLink.IsAlive(state))
+                {
+                    return;
+                }
+
+                await Task.Delay(100);
+            }
+        }
+
+        /// <summary>Whether the widget is on screen. Nothing is refreshed while it is not.</summary>
+        internal bool IsShown { get; private set; } = true;
+
+        private async void SetShown(bool shown)
+        {
+            IsShown = shown;
+
+            // Nothing on any tab is worth a running helper while nobody looks
+            if (!shown || !updating)
+            {
+                (current?.Frame.Content as IHubPage)?.SetActive(shown);
             }
 
-            OpenForNewGame();
+            if (!shown)
+            {
+                tabPicked = false;
+
+                return;
+            }
+
+            OpenForStream();
+
+            if (CompanionLink.WasUsed)
+            {
+                await WakeAsync();
+
+                if (IsShown)
+                {
+                    OpenForNewGame();
+                }
+            }
         }
 
         /// <summary>
@@ -112,21 +156,7 @@ namespace SteamGridDB.Xbox
 
         private async void Widget_VisibleChanged(Microsoft.Gaming.XboxGameBar.XboxGameBarWidget sender, object args)
         {
-            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
-            {
-                // Nothing on the Streaming tab is worth a running helper while nobody looks
-                (current?.Frame.Content as StreamPage)?.SetActive(sender.Visible);
-
-                if (sender.Visible)
-                {
-                    OpenForStream();
-                    OpenForNewGame();
-                }
-                else
-                {
-                    tabPicked = false;
-                }
-            });
+            await Dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => SetShown(sender.Visible));
         }
 
         // ------------------------------------------------------------------ setup guide

@@ -113,6 +113,9 @@ namespace OptiHelper.Companion
             return doc;
         }
 
+        private static int _askedAt = Environment.TickCount - 60000;
+        private static bool _isRunning, _isStarting, _isActive;
+
         public static LosslessState Read(string gameExe, IntPtr gameHwnd)
         {
             var state = new LosslessState
@@ -121,14 +124,22 @@ namespace OptiHelper.Companion
                 Target = 120, Perf = true, Fps = false, Sync = "OFF", Capture = "DXGI", Busy = _working
             };
             if (!state.Installed || gameExe == null) return state;
-            var procs = Running().ToList();
-            state.Running = procs.Count > 0;
-            // Fresh out of a start: Lossless Scaling loads for a moment before it can take the hotkey.
-            foreach (var pr in procs)
+            // Asking Windows for a program by name goes through the whole process list, so not on every look.
+            if (_working || unchecked(Environment.TickCount - _askedAt) > 2000)
             {
-                try { if (DateTime.Now - pr.StartTime < TimeSpan.FromSeconds(15)) state.Starting = true; } catch { }
-                pr.Dispose();
+                _askedAt = Environment.TickCount;
+                _isRunning = _isStarting = false;
+                // Fresh out of a start: Lossless Scaling loads for a moment before it can take the hotkey.
+                foreach (var pr in Running())
+                {
+                    _isRunning = true;
+                    try { if (DateTime.Now - pr.StartTime < TimeSpan.FromSeconds(15)) _isStarting = true; } catch { }
+                    pr.Dispose();
+                }
+                _isActive = _isRunning && gameHwnd != IntPtr.Zero && IsScaling(gameHwnd);
             }
+            state.Running = _isRunning;
+            state.Starting = _isStarting;
             try
             {
                 var doc = Cached();
@@ -156,7 +167,7 @@ namespace OptiHelper.Companion
             // While a change is on its way, show it rather than the file (Lossless Scaling is being restarted).
             var want = _want;
             if (_working && want != null && want.Exe.Equals(gameExe, StringComparison.OrdinalIgnoreCase) && want.Enabled.HasValue) state.Enabled = want.Enabled.Value;
-            state.Active = state.Running && gameHwnd != IntPtr.Zero && IsScaling(gameHwnd);
+            state.Active = _isActive && gameHwnd != IntPtr.Zero;
             return state;
         }
 
@@ -364,13 +375,11 @@ namespace OptiHelper.Companion
         /// nothing is scaling then presses the player's hotkey once, as they would.</summary>
         public static void Kick(int gamePid, IntPtr gameHwnd, string gameExe, TimeSpan inFront)
         {
-            if (_working || gamePid == 0 || _kickedGame == gamePid) return;
+            if (_working || gamePid == 0 || _kickedGame == gamePid || !Auto(gameExe)) return;
             var ls = Running().ToList();
             try
             {
                 var doc = Cached();
-                var p = doc == null ? null : Find(doc, gameExe);
-                if (p == null || !Bool(p, "AutoScale")) return;
                 if (ls.Count == 0)
                 {
                     if (_startedFor == gamePid || inFront < TimeSpan.FromSeconds(2)) return;
@@ -398,6 +407,28 @@ namespace OptiHelper.Companion
             }
             catch (Exception ex) { Log.Write("lossless: kick failed: " + ex.Message); }
             finally { foreach (var x in ls) x.Dispose(); }
+        }
+
+        /// <summary>Whether Auto Scale is on for this game.</summary>
+        private static bool Auto(string gameExe)
+        {
+            try
+            {
+                if (!Installed) return false;
+                var p = Find(Cached(), gameExe);
+                return p != null && Bool(p, "AutoScale");
+            }
+            catch { return false; }
+        }
+
+        /// <summary>Whether Kick still has something to do for the game in front.</summary>
+        public static bool Waits(int gamePid, string gameExe) { return _kickedGame != gamePid && Auto(gameExe); }
+
+        /// <summary>Whether Auto Scale is on for any game.</summary>
+        public static bool AnyAuto()
+        {
+            try { return Installed && Cached().Descendants("Profile").Any(p => Str(p, "Path", "").Length > 0 && Bool(p, "AutoScale")); }
+            catch { return true; }   // cannot tell: stay
         }
 
         private static ushort KeyCode(string name)

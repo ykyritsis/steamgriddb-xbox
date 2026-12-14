@@ -21,7 +21,26 @@ namespace SteamGridDB.Xbox.Services
         /// <summary>True once the OptiHelper tab has been opened on this PC.</summary>
         public static bool WasUsed => Directory.Exists(Folder);
 
-        private static DateTime lastLaunch = DateTime.MinValue;
+        private static readonly object gate = new object();
+        private static string lastText;
+        private static JsonObject last;
+        private static DateTime lastLaunch = DateTime.MinValue, lastWatch = DateTime.MinValue, waitingSince = DateTime.MinValue;
+
+        /// <summary>
+        /// Tells the companion someone is looking. Without this it sleeps until a game needs something, and writes no state.
+        /// </summary>
+        public static void Watch()
+        {
+            if (DateTime.UtcNow - lastWatch < TimeSpan.FromSeconds(1)) return;
+            lastWatch = DateTime.UtcNow;
+            try
+            {
+                Directory.CreateDirectory(Folder);
+                File.WriteAllText(Path.Combine(Folder, "watch"), string.Empty);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
 
         /// <summary>The companion's last state, or null when there is none yet.</summary>
         public static JsonObject ReadState()
@@ -30,7 +49,14 @@ namespace SteamGridDB.Xbox.Services
             {
                 var path = Path.Combine(Folder, "state.json");
                 if (!File.Exists(path)) return null;
-                return JsonObject.TryParse(File.ReadAllText(path), out JsonObject json) ? json : null;
+                var text = File.ReadAllText(path);
+                lock (gate)
+                {
+                    if (text == lastText) return last;   // the same object: whoever draws it can see that nothing changed
+                    if (!JsonObject.TryParse(text, out JsonObject json)) return null;
+                    lastText = text;
+                    return last = json;
+                }
             }
             catch (IOException) { return null; }
             catch (UnauthorizedAccessException) { return null; }
@@ -47,7 +73,12 @@ namespace SteamGridDB.Xbox.Services
         /// <summary>Starts the companion unless it is already running (it keeps itself to one copy).</summary>
         public static async Task EnsureRunningAsync(JsonObject state)
         {
-            if (IsAlive(state) || DateTime.UtcNow - lastLaunch < TimeSpan.FromSeconds(8)) return;
+            Watch();
+            var now = DateTime.UtcNow;
+            if (IsAlive(state)) { waitingSince = DateTime.MinValue; return; }
+            // One that sleeps answers at once, so it gets a moment before another is started
+            if (now - waitingSince > TimeSpan.FromSeconds(10)) waitingSince = now;
+            if (state != null && now - waitingSince < TimeSpan.FromMilliseconds(700) || now - lastLaunch < TimeSpan.FromSeconds(8)) return;
             lastLaunch = DateTime.UtcNow;
             try
             {
