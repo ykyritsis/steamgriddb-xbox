@@ -12,20 +12,20 @@ using Windows.UI.Xaml.Automation;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media;
+using Windows.UI.Xaml.Media.Imaging;
 
 namespace SteamGridDB.Xbox
 {
     /// <summary>The Controllers tab: what is connected, how full it is, and who is player 1.</summary>
     public sealed partial class PadsPage : Page, IHubPage
     {
-        private const string padGlyph = "";
-
-        private sealed class Place { public FontIcon Icon; public TextBlock Name, Detail; }
+        private sealed class Place { public Image Picture; public TextBlock Name, Detail; }
 
         private sealed class Row
         {
             public string Key;
             public Grid Root;
+            public Image Picture;
             public TextBlock Name, Detail, Percent, Number;
             public FontIcon Battery;
             public Button Shake, Player;
@@ -134,13 +134,13 @@ namespace SteamGridDB.Xbox
         {
             Place place = new Place
             {
-                Icon = new FontIcon { FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 24, Glyph = padGlyph, Height = 30, Margin = new Thickness(0, 0, 0, 4) },
+                Picture = new Image { Height = 34, HorizontalAlignment = HorizontalAlignment.Center },
                 Name = new TextBlock { Text = "Player " + (index + 1), FontSize = 14, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center },
                 Detail = new TextBlock { Style = Palette.Style("Small"), HorizontalAlignment = HorizontalAlignment.Center }
             };
             StackPanel body = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
 
-            body.Children.Add(place.Icon);
+            body.Children.Add(place.Picture);
             body.Children.Add(place.Name);
             body.Children.Add(place.Detail);
             Grid.SetColumn(body, index);
@@ -155,7 +155,8 @@ namespace SteamGridDB.Xbox
             {
                 JsonObject pad = pads.FirstOrDefault(p => (int)CompanionLink.Num(p, "player") == i + 1);
 
-                places[i].Icon.Foreground = Palette.Get(pad != null ? "Accent" : "Outline");
+                SetPicture(places[i].Picture, pad == null ? "pad" : CompanionLink.Str(pad, "art"));
+                places[i].Picture.Opacity = pad == null ? 0.25 : 1;
                 places[i].Name.Foreground = Palette.Get(pad != null ? "White" : "Muted");
                 places[i].Detail.Text = pad == null ? "Free" : BatteryText(pad) ?? CompanionLink.Str(pad, "link") ?? string.Empty;
                 places[i].Detail.Foreground = Palette.Get(pad != null && IsLow(pad) ? "Amber" : "Muted");
@@ -198,14 +199,15 @@ namespace SteamGridDB.Xbox
         {
             Row row = new Row
             {
-                Root = new Grid { MinHeight = 56, Padding = new Thickness(12, 0, 8, 0), Background = Palette.Get("Row"), CornerRadius = new CornerRadius(8), ColumnSpacing = 10 },
+                Picture = new Image { Width = 52, Height = 36 },
+                Root = new Grid { MinHeight = 56, Padding = new Thickness(8, 0, 8, 0), Background = Palette.Get("Row"), CornerRadius = new CornerRadius(8), ColumnSpacing = 10 },
                 Name = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
                 Detail = new TextBlock { Style = Palette.Style("Small") },
                 Percent = new TextBlock { FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Get("Soft") },
                 Battery = new FontIcon { FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 20 },
                 Number = new TextBlock { VerticalAlignment = VerticalAlignment.Center },
                 Shake = new Button { Style = Palette.Style("BoxedIconButton"), Content = new FontIcon { FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 15, Glyph = "" } },
-                Player = new Button { Style = Palette.Style("SecondaryButton"), Padding = new Thickness(11, 0, 9, 0) }
+                Player = new Button { Style = Palette.Style("SecondaryButton"), Padding = new Thickness(11, 0, 9, 0), MinWidth = 88 }
             };
 
             foreach (GridLength width in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto, GridLength.Auto })
@@ -213,7 +215,6 @@ namespace SteamGridDB.Xbox
                 row.Root.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
             }
 
-            FontIcon icon = new FontIcon { FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 20, Glyph = padGlyph, Foreground = Palette.Get("Soft") };
             StackPanel words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             StackPanel battery = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, VerticalAlignment = VerticalAlignment.Center };
             StackPanel number = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7 };
@@ -226,7 +227,7 @@ namespace SteamGridDB.Xbox
             number.Children.Add(new FontIcon { FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 10, Glyph = "", Foreground = Palette.Get("Muted") });
             row.Player.Content = number;
 
-            UIElement[] parts = { icon, words, battery, row.Shake, row.Player };
+            UIElement[] parts = { row.Picture, words, battery, row.Shake, row.Player };
 
             for (int i = 0; i < parts.Length; i++)
             {
@@ -260,6 +261,7 @@ namespace SteamGridDB.Xbox
 
             row.Key = CompanionLink.Str(pad, "key") ?? string.Empty;
             row.Name.Text = name;
+            SetPicture(row.Picture, CompanionLink.Str(pad, "art"));
             row.Detail.Text = CompanionLink.Str(pad, "link") ?? string.Empty;
             row.Percent.Text = battery ?? string.Empty;
             row.Percent.Visibility = battery == null ? Visibility.Collapsed : Visibility.Visible;
@@ -275,6 +277,15 @@ namespace SteamGridDB.Xbox
             for (int i = 0; i < 4; i++)
             {
                 ((MenuFlyout)row.Player.Flyout).Items[i].IsEnabled = i + 1 != player;
+            }
+        }
+
+        private static void SetPicture(Image image, string art)
+        {
+            if (image.Tag as string != (art ?? "pad"))
+            {
+                image.Tag = art ?? "pad";
+                image.Source = new BitmapImage(new Uri("ms-appx:///Assets/Pads/" + image.Tag + ".png")) { DecodePixelWidth = 54, DecodePixelType = DecodePixelType.Logical };
             }
         }
 

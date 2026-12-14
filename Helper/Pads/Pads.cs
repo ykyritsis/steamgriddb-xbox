@@ -16,6 +16,7 @@ namespace LibraryManager.Pads
     {
         [DataMember(Name = "key")] public string Key;
         [DataMember(Name = "name")] public string Name;
+        [DataMember(Name = "art")] public string Art;              // a picture in the widget's Assets\Pads
         [DataMember(Name = "link")] public string Link;            // Bluetooth, Wireless, USB, Built in, Virtual
         [DataMember(Name = "player")] public int Player;           // 1 to 4; 0 when games do not number the controller
         [DataMember(Name = "battery")] public int Battery = -1;    // percent
@@ -41,6 +42,7 @@ namespace LibraryManager.Pads
     {
         private readonly Dictionary<string, Pad> _known = new Dictionary<string, Pad>();
         private readonly HashSet<string> _others = new HashSet<string>();
+        private static bool White;   // the first Ally and the smaller Xbox Ally
         private static readonly string Handheld = Model();
 
         private const uint Information = 0x80006000, Light = 0x8000E008, BatteryState = 0x8000E018, SetState = 0x8000A010;
@@ -136,34 +138,14 @@ namespace LibraryManager.Pads
             {
                 p.Link = "Built in";
                 p.Name = Handheld + " controls";
+                p.Art = White ? "handheld" : "handheld-dark";
                 return;
             }
             p.Link = link;
-            p.Name = link == "Virtual" ? "Virtual " + (p.Vendor == 0x054C ? "PlayStation" : "Xbox") + " controller"
-                : Known(p.Vendor, p.Product, link == "Bluetooth" ? reported : null) ?? (reported.Length > 0 ? reported : string.IsNullOrEmpty(p.Name) ? "Controller" : p.Name);
-        }
-
-        private static string Known(int vendor, int product, string own)
-        {
-            // Over Bluetooth a controller has the name Windows shows, which the player may have changed
-            if (!string.IsNullOrEmpty(own) && own != "Wireless Controller") return own;
-            if (vendor == 0x054C)
-                switch (product)
-                {
-                    case 0x05C4: case 0x09CC: case 0x0BA0: return "DualShock 4";
-                    case 0x0CE6: return "DualSense";
-                    case 0x0DF2: return "DualSense Edge";
-                }
-            if (vendor == 0x057E) return product == 0x2009 || product == 0x2069 ? "Switch Pro Controller" : "Nintendo controller";
-            if (vendor == 0x045E)
-                switch (product)
-                {
-                    case 0x028E: case 0x028F: case 0x0291: case 0x02A1: case 0x0719: return "Xbox 360 Controller";
-                    case 0x02E3: case 0x0B00: case 0x0B05: case 0x0B22: return "Xbox Elite Controller";
-                    case 0x0B0A: case 0x0B0C: case 0x0B21: return "Xbox Adaptive Controller";
-                    default: return "Xbox Wireless Controller";
-                }
-            return null;
+            if (reported.Length == 0 || reported == "Controller") reported = p.Name;   // what the controller itself says
+            p.Name = Models.Name(p.Vendor, p.Product, reported, link == "Bluetooth");
+            p.Art = Models.Picture(p.Name, p.Vendor, p.Product);
+            if (link == "Virtual" && (p.Vendor == 0x045E || p.Vendor == 0x054C)) p.Name = "Virtual " + (p.Vendor == 0x054C ? "PlayStation" : "Xbox") + " controller";
         }
 
         /// <summary>The handheld's name, or null on other PCs.</summary>
@@ -174,6 +156,7 @@ namespace LibraryManager.Pads
                 using (var k = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS"))
                 {
                     var text = k == null ? "" : k.GetValue("SystemManufacturer") + " " + k.GetValue("SystemProductName") + " " + k.GetValue("SystemFamily") + " " + k.GetValue("SystemVersion");
+                    White = Regex.IsMatch(text, @"\b(RC71L|RC73Y\w*)\b", RegexOptions.IgnoreCase);
                     foreach (var known in new[] { "Ally", "Legion Go", "Claw", "Steam Deck" }) if (Regex.IsMatch(text, @"\b" + known + @"\b", RegexOptions.IgnoreCase)) return known;
                     return Regex.IsMatch(text, @"\b(Jupiter|Galileo)\b", RegexOptions.IgnoreCase) ? "Steam Deck" : null;
                 }

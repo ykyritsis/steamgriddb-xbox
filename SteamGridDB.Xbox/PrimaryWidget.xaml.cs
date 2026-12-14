@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Microsoft.Gaming.XboxGameBar;
 
 using Windows.Data.Json;
+using Windows.Graphics.Imaging;
 using Windows.Storage;
 using Windows.Storage.Search;
 using Windows.Storage.Streams;
@@ -514,6 +515,43 @@ namespace SteamGridDB.Xbox
             return await CreateBitmapAsync(buffer);
         }
 
+        /// <summary>
+        /// A small copy of a cover. The list keeps every picture it shows in memory, and the files are a megabyte or more.
+        /// </summary>
+        private static async Task<InMemoryRandomAccessStream> ShrinkAsync(InMemoryRandomAccessStream full)
+        {
+            const double size = 2 * thumbnailDecodeSize;   // sharp up to 200% on a screen, where a row shows half of it
+
+            try
+            {
+                BitmapDecoder decoder = await BitmapDecoder.CreateAsync(full);
+                double scale = size / Math.Max(decoder.PixelWidth, decoder.PixelHeight);
+
+                if (scale < 1)
+                {
+                    InMemoryRandomAccessStream small = new InMemoryRandomAccessStream();
+                    BitmapEncoder encoder = await BitmapEncoder.CreateForTranscodingAsync(small, decoder);
+
+                    encoder.BitmapTransform.InterpolationMode = BitmapInterpolationMode.Fant;
+                    encoder.BitmapTransform.ScaledWidth = (uint)Math.Max(1, Math.Round(decoder.PixelWidth * scale));
+                    encoder.BitmapTransform.ScaledHeight = (uint)Math.Max(1, Math.Round(decoder.PixelHeight * scale));
+                    await encoder.FlushAsync();
+                    small.Seek(0);
+                    full.Dispose();
+
+                    return small;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Shown at full size: {ex.Message}");   // a format Windows can read but not write
+            }
+
+            full.Seek(0);
+
+            return full;
+        }
+
         private static async Task<BitmapImage> CreateBitmapAsync(IBuffer buffer)
         {
             // The stream is in memory only and must stay alive for the BitmapImage, so it is not disposed here
@@ -522,6 +560,8 @@ namespace SteamGridDB.Xbox
             stream.Seek(0);
 
             // Covers are shown at 80px; decoding a 1024px image at full size costs ~4 MB of memory per game
+            stream = await ShrinkAsync(stream);
+
             BitmapImage image = new BitmapImage { DecodePixelWidth = thumbnailDecodeSize, DecodePixelType = DecodePixelType.Logical };
             await image.SetSourceAsync(stream);
 

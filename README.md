@@ -78,11 +78,11 @@ Tuning for the game in front of you, without leaving it.
 
 ### Controllers
 
-- **What is connected:** every controller with its name, how it is connected and its battery.
+- **What is connected:** every controller with its picture, name, how it is connected and its battery. Xbox, PlayStation, Nintendo, 8BitDo, GameSir, Flydigi, Razer and many other makes are recognised.
 - **Player order:** give a controller another player number, without reconnecting anything. Games use the new order the next time they start.
 - **Which one is it?** Vibrate a controller to find out.
 
-PlayStation and Nintendo controllers are listed too. They only have a player number when Steam or another program makes them look like an Xbox controller.
+PlayStation and Nintendo controllers are listed too. They only have a player number when Steam or another program makes them look like an Xbox controller. Games that use Steam Input follow the order in Steam instead.
 
 ### Task Manager
 

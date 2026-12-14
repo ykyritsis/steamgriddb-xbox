@@ -78,7 +78,7 @@ namespace LibraryManager.Pads
                         {
                             var ok = PadList.SetPlayer(pad, player, pads);
                             Log.Write(pad.Name + " to player " + player + ": " + (ok ? "ok" : "refused"));
-                            note = ok ? "Counts for games you start from now on" : "Windows did not change the number of " + pad.Name;
+                            note = ok ? "Games you start from now on use this order" : "Windows did not change the number of " + pad.Name;
                             noteId = Json.Now();
                         }
                         due = DateTime.MinValue;
