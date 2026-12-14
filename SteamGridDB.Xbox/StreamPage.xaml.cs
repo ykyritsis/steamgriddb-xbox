@@ -83,7 +83,8 @@ namespace SteamGridDB.Xbox
 
         private JsonObject state;
         private string lastText, listKey, host, link, attention;
-        private DateTime pinged = DateTime.MinValue, since = DateTime.MinValue, noteUntil = DateTime.MinValue, sureUntil = DateTime.MinValue;
+        private string shownNews;
+        private DateTime shownAt = DateTime.MinValue, pinged = DateTime.MinValue, since = DateTime.MinValue, noteUntil = DateTime.MinValue, sureUntil = DateTime.MinValue;
         private long lastNote = -1, nowArtFor = -1;
         private List<CustomGameEntry> added = new List<CustomGameEntry>();
         private bool adding, changed, active;
@@ -153,8 +154,13 @@ namespace SteamGridDB.Xbox
 
             if (alive)
             {
-                if (fresh)
+                // The helper writes every second to say it is there. Only news is drawn, and now and then the minutes
+                string news = fresh ? System.Text.RegularExpressions.Regex.Replace(text, "\"beat\":\\d+", string.Empty) : shownNews;
+
+                if (news != shownNews || DateTime.UtcNow - shownAt > TimeSpan.FromSeconds(5))
                 {
+                    shownNews = news;
+                    shownAt = DateTime.UtcNow;
                     Show();
                 }
             }

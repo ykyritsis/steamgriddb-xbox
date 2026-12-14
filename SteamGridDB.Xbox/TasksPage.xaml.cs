@@ -46,7 +46,7 @@ namespace SteamGridDB.Xbox
             public Image Icon;
             public FontIcon NoIcon;
             public TextBlock Name, Cpu, Gpu, Ram;
-            public string Key, IconFile;
+            public string Key, IconFile, Shown;   // Shown: what the row says now, so only a row that changed is touched
         }
 
         private sealed class Stat { public TextBlock Value, Detail; public ColumnDefinition Done, Left; public Border Bar; }
@@ -69,6 +69,7 @@ namespace SteamGridDB.Xbox
         private readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
 
         private XboxGameBarWidget widget;
+        private JsonObject state;
         private Dictionary<string, Item> items = new Dictionary<string, Item>();
         private List<string> order = new List<string>();      // the list's order: kept still while the player is using it
         private string sort = "cpu", selected, message;
@@ -277,6 +278,7 @@ namespace SteamGridDB.Xbox
 
         private void Read(JsonObject s)
         {
+            state = s;
             SetStat(cpu, AgentLink.Num(s, "cpu"));
             SetStat(gpu, AgentLink.Num(s, "gpu"));
             SetStat(ram, AgentLink.Num(s, "ram"));
@@ -285,7 +287,7 @@ namespace SteamGridDB.Xbox
             gpu.Detail.Text = ShortGpu(AgentLink.Str(s, "gpuName") ?? "");
             ram.Detail.Text = Short(AgentLink.Num(s, "ramUsed"), AgentLink.Num(s, "ramTotal"));
             vram.Detail.Text = Short(AgentLink.Num(s, "vramUsed"), AgentLink.Num(s, "vramTotal"));
-            ReadGraphs(s);
+            if (PerformanceView.Visibility == Visibility.Visible) ReadGraphs(s);   // six times sixty numbers
 
             apps = (int)AgentLink.Num(s, "apps");
             processes = (int)AgentLink.Num(s, "processes");
@@ -308,8 +310,12 @@ namespace SteamGridDB.Xbox
             if (selected != null && !items.ContainsKey(selected)) Select(null);
             // Hold the order while someone is reading or moving through the list, so a row never moves from under them.
             if (DateTime.UtcNow - touched > TimeSpan.FromSeconds(5)) Reorder();
-            else order = order.Where(items.ContainsKey).Concat(items.Keys.Except(order)).ToList();
-            Show();
+            else
+            {
+                var known = new HashSet<string>(order);
+                order = order.Where(items.ContainsKey).Concat(items.Keys.Where(k => !known.Contains(k))).ToList();
+            }
+            if (ProcessesView.Visibility == Visibility.Visible) Show();
         }
 
         private void ReadGraphs(JsonObject s)
@@ -329,7 +335,7 @@ namespace SteamGridDB.Xbox
                     case "disk": g.Value.Text = pct; g.Detail.Text = (AgentLink.Num(s, "diskBps") / 1048576).ToString("0.0") + " MB/s"; break;
                     case "net": g.Value.Text = (AgentLink.Num(s, "net") * 8 / 1000000).ToString("0.0") + " Mbps"; break;
                 }
-                if (PerformanceView.Visibility == Visibility.Visible) Draw(g);
+                Draw(g);
             }
         }
 
@@ -407,14 +413,19 @@ namespace SteamGridDB.Xbox
             for (var i = 0; i < views.Count; i++)
             {
                 var v = views[i];
-                if (i >= list.Count) { v.Button.Visibility = Visibility.Collapsed; v.Key = null; continue; }
+                if (i >= list.Count) { if (v.Key != null) v.Button.Visibility = Visibility.Collapsed; v.Key = v.Shown = null; continue; }
                 var it = list[i];
+                string cpuText = it.Cpu < 10 && it.Cpu > 0 ? it.Cpu.ToString("0.0") + "%" : Math.Round(it.Cpu) + "%", gpuText = Math.Round(it.Gpu) + "%";
+                var ramText = it.Ram >= 1000 ? (it.Ram / 1024).ToString("0.0") + " GB" : Math.Round(it.Ram) + " MB";
+                var says = string.Join("|", it.Key, it.Name, it.Icon, cpuText, gpuText, ramText, it.Key == selected);
+                if (v.Shown == says) continue;
+                v.Shown = says;
                 v.Button.Visibility = Visibility.Visible;
                 v.Key = it.Key;
                 v.Name.Text = it.Name;
-                v.Cpu.Text = it.Cpu < 10 && it.Cpu > 0 ? it.Cpu.ToString("0.0") + "%" : Math.Round(it.Cpu) + "%";
-                v.Gpu.Text = Math.Round(it.Gpu) + "%";
-                v.Ram.Text = it.Ram >= 1000 ? (it.Ram / 1024).ToString("0.0") + " GB" : Math.Round(it.Ram) + " MB";
+                v.Cpu.Text = cpuText;
+                v.Gpu.Text = gpuText;
+                v.Ram.Text = ramText;
                 v.Cpu.Foreground = it.Cpu >= 10 ? green : muted;
                 v.Gpu.Foreground = it.Gpu >= 10 ? green : muted;
                 v.Button.Background = it.Key == selected ? selectedRow : row;
@@ -444,7 +455,7 @@ namespace SteamGridDB.Xbox
             selected = key;
             touched = DateTime.UtcNow;
             AskSure(false);
-            foreach (var v in appViews.Concat(backgroundViews)) v.Button.Background = v.Key != null && v.Key == selected ? selectedRow : row;
+            foreach (var v in appViews.Concat(backgroundViews)) { v.Button.Background = v.Key != null && v.Key == selected ? selectedRow : row; v.Shown = null; }
             Item it = null;
             var can = key != null && items.TryGetValue(key, out it) && !it.System;
             Priority.Visibility = EndTask.Visibility = can ? Visibility.Visible : Visibility.Collapsed;
@@ -516,7 +527,8 @@ namespace SteamGridDB.Xbox
             PerformanceTab.Background = list ? clear : tabOn;
             ProcessesTab.Foreground = list ? white : muted;
             PerformanceTab.Foreground = list ? muted : white;
-            if (!list) foreach (var g in graphs) Draw(g);
+            if (state == null) return;
+            if (list) Show(); else ReadGraphs(state);
         }
     }
 }

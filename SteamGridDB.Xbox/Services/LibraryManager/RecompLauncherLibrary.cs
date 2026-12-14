@@ -48,7 +48,71 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
         /// <param name="folders">Receives their install folders, so the folder scan does not list them a second time.</param>
         public static List<ScannedGame> Read(out List<string> folders)
         {
-            return Read(NativeFiles.ReadText(DataFolder + @"\library.json"), () => NativeFiles.OpenRead(DataFolder + @"\cache\pc-catalog.json"), out folders);
+            string catalog = DataFolder + @"\cache\pc-catalog.json";
+            FileItem facts = NativeFiles.Find(catalog);
+            string version = facts == null ? null : facts.Size + " " + facts.Modified.Ticks;
+            int before = catalogEntries.Count;
+
+            if (before == 0)
+            {
+                Recall(version);
+                before = catalogEntries.Count;
+            }
+
+            List<ScannedGame> games = Read(NativeFiles.ReadText(DataFolder + @"\library.json"), () => NativeFiles.OpenRead(catalog), out folders);
+
+            if (catalogEntries.Count != before)
+            {
+                Remember(version);
+            }
+
+            return games;
+        }
+
+        private static string MemoryFile => Path.Combine(Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path, "recomp-catalog.json");
+
+        /// <summary>What the last session found in this same version of the catalog, so 14 MB is not read to name a few games.</summary>
+        private static void Recall(string version)
+        {
+            try
+            {
+                if (version != null && File.Exists(MemoryFile) && JsonObject.TryParse(File.ReadAllText(MemoryFile), out JsonObject memory)
+                    && GameFolderScanner.Text(memory, "version") == version && TryGetObject(memory, "apps", out JsonObject apps))
+                {
+                    foreach (KeyValuePair<string, IJsonValue> app in apps)
+                    {
+                        catalogEntries[app.Key] = app.Value.ValueType == JsonValueType.Object ? app.Value.GetObject() : null;
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                System.Diagnostics.Debug.WriteLine(ex.ToString());   // the catalog is read instead
+            }
+        }
+
+        private static void Remember(string version)
+        {
+            if (version == null)
+            {
+                return;
+            }
+
+            JsonObject apps = new JsonObject();
+
+            foreach (KeyValuePair<string, JsonObject> entry in catalogEntries)
+            {
+                apps[entry.Key] = entry.Value != null ? JsonObject.Parse(entry.Value.Stringify()) : (IJsonValue)JsonValue.CreateNullValue();
+            }
+
+            try
+            {
+                File.WriteAllText(MemoryFile, new JsonObject { ["version"] = JsonValue.CreateStringValue(version), ["apps"] = apps }.Stringify());
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                System.Diagnostics.Debug.WriteLine(ex.ToString());
+            }
         }
 
         public static List<ScannedGame> Read(string libraryJson, Func<Stream> openCatalog, out List<string> folders)

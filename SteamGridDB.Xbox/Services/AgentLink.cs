@@ -11,18 +11,24 @@ namespace SteamGridDB.Xbox.Services
     public static class AgentLink
     {
         private static readonly string Folder = Path.Combine(ApplicationData.Current.LocalFolder.Path, "Agent");
-        private static DateTime lastStart = DateTime.MinValue;
+        private static DateTime lastStart = DateTime.MinValue, readAt = DateTime.MinValue;
+        private static JsonObject read;
 
+        /// <summary>The agent's state: every program with its numbers. Unpacked once per version of the file.</summary>
         public static JsonObject ReadState()
         {
             try
             {
                 JsonObject json;
                 var path = Path.Combine(Folder, "state.json");
-                return File.Exists(path) && JsonObject.TryParse(File.ReadAllText(path), out json) ? json : null;
+                var written = File.GetLastWriteTimeUtc(path);       // year 1601 when there is none
+                if (read != null && written == readAt) return read;
+                if (!File.Exists(path) || !JsonObject.TryParse(File.ReadAllText(path), out json)) return null;
+                readAt = written;
+                return read = json;
             }
-            catch (IOException) { return null; }                    // being replaced right now: the next tick reads it
-            catch (UnauthorizedAccessException) { return null; }
+            catch (IOException) { return read; }                    // being replaced right now: the next tick reads it
+            catch (UnauthorizedAccessException) { return read; }
         }
 
         /// <summary>Tells the agent someone is looking.</summary>

@@ -8,7 +8,8 @@
 - **Automatic bitrate** for streaming, by Moonlight's own rule: it goes with the resolution and frame rate, also when you change them in the widget.
 
 **Changed**
-- **Less memory, quicker to open.** Covers are unpacked once instead of on every open, and RecompLauncher's large catalogue is read in small pieces.
+- **Less memory, quicker to open.** Covers are unpacked once instead of on every open, and RecompLauncher's large catalogue is read in small pieces, and only when it changed.
+- **Lighter while open.** The Task Manager and Streaming tabs only redraw what changed.
 - **Sleeps while nobody looks.** With the widget closed, OptiHelper's helper went from about 3% of a processor core to almost nothing and hands its memory back. It stops by itself when no game needs it.
 
 **Fixed**

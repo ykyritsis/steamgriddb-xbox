@@ -95,7 +95,7 @@ namespace LibraryManager.Stream
                     MaybeList();
                     if (_watched && (acted || DateTime.UtcNow >= due))
                     {
-                        due = DateTime.UtcNow.AddMilliseconds(700);
+                        due = DateTime.UtcNow.AddSeconds(1);
                         Json.Save(Path.Combine(_work, "state.json"), Build());
                     }
                 }
@@ -293,7 +293,9 @@ namespace LibraryManager.Stream
                     }
                 }
                 catch (Exception ex) { Log.Write("watch: " + ex.Message); }
-                for (var i = 0; i < 15 && !_stop; i++) Thread.Sleep(100);
+                // A PC that answers is asked half as often as one that is awaited
+                var known = Chosen();
+                for (var i = 0; i < (known != null && known.Online && _busy == null ? 30 : 15) && !_stop; i++) Thread.Sleep(100);
             }
         }
 
