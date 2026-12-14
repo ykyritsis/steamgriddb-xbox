@@ -18,6 +18,8 @@
 - The Streaming tab's helper now stops before an update is installed, like the others.
 - A settings file damaged by a power cut no longer keeps the Streaming tab or OptiHelper from starting.
 - Two buttons pressed in the same moment both count.
+- **Browse** in Add games failed when it was pressed while the library was still loading.
+- A closed widget kept watching the Xbox app's library, which caused errors after it was opened again.
 - Ending the widget itself from its own Task Manager is no longer possible.
 - A photo chosen for a controller whose name is not in Latin letters is no longer shared with every other such controller.
 

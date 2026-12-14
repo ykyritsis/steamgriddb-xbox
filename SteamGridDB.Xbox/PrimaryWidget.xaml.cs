@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Microsoft.Gaming.XboxGameBar;
 
 using Windows.Data.Json;
+using Windows.Foundation;
 using Windows.Graphics.Imaging;
 using Windows.Storage;
 using Windows.Storage.Search;
@@ -186,6 +187,8 @@ namespace SteamGridDB.Xbox
 
         private StorageFileQueryResult appsManifestQuery;
 
+        private TypedEventHandler<IStorageQueryResultBase, object> manifestsChanged;
+
         private DispatcherTimer manifestDebounceTimer;
 
         private string loadedManifestSignature;
@@ -258,6 +261,7 @@ namespace SteamGridDB.Xbox
             pageReady = true;
             AddGames.CountChanged += AddGames_CountChanged;
             Loaded += PrimaryWidget_Loaded;
+            Unloaded += (s, e) => StopWatching();
         }
 
         protected override void OnNavigatedTo(NavigationEventArgs e)

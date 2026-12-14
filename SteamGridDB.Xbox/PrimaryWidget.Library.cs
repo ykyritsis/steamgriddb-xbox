@@ -12,6 +12,7 @@ using Windows.Data.Json;
 using Windows.Storage;
 using Windows.Storage.Search;
 using Windows.Storage.Streams;
+using Windows.UI.Core;
 using Windows.UI.ViewManagement.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -275,8 +276,12 @@ namespace SteamGridDB.Xbox
                     IndexerOption = IndexerOption.DoNotUseIndexer
                 };
 
+                // Asked for here: a page whose window has closed cannot even tell its dispatcher any more
+                CoreDispatcher dispatcher = Dispatcher;
+                manifestsChanged = (s, a) => ManifestsChanged(dispatcher);
+
                 manifestQuery = thirdPartyFolder.CreateFileQueryWithOptions(options);
-                manifestQuery.ContentsChanged += ManifestQuery_ContentsChanged;
+                manifestQuery.ContentsChanged += manifestsChanged;
 
                 // Change notifications only start once the query has been run
                 await manifestQuery.GetFilesAsync();
@@ -291,7 +296,7 @@ namespace SteamGridDB.Xbox
                         FolderDepth = FolderDepth.Shallow,
                         IndexerOption = IndexerOption.DoNotUseIndexer
                     });
-                    appsManifestQuery.ContentsChanged += ManifestQuery_ContentsChanged;
+                    appsManifestQuery.ContentsChanged += manifestsChanged;
 
                     await appsManifestQuery.GetFilesAsync();
                 }
@@ -559,14 +564,39 @@ namespace SteamGridDB.Xbox
             }
         }
 
-        private void ManifestQuery_ContentsChanged(IStorageQueryResultBase sender, object args)
+        private async void ManifestsChanged(CoreDispatcher dispatcher)
         {
-            // Raised on a background thread, often several times per write - restart the debounce timer on the UI thread
-            var _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
+            try
             {
-                manifestDebounceTimer?.Stop();
-                manifestDebounceTimer?.Start();
-            });
+                // Raised on a background thread, often several times per write - restart the debounce timer on the UI thread
+                await dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+                {
+                    manifestDebounceTimer?.Stop();
+                    manifestDebounceTimer?.Start();
+                });
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(ex.ToString());   // the widget's window closed at that moment
+            }
+        }
+
+        /// <summary>Game Bar can close the widget and open a new one in the same program: the old page must not go on watching.</summary>
+        private void StopWatching()
+        {
+            if (manifestQuery != null)
+            {
+                manifestQuery.ContentsChanged -= manifestsChanged;
+            }
+
+            if (appsManifestQuery != null)
+            {
+                appsManifestQuery.ContentsChanged -= manifestsChanged;
+            }
+
+            manifestQuery = appsManifestQuery = null;   // the next load starts again
+            manifestDebounceTimer?.Stop();
+            steamCheckTimer?.Stop();
         }
 
         private async void ManifestDebounceTimer_Tick(object sender, object e)

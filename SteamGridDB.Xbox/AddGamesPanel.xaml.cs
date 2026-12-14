@@ -223,7 +223,7 @@ namespace SteamGridDB.Xbox
 
         private async void BrowseButton_Click(object sender, RoutedEventArgs e)
         {
-            string folder = busy ? null : await BrowseAsync(FolderBox.Text, false);
+            string folder = busy || !IsReady() ? null : await BrowseAsync(FolderBox.Text, false);
 
             if (folder != null)
             {
@@ -232,8 +232,24 @@ namespace SteamGridDB.Xbox
             }
         }
 
+        /// <summary>The buttons are there before the library has been read, which is when this tab gets to work.</summary>
+        private bool IsReady()
+        {
+            if (store == null)
+            {
+                ShowStatus("Your library is still loading. Try again in a moment");
+            }
+
+            return store != null;
+        }
+
         private async Task ScanTypedFolderAsync()
         {
+            if (!IsReady())
+            {
+                return;
+            }
+
             await RunAsync(async () =>
             {
                 string typed = FolderBox.Text.Trim().Trim('"').Replace('/', '\\');

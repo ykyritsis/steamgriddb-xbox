@@ -30,7 +30,7 @@ namespace LibraryManager.Pads
         public byte Index;
         public int Vendor, Product, ReportSize;
         public DateTime Read = DateTime.MinValue;
-        public int Reading;
+        public int Reading, Shaking;
     }
 
     /// <summary>
@@ -217,16 +217,27 @@ namespace LibraryManager.Pads
 
         // ------------------------------------------------------------------ what the tab can do
 
-        /// <summary>A short shake, so the player finds out which controller this is.</summary>
-        internal static void Buzz(Pad p)
+        /// <summary>Two strong shakes, so the player finds out which controller this is. False when its driver refused.</summary>
+        internal static bool Buzz(Pad p)
         {
-            using (var h = Native.Open(p.Path, true))
+            if (Interlocked.Exchange(ref p.Shaking, 1) == 1) return true;   // still at it
+            try
             {
-                if (h.IsInvalid) return;
-                Native.Ask(h, SetState, new byte[] { p.Index, 0, 160, 160, 2 }, 0);
-                Thread.Sleep(450);
-                Native.Ask(h, SetState, new byte[] { p.Index, 0, 0, 0, 2 }, 0);
+                using (var h = Native.Open(p.Path, true))
+                {
+                    if (h.IsInvalid) return false;
+                    var ok = true;
+                    for (var shake = 0; shake < 2; shake++)
+                    {
+                        // Told again and again: whatever else talks to the controller may set it to nothing in between
+                        for (var i = 0; i < 10; i++) { ok &= Native.Ask(h, SetState, new byte[] { p.Index, 0, 255, 255, 2 }, 0) != null; Thread.Sleep(40); }
+                        Native.Ask(h, SetState, new byte[] { p.Index, 0, 0, 0, 2 }, 0);
+                        if (shake == 0) Thread.Sleep(200);
+                    }
+                    return ok;
+                }
             }
+            finally { p.Shaking = 0; }
         }
 
         /// <summary>Gives a controller a player number. Whoever had it gets this one's, so no number is used twice.</summary>
