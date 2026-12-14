@@ -3,7 +3,7 @@
 ## Unreleased
 
 **New**
-- **Controllers tab:** which controllers are connected (Xbox, PlayStation, Nintendo, 8BitDo, GameSir and more, each with its own picture), how, how full their battery is and which player they are. Vibrate one to see which it is, and change the player order without reconnecting. Games use the new order the next time they start.
+- **Controllers tab:** which controllers are connected (Xbox, PlayStation, Nintendo, 8BitDo, GameSir and more, with a real photo of it, or one you choose yourself), how, how full their battery is and which player they are. Vibrate one to see which it is, and change the player order without reconnecting. Games use the new order the next time they start.
 - **Settings tab**, behind the gear at the top: hide the tabs you do not use and put the rest in your own order. The first one is the one the widget opens with. The setup guide, what's new and reporting a problem moved here, and so did the library's settings.
 - **Automatic bitrate** for streaming, by Moonlight's own rule: it goes with the resolution and frame rate, also when you change them in the widget.
 

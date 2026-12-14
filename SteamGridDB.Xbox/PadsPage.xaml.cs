@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 
 using SteamGridDB.Xbox.Services;
 
@@ -19,13 +20,40 @@ namespace SteamGridDB.Xbox
     /// <summary>The Controllers tab: what is connected, how full it is, and who is player 1.</summary>
     public sealed partial class PadsPage : Page, IHubPage
     {
-        private sealed class Place { public Image Picture; public TextBlock Name, Detail; }
+        private sealed class Place { public Picture Picture; public TextBlock Name, Detail; }
+
+        /// <summary>The controller's photo, or the plain sign for a controller when there is none.</summary>
+        private sealed class Picture : Grid
+        {
+            private readonly Image photo = new Image();
+            private readonly FontIcon sign = new FontIcon { FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 24, Glyph = "\uE7FC", Foreground = Palette.Get("Soft") };
+            private Uri shown;
+
+            public Picture()
+            {
+                Children.Add(sign);
+                Children.Add(photo);
+            }
+
+            public void Set(Uri uri, bool strong = true)
+            {
+                sign.Visibility = uri == null ? Visibility.Visible : Visibility.Collapsed;
+                sign.Foreground = Palette.Get(strong ? "Soft" : "Outline");
+
+                if (uri != shown)
+                {
+                    shown = uri;
+                    photo.Source = uri == null ? null : new BitmapImage(uri) { DecodePixelWidth = 60, DecodePixelType = DecodePixelType.Logical };
+                }
+            }
+        }
 
         private sealed class Row
         {
-            public string Key;
+            public string Key, Title, Art;
             public Grid Root;
-            public Image Picture;
+            public Button Photo;
+            public Picture Picture;
             public TextBlock Name, Detail, Percent, Number;
             public FontIcon Battery;
             public Button Shake, Player;
@@ -119,13 +147,18 @@ namespace SteamGridDB.Xbox
             {
                 if (lastNote >= 0 && note > 0)
                 {
-                    NoteText.Text = CompanionLink.Str(state, "note") ?? string.Empty;
-                    NoteBar.Visibility = Visibility.Visible;
-                    noteUntil = now.AddSeconds(6);
+                    ShowNote(CompanionLink.Str(state, "note") ?? string.Empty);
                 }
 
                 lastNote = note;
             }
+        }
+
+        private void ShowNote(string text)
+        {
+            NoteText.Text = text;
+            NoteBar.Visibility = Visibility.Visible;
+            noteUntil = DateTime.UtcNow.AddSeconds(6);
         }
 
         // ------------------------------------------------------------------ the card
@@ -134,7 +167,7 @@ namespace SteamGridDB.Xbox
         {
             Place place = new Place
             {
-                Picture = new Image { Height = 34, HorizontalAlignment = HorizontalAlignment.Center },
+                Picture = new Picture { Width = 56, Height = 38, HorizontalAlignment = HorizontalAlignment.Center },
                 Name = new TextBlock { Text = "Player " + (index + 1), FontSize = 14, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center },
                 Detail = new TextBlock { Style = Palette.Style("Small"), HorizontalAlignment = HorizontalAlignment.Center }
             };
@@ -155,8 +188,7 @@ namespace SteamGridDB.Xbox
             {
                 JsonObject pad = pads.FirstOrDefault(p => (int)CompanionLink.Num(p, "player") == i + 1);
 
-                SetPicture(places[i].Picture, pad == null ? "pad" : CompanionLink.Str(pad, "art"));
-                places[i].Picture.Opacity = pad == null ? 0.25 : 1;
+                places[i].Picture.Set(pad == null ? null : PadPictures.Find(CompanionLink.Str(pad, "name") ?? string.Empty, CompanionLink.Str(pad, "art")), pad != null);
                 places[i].Name.Foreground = Palette.Get(pad != null ? "White" : "Muted");
                 places[i].Detail.Text = pad == null ? "Free" : BatteryText(pad) ?? CompanionLink.Str(pad, "link") ?? string.Empty;
                 places[i].Detail.Foreground = Palette.Get(pad != null && IsLow(pad) ? "Amber" : "Muted");
@@ -199,8 +231,9 @@ namespace SteamGridDB.Xbox
         {
             Row row = new Row
             {
-                Picture = new Image { Width = 52, Height = 36 },
-                Root = new Grid { MinHeight = 56, Padding = new Thickness(8, 0, 8, 0), Background = Palette.Get("Row"), CornerRadius = new CornerRadius(8), ColumnSpacing = 10 },
+                Photo = new Button { Style = Palette.Style("IconButton"), Width = 64, Height = 48, Padding = new Thickness(2) },
+                Picture = new Picture { Width = 58, Height = 40 },
+                Root = new Grid { MinHeight = 56, Padding = new Thickness(4, 0, 8, 0), Background = Palette.Get("Row"), CornerRadius = new CornerRadius(8), ColumnSpacing = 8 },
                 Name = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
                 Detail = new TextBlock { Style = Palette.Style("Small") },
                 Percent = new TextBlock { FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Get("Soft") },
@@ -227,7 +260,11 @@ namespace SteamGridDB.Xbox
             number.Children.Add(new FontIcon { FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 10, Glyph = "", Foreground = Palette.Get("Muted") });
             row.Player.Content = number;
 
-            UIElement[] parts = { row.Picture, words, battery, row.Shake, row.Player };
+            row.Photo.Content = row.Picture;
+            row.Photo.Click += (s, e) => PhotoMenu(row);
+            ToolTipService.SetToolTip(row.Photo, "Choose a photo of this controller");
+
+            UIElement[] parts = { row.Photo, words, battery, row.Shake, row.Player };
 
             for (int i = 0; i < parts.Length; i++)
             {
@@ -261,7 +298,10 @@ namespace SteamGridDB.Xbox
 
             row.Key = CompanionLink.Str(pad, "key") ?? string.Empty;
             row.Name.Text = name;
-            SetPicture(row.Picture, CompanionLink.Str(pad, "art"));
+            row.Title = name;
+            row.Art = CompanionLink.Str(pad, "art");
+            row.Picture.Set(PadPictures.Find(name, row.Art));
+            AutomationProperties.SetName(row.Photo, "Photo of " + name);
             row.Detail.Text = CompanionLink.Str(pad, "link") ?? string.Empty;
             row.Percent.Text = battery ?? string.Empty;
             row.Percent.Visibility = battery == null ? Visibility.Collapsed : Visibility.Visible;
@@ -280,12 +320,51 @@ namespace SteamGridDB.Xbox
             }
         }
 
-        private static void SetPicture(Image image, string art)
+        private void PhotoMenu(Row row)
         {
-            if (image.Tag as string != (art ?? "pad"))
+            if (!PadPictures.HasOwn(row.Title))
             {
-                image.Tag = art ?? "pad";
-                image.Source = new BitmapImage(new Uri("ms-appx:///Assets/Pads/" + image.Tag + ".png")) { DecodePixelWidth = 54, DecodePixelType = DecodePixelType.Logical };
+                _ = ChoosePhotoAsync(row.Title);
+                return;
+            }
+
+            MenuFlyout menu = new MenuFlyout();
+            MenuFlyoutItem choose = new MenuFlyoutItem { Text = "Choose another photo" }, forget = new MenuFlyoutItem { Text = "Remove my photo" };
+            string name = row.Title;
+
+            choose.Click += (s, e) => _ = ChoosePhotoAsync(name);
+            forget.Click += (s, e) =>
+            {
+                try
+                {
+                    PadPictures.Forget(name);
+                }
+                catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException)
+                {
+                    ShowNote("The photo could not be removed. Try again");
+                }
+
+                shown = null;   // drawn again at the next look
+            };
+            menu.Items.Add(choose);
+            menu.Items.Add(forget);
+            menu.ShowAt(row.Photo);
+        }
+
+        private async Task ChoosePhotoAsync(string name)
+        {
+            try
+            {
+                if (await PadPictures.ChooseAsync(name))
+                {
+                    shown = null;
+                }
+            }
+            catch (Exception ex)
+            {
+                // Not every Game Bar can open the file picker, and not every file is a picture
+                System.Diagnostics.Debug.WriteLine(ex.ToString());
+                ShowNote("That photo could not be used");
             }
         }
 

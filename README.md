@@ -78,7 +78,7 @@ Tuning for the game in front of you, without leaving it.
 
 ### Controllers
 
-- **What is connected:** every controller with its picture, name, how it is connected and its battery. Xbox, PlayStation, Nintendo, 8BitDo, GameSir, Flydigi, Razer and many other makes are recognised.
+- **What is connected:** every controller with its picture, name, how it is connected and its battery. Xbox, PlayStation, Nintendo, 8BitDo, GameSir, Flydigi, Razer and many other makes are recognised. Press the picture to use your own photo; a plain background is removed for you. The built-in photos are from Wikimedia Commons ([credits](SteamGridDB.Xbox/Assets/Pads/CREDITS.md)).
 - **Player order:** give a controller another player number, without reconnecting anything. Games use the new order the next time they start.
 - **Which one is it?** Vibrate a controller to find out.
 

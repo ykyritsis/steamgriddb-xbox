@@ -67,8 +67,10 @@ namespace LibraryManager.Pads
                 {
                     foreach (var f in Directory.GetFiles(work, "req-*.json").OrderBy(x => x, StringComparer.Ordinal))
                     {
-                        var r = Json.Read<PadRequest>(File.ReadAllText(f));
+                        // Gone before it is read: a damaged one must not come back every time
+                        var text = File.ReadAllText(f);
                         File.Delete(f);
+                        var r = Json.Read<PadRequest>(text);
                         if (r != null && r.Cmd == "exit") return;
                         var pad = r == null ? null : pads.FirstOrDefault(p => p.Key == r.Key);
                         if (pad == null || !pad.Xbox) continue;

@@ -79,9 +79,16 @@ namespace SteamGridDB.Xbox.Services
             };
             string path = Path.Combine(folder, "req-" + DateTime.UtcNow.Ticks.ToString("D20") + ".json");
 
-            Directory.CreateDirectory(folder);
-            File.WriteAllText(path + ".tmp", request.Stringify());
-            File.Move(path + ".tmp", path);
+            try
+            {
+                Directory.CreateDirectory(folder);
+                File.WriteAllText(path + ".tmp", request.Stringify());
+                File.Move(path + ".tmp", path);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                System.Diagnostics.Debug.WriteLine(ex.ToString());   // the next press works
+            }
         }
     }
 }

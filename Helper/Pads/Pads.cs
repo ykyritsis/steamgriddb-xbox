@@ -42,7 +42,7 @@ namespace LibraryManager.Pads
     {
         private readonly Dictionary<string, Pad> _known = new Dictionary<string, Pad>();
         private readonly HashSet<string> _others = new HashSet<string>();
-        private static bool White;   // the first Ally and the smaller Xbox Ally
+        private static string HandheldArt = "";
         private static readonly string Handheld = Model();
 
         private const uint Information = 0x80006000, Light = 0x8000E008, BatteryState = 0x8000E018, SetState = 0x8000A010;
@@ -133,12 +133,13 @@ namespace LibraryManager.Pads
                 if (m.Success) { p.Vendor = Convert.ToInt32(m.Groups[1].Value, 16); p.Product = Convert.ToInt32(m.Groups[2].Value, 16); }
             }
             if (link == "USB" && p.Vendor == 0x045E && (p.Product == 0x0719 || p.Product == 0x0291 || p.Product == 0x02E6 || p.Product == 0x02FE)) link = "Wireless";
-            // A handheld's own controls are wired inside, and say they are an Xbox 360 controller
-            if (link == "USB" && Handheld != null && (inside || p.Vendor == 0x0B05 || p.Vendor == 0x17EF || p.Vendor == 0x0DB0 || p.Vendor == 0x28DE || p.Vendor == 0x045E && p.Product == 0x028E))
+            // A handheld's own controls are wired inside, and say they are an Xbox 360 controller. So do many others when
+            // plugged in, but those still tell their maker
+            if (link == "USB" && Handheld != null && (inside || p.Vendor == 0x0B05 && !Models.Knows(p.Vendor, p.Product) || p.Vendor == 0x17EF || p.Vendor == 0x0DB0 || p.Vendor == 0x28DE && !Models.Knows(p.Vendor, p.Product) || p.Vendor == 0x045E && p.Product == 0x028E && !Models.SaysOther(reported)))
             {
                 p.Link = "Built in";
                 p.Name = Handheld + " controls";
-                p.Art = White ? "handheld" : "handheld-dark";
+                p.Art = HandheldArt;
                 return;
             }
             p.Link = link;
@@ -156,7 +157,7 @@ namespace LibraryManager.Pads
                 using (var k = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS"))
                 {
                     var text = k == null ? "" : k.GetValue("SystemManufacturer") + " " + k.GetValue("SystemProductName") + " " + k.GetValue("SystemFamily") + " " + k.GetValue("SystemVersion");
-                    White = Regex.IsMatch(text, @"\b(RC71L|RC73Y\w*)\b", RegexOptions.IgnoreCase);
+                    HandheldArt = Models.Handheld(text);
                     foreach (var known in new[] { "Ally", "Legion Go", "Claw", "Steam Deck" }) if (Regex.IsMatch(text, @"\b" + known + @"\b", RegexOptions.IgnoreCase)) return known;
                     return Regex.IsMatch(text, @"\b(Jupiter|Galileo)\b", RegexOptions.IgnoreCase) ? "Steam Deck" : null;
                 }

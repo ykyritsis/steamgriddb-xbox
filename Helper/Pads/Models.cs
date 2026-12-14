@@ -23,6 +23,7 @@ namespace LibraryManager.Pads
 
         // A name that already says who made it
         private static readonly Regex Brand = new Regex(@"\b(8BitDo|GameSir|Flydigi|Razer|Logitech|PowerA|PDP|HORI|Nacon|Turtle Beach|SteelSeries|Backbone|GuliKit|EasySMX|BIGBIG ?WON|Machenike|Manba|Mobapad|Hyperkin|CRKD|DualSense|DualShock|Joy-?Con|Xbox|Stadia|Steam)\b", RegexOptions.IgnoreCase);
+        private static readonly Regex Maker = new Regex(@"^(Switch|GameCube|ROG)", RegexOptions.IgnoreCase);
         private static readonly Regex Dongle = new Regex(@"receiver|dongle|adapter|for windows|xbox ?360", RegexOptions.IgnoreCase);
         // What these are called when nobody renamed them; the table's names are shorter and say more
         private static readonly Regex Stock = new Regex(@"^((DualSense( Edge)? )?Wireless Controller|Pro Controller|Joy-Con \([LR]\))$", RegexOptions.IgnoreCase);
@@ -111,6 +112,16 @@ namespace LibraryManager.Pads
             foreach (var p in products) Names[vendor << 16 | p] = name;
         }
 
+        /// <summary>A controller sold on its own, as opposed to the controls of a handheld by the same maker.</summary>
+        internal static bool Knows(int vendor, int product) { return Names.ContainsKey(vendor << 16 | product); }
+
+        /// <summary>The name is one of a maker other than Microsoft.</summary>
+        internal static bool SaysOther(string reported)
+        {
+            var brand = Brand.Match(reported ?? "");
+            return brand.Success && !brand.Value.StartsWith("Xbox", StringComparison.OrdinalIgnoreCase);
+        }
+
         /// <param name="reported">What the controller, or Windows' Bluetooth page, calls it.</param>
         internal static string Name(int vendor, int product, string reported, bool bluetooth)
         {
@@ -129,27 +140,40 @@ namespace LibraryManager.Pads
             return reported.Length > 0 && !Dongle.IsMatch(reported) ? reported : "Controller";
         }
 
-        /// <summary>The picture, one of the widget's Assets\Pads.</summary>
+        /// <summary>The photo, one of the widget's Assets\Pads. Empty when there is none of this controller: a photo of another one would be wrong.</summary>
         internal static string Picture(string name, int vendor, int product)
         {
             Func<string, bool> says = words => Regex.IsMatch(name, words, RegexOptions.IgnoreCase);
-            if (says(@"8BitDo")) return says(@"Ultimate") ? "8bitdo" : says(@"\bPro\b") ? "8bitdo-pro" : says(@"0|Lite|Micro|Mini|NEOGEO|64") ? "8bitdo-retro" : "8bitdo";
-            if (says(@"GameSir")) return says(@"\b(X\d\w*|G8|Galileo)\b") ? "phone" : "gamesir";
-            if (says(@"Backbone|Kishi|MG-X")) return "phone";
-            if (says(@"DualSense")) return "ps5";
-            if (says(@"DualShock|PlayStation")) return "ps4";
-            if (says(@"Switch|Joy-?Con|Nintendo")) return "switch";
-            if (says(@"Elite")) return "elite";
-            if (says(@"Xbox 360")) return "xbox360";
-            if (says(@"Adaptive|Logitech|GameCube")) return "pad";
-            if (says(@"^Xbox")) return "xbox";
-            // Renamed by the player, or a brand without a picture of its own
-            if (vendor == 0x054C) return product == 0x0CE6 || product == 0x0DF2 ? "ps5" : "ps4";
-            if (vendor == 0x045E) return product == 0x028E ? "xbox360" : "xbox";
-            if (vendor == 0x2DC8) return "8bitdo";
-            if (vendor == 0x3537) return "gamesir";
-            if (vendor == 0x057E) return "switch";
-            return Makers.ContainsKey(vendor) ? "third" : "pad";
+            string known;
+            // A controller the player renamed is looked up by its number
+            if (!Brand.IsMatch(name) && !Maker.IsMatch(name) && Names.TryGetValue(vendor << 16 | product, out known)) name = known;
+
+            if (says(@"8BitDo"))
+            {
+                return says(@"Ultimate 2C") ? "8bitdo-ultimate-2c" : says(@"Ultimate C") ? "8bitdo-ultimate-c"
+                    : says(@"\bPro 2\b") && !says(@"N30") ? "8bitdo-pro-2" : says(@"S[NF]30 Pro\b(?!\+)") ? "8bitdo-sn30-pro" : says(@"Micro") ? "8bitdo-micro" : "";
+            }
+            if (says(@"GameSir")) return says(@"\bX5\b") ? "gamesir-x5-lite" : "";
+            if (says(@"Backbone")) return "backbone";
+            if (says(@"Logitech.*(F310|F510|F710)|Gamepad F[357]10")) return "logitech";
+            if (says(@"DualSense Edge")) return "dualsense-edge";
+            if (says(@"DualSense")) return "dualsense";
+            if (says(@"DualShock 4")) return "dualshock-4";
+            if (says(@"Switch 2 Pro")) return "switch-2-pro";
+            if (says(@"Switch Pro")) return "switch-pro";
+            if (says(@"Joy-?Con")) return "joy-con";
+            if (says(@"Steam Controller") && product != 0x1302 && product != 0x1303 && product != 0x1304) return "steam-controller";
+            if (says(@"Elite")) return "xbox-elite";
+            if (says(@"Adaptive")) return "xbox-adaptive";
+            if (says(@"Xbox 360")) return "xbox-360";
+            return vendor == 0x045E && product != 0x0202 && product != 0x0285 && product != 0x0289 ? "xbox" : "";
+        }
+
+        /// <summary>The photo of a handheld, by the model Windows reports.</summary>
+        internal static string Handheld(string model)
+        {
+            Func<string, bool> says = words => Regex.IsMatch(model, words, RegexOptions.IgnoreCase);
+            return says(@"RC73X") ? "xbox-ally-x" : says(@"RC73Y") ? "xbox-ally" : says(@"Jupiter|Galileo|Steam Deck") ? "steam-deck" : says(@"83E1|Legion Go 8") ? "legion-go" : "";
         }
     }
 }

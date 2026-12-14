@@ -73,6 +73,10 @@
                     </Grid>
                 </Button>
             </StackPanel>
+            <TextBlock Margin="4,0,0,0" Style="{StaticResource Small}">
+                <Run Text="Controller photos from Wikimedia Commons." />
+                <Hyperlink Click="Credits_Click" Foreground="{StaticResource Soft}">Credits</Hyperlink>
+            </TextBlock>
         </StackPanel>
     </ScrollViewer>
 </Page>

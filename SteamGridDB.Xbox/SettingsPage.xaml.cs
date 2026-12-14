@@ -135,6 +135,9 @@ namespace SteamGridDB.Xbox
 
         private void News_Click(object sender, RoutedEventArgs e) => HubPage.Current?.ShowNews();
 
+        private void Credits_Click(Windows.UI.Xaml.Documents.Hyperlink sender, Windows.UI.Xaml.Documents.HyperlinkClickEventArgs args) =>
+            _ = HubPage.Current?.OpenLinkAsync(new System.Uri("https://github.com/ykyritsis/steamgriddb-xbox/blob/master/SteamGridDB.Xbox/Assets/Pads/CREDITS.md"));
+
         private void Report_Click(object sender, RoutedEventArgs e) => HubPage.Current?.ReportProblem();
     }
 }
