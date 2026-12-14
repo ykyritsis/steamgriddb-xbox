@@ -218,6 +218,7 @@
     <Compile Include="Services\LibraryManager\GameFolderScanner.cs" />
     <Compile Include="Services\LibraryManager\GameTitleResolver.cs" />
     <Compile Include="Services\LibraryManager\LauncherLibraries.cs" />
+    <Compile Include="Services\LibraryManager\JsonPieces.cs" />
     <Compile Include="Services\LibraryManager\LaunchTarget.cs" />
     <Compile Include="Services\LibraryManager\LibraryCoverProvider.cs" />
     <Compile Include="Services\LibraryManager\LibraryManagerStore.cs" />

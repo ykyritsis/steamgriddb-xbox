@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 
@@ -47,10 +48,10 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
         /// <param name="folders">Receives their install folders, so the folder scan does not list them a second time.</param>
         public static List<ScannedGame> Read(out List<string> folders)
         {
-            return Read(NativeFiles.ReadText(DataFolder + @"\library.json"), () => NativeFiles.ReadText(DataFolder + @"\cache\pc-catalog.json"), out folders);
+            return Read(NativeFiles.ReadText(DataFolder + @"\library.json"), () => NativeFiles.OpenRead(DataFolder + @"\cache\pc-catalog.json"), out folders);
         }
 
-        public static List<ScannedGame> Read(string libraryJson, Func<string> readCatalog, out List<string> folders)
+        public static List<ScannedGame> Read(string libraryJson, Func<Stream> openCatalog, out List<string> folders)
         {
             folders = new List<string>();
             var games = new List<ScannedGame>();
@@ -63,7 +64,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
             List<JsonObject> entries = installed.Where(e => e.Value.ValueType == JsonValueType.Object).Select(e => e.Value.GetObject())
                 .Where(e => IsValidId(GameFolderScanner.Text(e, "id"))).ToList();
 
-            LoadCatalogEntries(entries.Select(e => GameFolderScanner.Text(e, "id")).ToList(), readCatalog);
+            LoadCatalogEntries(entries.Select(e => GameFolderScanner.Text(e, "id")).ToList(), openCatalog);
 
             foreach (JsonObject entry in entries)
             {
@@ -120,31 +121,41 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
         }
 
         /// <summary>
-        /// The catalog is large (over 10 MB), so it is only parsed when an installed game has not been seen before.
+        /// The catalog is large (over 10 MB), and unpacked it takes 300 MB. It is only read when an installed game has not been
+        /// seen before, and only the games it is read for are unpacked.
         /// </summary>
-        private static void LoadCatalogEntries(List<string> ids, Func<string> readCatalog)
+        private static void LoadCatalogEntries(List<string> ids, Func<Stream> openCatalog)
         {
             List<string> missing = ids.Where(id => !catalogEntries.ContainsKey(id)).ToList();
 
-            if (missing.Count == 0 || !JsonObject.TryParse(readCatalog() ?? string.Empty, out JsonObject catalog) ||
-                !catalog.TryGetValue("apps", out IJsonValue apps) || apps.ValueType != JsonValueType.Array)
+            if (missing.Count == 0)
             {
                 return;
             }
 
-            foreach (string id in missing)
+            using (Stream catalog = openCatalog())
             {
-                catalogEntries[id] = null;
-            }
-
-            foreach (IJsonValue value in apps.GetArray())
-            {
-                string id = value.ValueType == JsonValueType.Object ? GameFolderScanner.Text(value.GetObject(), "id") : string.Empty;
-
-                if (missing.Contains(id))
+                if (catalog == null)
                 {
-                    // Parsed again on its own, so the rest of the catalog can be freed
-                    catalogEntries[id] = JsonObject.Parse(value.Stringify());
+                    return;
+                }
+
+                foreach (string id in missing)
+                {
+                    catalogEntries[id] = null;
+                }
+
+                using (StreamReader reader = new StreamReader(catalog))
+                {
+                    foreach (string text in JsonPieces.ReadObjects(reader, "apps"))
+                    {
+                        // Most are not it, which the text tells without unpacking
+                        if (missing.Any(id => text.IndexOf("\"" + id + "\"", StringComparison.Ordinal) >= 0) && JsonObject.TryParse(text, out JsonObject app)
+                            && missing.Contains(GameFolderScanner.Text(app, "id")))
+                        {
+                            catalogEntries[GameFolderScanner.Text(app, "id")] = app;
+                        }
+                    }
                 }
             }
         }

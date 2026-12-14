@@ -135,7 +135,25 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
 
         public static List<string> GetDrives() => Enumerable.Range('C', 'Z' - 'C' + 1).Select(c => (char)c + ":\\").Where(FolderExists).ToList();
 
-        public static bool FolderExists(string folder) => !string.IsNullOrWhiteSpace(folder) && List(folder) != null;
+        /// <summary>Whether a folder is there and can be opened. Looks at its first entry only: a game folder can hold thousands.</summary>
+        public static bool FolderExists(string folder)
+        {
+            if (string.IsNullOrWhiteSpace(folder))
+            {
+                return false;
+            }
+
+            IntPtr handle = FindFirstFileExFromAppW(folder.TrimEnd('\\') + "\\*", 1, out FindData _, 0, IntPtr.Zero, 0);
+
+            if (handle == invalidHandle)
+            {
+                return false;
+            }
+
+            FindClose(handle);
+
+            return true;
+        }
 
         public static bool FileExists(string path)
         {

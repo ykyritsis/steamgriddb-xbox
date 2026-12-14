@@ -8,7 +8,7 @@
 - **Automatic bitrate** for streaming, by Moonlight's own rule: it goes with the resolution and frame rate, also when you change them in the widget.
 
 **Changed**
-- **Less memory.** The Library tab kept every cover in full size to show a small one.
+- **Less memory, quicker to open.** Covers are unpacked once instead of on every open, and RecompLauncher's large catalogue is read in small pieces.
 - **Sleeps while nobody looks.** With the widget closed, OptiHelper's helper went from about 3% of a processor core to almost nothing and hands its memory back. It stops by itself when no game needs it.
 
 **Fixed**
