@@ -125,6 +125,7 @@
     <Compile Include="Services\PadsLink.cs" />
     <Compile Include="Services\PadPictures.cs" />
     <Compile Include="Services\Cutout.cs" />
+    <Compile Include="Services\ThumbnailCache.cs" />
     <Compile Include="HubPage.Tabs.cs">
       <DependentUpon>HubPage.xaml</DependentUpon>
     </Compile>

@@ -510,9 +510,33 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private static async Task<BitmapImage> LoadBitmapAsync(StorageFile file)
         {
-            IBuffer buffer = await FileIO.ReadBufferAsync(file);
+            string cached = await ThumbnailCache.PathForAsync(file);
+            InMemoryRandomAccessStream small = await ThumbnailCache.ReadAsync(cached);
 
-            return await CreateBitmapAsync(buffer);
+            if (small == null)
+            {
+                small = await ShrinkAsync(await ToStreamAsync(await FileIO.ReadBufferAsync(file)));
+                await ThumbnailCache.SaveAsync(cached, small);
+
+                // The garbage collector does not see how big the unpacked pictures are, so a first load is told to clean up
+                if (++shrunk % 8 == 0)
+                {
+                    await Task.Run(() => GC.Collect());
+                }
+            }
+
+            return await ShowAsync(small);
+        }
+
+        private static int shrunk;
+
+        private static async Task<InMemoryRandomAccessStream> ToStreamAsync(IBuffer buffer)
+        {
+            InMemoryRandomAccessStream stream = new InMemoryRandomAccessStream();
+            await stream.WriteAsync(buffer);
+            stream.Seek(0);
+
+            return stream;
         }
 
         /// <summary>
@@ -552,16 +576,12 @@ namespace SteamGridDB.Xbox
             return full;
         }
 
-        private static async Task<BitmapImage> CreateBitmapAsync(IBuffer buffer)
+        private static async Task<BitmapImage> CreateBitmapAsync(IBuffer buffer) => await ShowAsync(await ShrinkAsync(await ToStreamAsync(buffer)));
+
+        private static async Task<BitmapImage> ShowAsync(InMemoryRandomAccessStream stream)
         {
-            // The stream is in memory only and must stay alive for the BitmapImage, so it is not disposed here
-            InMemoryRandomAccessStream stream = new InMemoryRandomAccessStream();
-            await stream.WriteAsync(buffer);
-            stream.Seek(0);
-
+            // The stream is in memory only and must stay alive for the BitmapImage, so it is not disposed here.
             // Covers are shown at 80px; decoding a 1024px image at full size costs ~4 MB of memory per game
-            stream = await ShrinkAsync(stream);
-
             BitmapImage image = new BitmapImage { DecodePixelWidth = thumbnailDecodeSize, DecodePixelType = DecodePixelType.Logical };
             await image.SetSourceAsync(stream);
 

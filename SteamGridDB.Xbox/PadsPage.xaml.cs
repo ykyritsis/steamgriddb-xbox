@@ -26,11 +26,17 @@ namespace SteamGridDB.Xbox
         private sealed class Picture : Grid
         {
             private readonly Image photo = new Image();
-            private readonly FontIcon sign = new FontIcon { FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 24, Glyph = "\uE7FC", Foreground = Palette.Get("Soft") };
+            private readonly Grid sign = new Grid();
+            private readonly FontIcon icon = new FontIcon { FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 24, Glyph = "\uE7FC", Foreground = Palette.Get("Soft") };
+            private readonly FontIcon add = new FontIcon { FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 11, Glyph = "\uE722", Foreground = Palette.Get("Accent"), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 4, 2) };
             private Uri shown;
 
-            public Picture()
+            /// <param name="choosable">Pressing it picks a photo, so a missing one shows a camera.</param>
+            public Picture(bool choosable = false)
             {
+                add.Visibility = choosable ? Visibility.Visible : Visibility.Collapsed;
+                sign.Children.Add(icon);
+                sign.Children.Add(add);
                 Children.Add(sign);
                 Children.Add(photo);
             }
@@ -38,7 +44,7 @@ namespace SteamGridDB.Xbox
             public void Set(Uri uri, bool strong = true)
             {
                 sign.Visibility = uri == null ? Visibility.Visible : Visibility.Collapsed;
-                sign.Foreground = Palette.Get(strong ? "Soft" : "Outline");
+                icon.Foreground = Palette.Get(strong ? "Soft" : "Outline");
 
                 if (uri != shown)
                 {
@@ -232,7 +238,7 @@ namespace SteamGridDB.Xbox
             Row row = new Row
             {
                 Photo = new Button { Style = Palette.Style("IconButton"), Width = 64, Height = 48, Padding = new Thickness(2) },
-                Picture = new Picture { Width = 58, Height = 40 },
+                Picture = new Picture(true) { Width = 58, Height = 40 },
                 Root = new Grid { MinHeight = 56, Padding = new Thickness(4, 0, 8, 0), Background = Palette.Get("Row"), CornerRadius = new CornerRadius(8), ColumnSpacing = 8 },
                 Name = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
                 Detail = new TextBlock { Style = Palette.Style("Small") },
