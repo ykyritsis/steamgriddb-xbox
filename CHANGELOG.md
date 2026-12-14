@@ -3,10 +3,17 @@
 ## Unreleased
 
 **New**
+- **Controllers tab:** which controllers are connected, how, how full their battery is and which player they are. Vibrate one to see which it is, and change the player order without reconnecting. Games use the new order the next time they start.
+- **Settings tab**, behind the gear at the top: hide the tabs you do not use and put the rest in your own order. The first one is the one the widget opens with. The setup guide, what's new and reporting a problem moved here, and so did the library's settings.
 - **Automatic bitrate** for streaming, by Moonlight's own rule: it goes with the resolution and frame rate, also when you change them in the widget.
 
 **Changed**
 - **Sleeps while nobody looks.** With the widget closed, OptiHelper's helper went from about 3% of a processor core to almost nothing and hands its memory back. It stops by itself when no game needs it.
+
+**Fixed**
+- A SteamGridDB key saved while the library was still loading was only used after a refresh.
+- Installing an update started OptiHelper's helper later on for people who never opened that tab.
+- The Streaming tab's helper now stops before an update is installed, like the others.
 
 ## 2.4
 

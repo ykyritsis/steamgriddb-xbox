@@ -139,8 +139,14 @@ namespace SteamGridDB.Xbox
             // The helpers of the other tabs are part of the package too. They stop first, and the open tab stops
             // asking for them so they stay stopped.
             (current?.Frame.Content as IHubPage)?.SetActive(false);
-            CompanionLink.Send("quit");
+            if (CompanionLink.WasUsed)
+            {
+                CompanionLink.Send("quit");   // asking would create its folder, which means "has been used"
+            }
+
             AgentLink.Send("quit", string.Empty);
+            StreamLink.Send("exit");
+            PadsLink.Send("exit", string.Empty);
 
             // Windows closes the widget when the update installs, so execution only continues here if it failed
             string error = await UpdateService.InstallAsync(availableUpdate);

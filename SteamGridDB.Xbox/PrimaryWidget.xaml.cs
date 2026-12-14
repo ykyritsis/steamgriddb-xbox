@@ -498,7 +498,7 @@ namespace SteamGridDB.Xbox
             // Set XamlRoot for proper dialog display
             if (Windows.Foundation.Metadata.ApiInformation.IsApiContractPresent("Windows.Foundation.UniversalApiContract", 8))
             {
-                dialog.XamlRoot = Content.XamlRoot;
+                dialog.XamlRoot = HubPage.Current?.XamlRoot ?? Content.XamlRoot;   // this page may not be on screen yet
             }
 
             return dialog;

@@ -69,6 +69,7 @@ namespace LibraryManager.Pads
                     {
                         var r = Json.Read<PadRequest>(File.ReadAllText(f));
                         File.Delete(f);
+                        if (r != null && r.Cmd == "exit") return;
                         var pad = r == null ? null : pads.FirstOrDefault(p => p.Key == r.Key);
                         if (pad == null || !pad.Xbox) continue;
                         int player;

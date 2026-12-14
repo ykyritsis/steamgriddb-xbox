@@ -76,6 +76,14 @@ Tuning for the game in front of you, without leaving it.
 
 <br clear="right">
 
+### Controllers
+
+- **What is connected:** every controller with its name, how it is connected and its battery.
+- **Player order:** give a controller another player number, without reconnecting anything. Games use the new order the next time they start.
+- **Which one is it?** Vibrate a controller to find out.
+
+PlayStation and Nintendo controllers are listed too. They only have a player number when Steam or another program makes them look like an Xbox controller.
+
 ### Task Manager
 
 <img src="docs/task-manager.png" alt="The Task Manager tab with CPU, GPU, RAM and VRAM graphs" width="330" align="right">
@@ -103,7 +111,7 @@ Then:
 2. Open Game Bar (**Win+G** or the Xbox button) and pick **Xbox Library Manager** from the widget menu.
 3. The setup guide takes it from there. It also has a place for a free [SteamGridDB API key](https://www.steamgriddb.com/profile/preferences/api), which is optional and gives the widest choice of covers.
 
-Something not working? Press the **?** at the top and pick **Report a problem**.
+Something not working? Press the **gear** at the top and pick **Report a problem**.
 
 **Updates** appear at the top of the widget: press **Update** and open it again. Running the installer again works too. It replaces older versions, and takes over from the separate OptiHelper and Task Manager widgets if you had them.
 
@@ -120,6 +128,7 @@ Something not working? Press the **?** at the top and pick **Report a problem**.
 | **Streaming from your PC** | – | Moonlight games, also as covers in the Xbox app |
 | **Game tuning** | – | OptiScaler, Lossless Scaling, borderless |
 | **System monitor** | – | Task Manager tab |
+| **Controllers** | – | Battery, player order |
 
 The full list, with the reasons, is in the [changelog](CHANGELOG.md).
 

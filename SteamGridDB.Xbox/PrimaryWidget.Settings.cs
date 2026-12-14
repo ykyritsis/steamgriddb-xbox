@@ -124,6 +124,11 @@ namespace SteamGridDB.Xbox
             if ((apiKeyBox.Text ?? string.Empty).Trim() != currentApiKey)
             {
                 // Matches made with a different key (or none) may be incomplete
+                for (int i = 0; i < 300 && IsBusy; i++)
+                {
+                    await Task.Delay(200);   // a load with the old key is still running, and a second one would be refused
+                }
+
                 await GameInfoCache.ClearAsync();
                 await LoadGameEntriesAsync();
             }
