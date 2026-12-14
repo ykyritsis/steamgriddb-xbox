@@ -76,7 +76,7 @@ namespace SteamGridDB.Xbox.Services
 
             for (int y = 0; y < box[3]; y++)
             {
-                Buffer.BlockCopy(pixels, ((box[1] + y) * width + box[0]) * 4, cut, y * box[2] * 4, box[2] * 4);
+                System.Buffer.BlockCopy(pixels, ((box[1] + y) * width + box[0]) * 4, cut, y * box[2] * 4, box[2] * 4);
             }
 
             using (InMemoryRandomAccessStream result = new InMemoryRandomAccessStream())
