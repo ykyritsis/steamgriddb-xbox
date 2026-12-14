@@ -73,8 +73,8 @@ namespace SteamGridDB.Xbox
         private Dictionary<string, Item> items = new Dictionary<string, Item>();
         private List<string> order = new List<string>();      // the list's order: kept still while the player is using it
         private string sort = "cpu", selected, message;
-        private DateTime touched = DateTime.MinValue, sureUntil = DateTime.MinValue, messageUntil = DateTime.MinValue, pinged = DateTime.MinValue, watchingSince = DateTime.MaxValue;
-        private long lastBeat, lastNote = -1;
+        private DateTime touched = DateTime.MinValue, sureUntil = DateTime.MinValue, messageUntil = DateTime.MinValue, watchingSince = DateTime.MaxValue;
+        private long lastNote = -1;
         private int apps, processes;
         private bool showAll, sure;   // sure: End task is armed and waits for the second press
 
@@ -115,7 +115,7 @@ namespace SteamGridDB.Xbox
             foreach (var p in new[] { ("high", "High"), ("above", "Above normal"), ("normal", "Normal"), ("below", "Below normal"), ("idle", "Low") })
             {
                 var item = new ToggleMenuFlyoutItem { Text = p.Item2, Tag = p.Item1 };
-                item.Click += (o, e) => { if (selected != null) AgentLink.Send("priority", selected, p.Item1); };
+                item.Click += (o, e) => { if (selected != null) HelperLink.Tasks.Send("priority", selected, p.Item1); };
                 priorities.Items.Add(item);
             }
             priorities.Opening += (o, e) =>
@@ -261,48 +261,47 @@ namespace SteamGridDB.Xbox
             if (widget != null && !widget.Visible) { watchingSince = DateTime.MaxValue; return; }
             var now = DateTime.UtcNow;
             if (watchingSince > now) watchingSince = now;
-            if (now - pinged > TimeSpan.FromSeconds(1)) { pinged = now; AgentLink.Ping(); }
-            var state = AgentLink.ReadState();
-            var age = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - (long)AgentLink.Num(state, "beat");
-            var live = age < 5000;
+            HelperLink.Tasks.Look();
+            var latest = HelperLink.Tasks.ReadState();
+            var age = HelperLink.Age(latest).TotalSeconds;
+            var live = age < 5;
             // A quiet agent wakes by itself on the ping; start one only when it is gone.
-            if (!live && (age > 55000 || now - watchingSince > TimeSpan.FromSeconds(3))) await AgentLink.StartAsync();
+            if (!live && (age > 55 || now - watchingSince > TimeSpan.FromSeconds(3))) await HelperLink.Tasks.StartAsync();
             LiveDot.Fill = live ? green : muted;
             LiveText.Text = !live || processes == 0 ? "Starting" : apps + (apps == 1 ? " app" : " apps") + "  •  " + processes + " processes";
             if (now > sureUntil && sure) AskSure(false);
 
-            var beat = (long)AgentLink.Num(state, "beat");
-            if (live && beat != lastBeat) { lastBeat = beat; Read(state); }
+            if (live && !ReferenceEquals(latest, state)) Read(latest);
             ShowSummary();
         }
 
         private void Read(JsonObject s)
         {
             state = s;
-            SetStat(cpu, AgentLink.Num(s, "cpu"));
-            SetStat(gpu, AgentLink.Num(s, "gpu"));
-            SetStat(ram, AgentLink.Num(s, "ram"));
-            SetStat(vram, AgentLink.Num(s, "vram"));
-            cpu.Detail.Text = AgentLink.Num(s, "ghz").ToString("0.0") + " GHz";
-            gpu.Detail.Text = ShortGpu(AgentLink.Str(s, "gpuName") ?? "");
-            ram.Detail.Text = Short(AgentLink.Num(s, "ramUsed"), AgentLink.Num(s, "ramTotal"));
-            vram.Detail.Text = Short(AgentLink.Num(s, "vramUsed"), AgentLink.Num(s, "vramTotal"));
+            SetStat(cpu, Json.Num(s, "cpu"));
+            SetStat(gpu, Json.Num(s, "gpu"));
+            SetStat(ram, Json.Num(s, "ram"));
+            SetStat(vram, Json.Num(s, "vram"));
+            cpu.Detail.Text = Json.Num(s, "ghz").ToString("0.0") + " GHz";
+            gpu.Detail.Text = ShortGpu(Json.Str(s, "gpuName") ?? "");
+            ram.Detail.Text = Short(Json.Num(s, "ramUsed"), Json.Num(s, "ramTotal"));
+            vram.Detail.Text = Short(Json.Num(s, "vramUsed"), Json.Num(s, "vramTotal"));
             if (PerformanceView.Visibility == Visibility.Visible) ReadGraphs(s);   // six times sixty numbers
 
-            apps = (int)AgentLink.Num(s, "apps");
-            processes = (int)AgentLink.Num(s, "processes");
-            var note = (long)AgentLink.Num(s, "noteId");
-            if (lastNote >= 0 && note != lastNote) Say(AgentLink.Str(s, "note"));
+            apps = (int)Json.Num(s, "apps");
+            processes = (int)Json.Num(s, "processes");
+            var note = (long)Json.Num(s, "noteId");
+            if (lastNote >= 0 && note != lastNote) Say(Json.Str(s, "note"));
             lastNote = note;
 
             var next = new Dictionary<string, Item>();
-            foreach (var v in AgentLink.Arr(s, "rows") ?? new JsonArray())
+            foreach (var v in Json.Arr(s, "rows") ?? new JsonArray())
             {
                 var o = v.GetObject();
                 var it = new Item
                 {
-                    Key = AgentLink.Str(o, "k"), Name = AgentLink.Str(o, "n") ?? "", Exe = AgentLink.Str(o, "e") ?? "", Icon = AgentLink.Str(o, "i"), Priority = AgentLink.Str(o, "p"),
-                    Cpu = AgentLink.Num(o, "c"), Gpu = AgentLink.Num(o, "g"), Ram = AgentLink.Num(o, "m"), App = AgentLink.Bool(o, "a"), System = AgentLink.Bool(o, "s")
+                    Key = Json.Str(o, "k"), Name = Json.Str(o, "n") ?? "", Exe = Json.Str(o, "e") ?? "", Icon = Json.Str(o, "i"), Priority = Json.Str(o, "p"),
+                    Cpu = Json.Num(o, "c"), Gpu = Json.Num(o, "g"), Ram = Json.Num(o, "m"), App = Json.Bool(o, "a"), System = Json.Bool(o, "s")
                 };
                 if (it.Key != null) next[it.Key] = it;
             }
@@ -320,20 +319,20 @@ namespace SteamGridDB.Xbox
 
         private void ReadGraphs(JsonObject s)
         {
-            var history = AgentLink.Obj(s, "history");
+            var history = Json.Obj(s, "history");
             foreach (var g in graphs)
             {
-                var a = AgentLink.Arr(history, g.Key);
+                var a = Json.Arr(history, g.Key);
                 if (a != null) g.Points = a.Select(x => x.GetNumber()).ToArray();
-                var pct = Math.Round(AgentLink.Num(s, g.Key)) + "%";
+                var pct = Math.Round(Json.Num(s, g.Key)) + "%";
                 switch (g.Key)
                 {
-                    case "cpu": g.Value.Text = pct; g.Detail.Text = AgentLink.Num(s, "ghz").ToString("0.0") + " GHz  ·  " + AgentLink.Str(s, "cpuName"); break;
-                    case "gpu": g.Value.Text = pct; g.Detail.Text = AgentLink.Str(s, "gpuName") ?? ""; break;
-                    case "ram": g.Value.Text = pct; g.Detail.Text = Of(AgentLink.Num(s, "ramUsed"), AgentLink.Num(s, "ramTotal")); break;
-                    case "vram": g.Value.Text = pct; g.Detail.Text = Of(AgentLink.Num(s, "vramUsed"), AgentLink.Num(s, "vramTotal")); break;
-                    case "disk": g.Value.Text = pct; g.Detail.Text = (AgentLink.Num(s, "diskBps") / 1048576).ToString("0.0") + " MB/s"; break;
-                    case "net": g.Value.Text = (AgentLink.Num(s, "net") * 8 / 1000000).ToString("0.0") + " Mbps"; break;
+                    case "cpu": g.Value.Text = pct; g.Detail.Text = Json.Num(s, "ghz").ToString("0.0") + " GHz  ·  " + Json.Str(s, "cpuName"); break;
+                    case "gpu": g.Value.Text = pct; g.Detail.Text = Json.Str(s, "gpuName") ?? ""; break;
+                    case "ram": g.Value.Text = pct; g.Detail.Text = Of(Json.Num(s, "ramUsed"), Json.Num(s, "ramTotal")); break;
+                    case "vram": g.Value.Text = pct; g.Detail.Text = Of(Json.Num(s, "vramUsed"), Json.Num(s, "vramTotal")); break;
+                    case "disk": g.Value.Text = pct; g.Detail.Text = (Json.Num(s, "diskBps") / 1048576).ToString("0.0") + " MB/s"; break;
+                    case "net": g.Value.Text = (Json.Num(s, "net") * 8 / 1000000).ToString("0.0") + " Mbps"; break;
                 }
                 Draw(g);
             }
@@ -459,7 +458,7 @@ namespace SteamGridDB.Xbox
             Item it = null;
             var can = key != null && items.TryGetValue(key, out it) && !it.System;
             Priority.Visibility = EndTask.Visibility = can ? Visibility.Visible : Visibility.Collapsed;
-            message = it != null && it.System ? it.Name + " is part of Windows" : null;
+            message = it == null || !it.System ? null : it.Exe == "SteamGridDB.Xbox.exe" || it.Exe == "LibraryManagerHelper.exe" ? "That is this widget" : it.Name + " is part of Windows";
             messageUntil = DateTime.MaxValue;
             ShowSummary();
         }
@@ -470,7 +469,7 @@ namespace SteamGridDB.Xbox
             if (selected == null || !items.TryGetValue(selected, out it)) return;
             if (!sure) { AskSure(true); ShowSummary(); return; }
             AskSure(false);
-            AgentLink.Send("end", selected);
+            HelperLink.Tasks.Send("end", selected);
             Say("Ending " + it.Name + "...");
         }
 

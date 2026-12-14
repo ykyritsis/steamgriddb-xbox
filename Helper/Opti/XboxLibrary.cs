@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 
-namespace OptiHelper.Companion
+namespace LibraryManager.Opti
 {
     /// <summary>A game the player added to the Xbox app by hand (or with the widget's Library tab).</summary>
     internal sealed class AddedGame

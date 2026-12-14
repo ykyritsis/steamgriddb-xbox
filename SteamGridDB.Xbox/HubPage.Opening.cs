@@ -36,9 +36,9 @@ namespace SteamGridDB.Xbox
         /// <summary>The running game as OptiHelper's helper sees it, or empty. Only programs that are surely games count.</summary>
         private static string RunningGame(JsonObject state)
         {
-            JsonObject game = CompanionLink.IsAlive(state) ? CompanionLink.Obj(state, "game") : null;
+            JsonObject game = CompanionLink.IsAlive(state) ? Json.Obj(state, "game") : null;
 
-            return CompanionLink.Bool(game, "running") && CompanionLink.Bool(game, "known") ? CompanionLink.Str(game, "exe") ?? string.Empty : string.Empty;
+            return Json.Bool(game, "running") && Json.Bool(game, "known") ? Json.Str(game, "exe") ?? string.Empty : string.Empty;
         }
 
         /// <summary>

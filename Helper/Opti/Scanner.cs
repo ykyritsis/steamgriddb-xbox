@@ -6,7 +6,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.Win32;
 
-namespace OptiHelper.Companion
+namespace LibraryManager.Opti
 {
     /// <summary>What a game ships, read from the files in its folder (never from the running game).</summary>
     internal static class Scanner

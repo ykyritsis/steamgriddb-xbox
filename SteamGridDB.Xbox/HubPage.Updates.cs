@@ -144,9 +144,9 @@ namespace SteamGridDB.Xbox
                 CompanionLink.Send("quit");   // asking would create its folder, which means "has been used"
             }
 
-            AgentLink.Send("quit", string.Empty);
-            StreamLink.Send("exit");
-            PadsLink.Send("exit", string.Empty);
+            HelperLink.Tasks.Send("quit", string.Empty);
+            HelperLink.Streaming.Send("exit");
+            HelperLink.Controllers.Send("exit", string.Empty);
 
             // Windows closes the widget when the update installs, so execution only continues here if it failed
             string error = await UpdateService.InstallAsync(availableUpdate);

@@ -18,50 +18,11 @@ using SteamGridDB.Xbox.Services.Xbox;
 namespace SteamGridDB.Xbox.Services
 {
     /// <summary>
-    /// The widget's side of the Streaming tab: the file protocol with the helper (see Helper\Stream\Program.cs), and the
-    /// covers of streamed games in the Xbox app.
+    /// Streamed games outside the Streaming tab: whether one is playing, and their covers in the Xbox app.
     /// </summary>
     public static class StreamLink
     {
-        private static readonly string folder = Path.Combine(ApplicationData.Current.LocalFolder.Path, "Streaming");
-        private static DateTime lastStart = DateTime.MinValue;
-
-        // ------------------------------------------------------------------ the helper
-
-        /// <summary>The helper's state as text, or null when there is none or it is being replaced.</summary>
-        public static string ReadState()
-        {
-            try
-            {
-                string path = Path.Combine(folder, "state.json");
-
-                return File.Exists(path) ? File.ReadAllText(path) : null;
-            }
-            catch (IOException)
-            {
-                return null;
-            }
-            catch (UnauthorizedAccessException)
-            {
-                return null;
-            }
-        }
-
-        /// <summary>Tells the helper someone is looking. It exits soon after this stops.</summary>
-        public static void Ping()
-        {
-            try
-            {
-                Directory.CreateDirectory(folder);
-                File.WriteAllText(Path.Combine(folder, "ping"), string.Empty);
-            }
-            catch (IOException)
-            {
-            }
-            catch (UnauthorizedAccessException)
-            {
-            }
-        }
+        private static string folder => HelperLink.Streaming.Folder;
 
         /// <summary>The Xbox app's own logo, which the helper copies from the app on this device. Null until it has.</summary>
         public static Windows.UI.Xaml.Media.Imaging.BitmapImage XboxLogo()
@@ -71,50 +32,13 @@ namespace SteamGridDB.Xbox.Services
                 return new Windows.UI.Xaml.Media.Imaging.BitmapImage(new Uri("ms-appdata:///local/Streaming/art/logo-xbox.png")) { DecodePixelWidth = 64 };
             }
 
-            if (lastStart == DateTime.MinValue)
+            if (!HelperLink.Streaming.WasStarted)
             {
-                Ping();
-                _ = StartAsync();
+                HelperLink.Streaming.Look();
+                _ = HelperLink.Streaming.StartAsync();
             }
 
             return null;
-        }
-
-        /// <summary>Starts the helper. It keeps itself to one copy, so an extra call does nothing.</summary>
-        public static async Task StartAsync()
-        {
-            if (DateTime.UtcNow - lastStart < TimeSpan.FromSeconds(4))
-            {
-                return;
-            }
-
-            lastStart = DateTime.UtcNow;
-
-            try
-            {
-                await FullTrustProcessLauncher.LaunchFullTrustProcessForCurrentAppAsync("Stream");
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine(ex.ToString());   // tried again in a few seconds
-            }
-        }
-
-        public static void Send(string command, string key = "", string value = "")
-        {
-            long id = DateTime.UtcNow.Ticks;
-            var request = new JsonObject
-            {
-                ["id"] = JsonValue.CreateNumberValue(id / 10000),
-                ["cmd"] = JsonValue.CreateStringValue(command),
-                ["key"] = JsonValue.CreateStringValue(key ?? string.Empty),
-                ["value"] = JsonValue.CreateStringValue(value ?? string.Empty)
-            };
-            string path = Path.Combine(folder, "req-" + id.ToString("D20") + ".json");
-
-            Directory.CreateDirectory(folder);
-            File.WriteAllText(path + ".tmp", request.Stringify());
-            File.Move(path + ".tmp", path);
         }
 
         /// <summary>Whether a game started from a cover or from this tab is streaming now. The player's file is gone as soon as it ends.</summary>

@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 
-namespace OptiHelper.Companion
+namespace LibraryManager.Opti
 {
     /// <summary>The game the player was last in: the last window in front that is not Windows, Game Bar or a launcher.</summary>
     internal sealed class Tracked

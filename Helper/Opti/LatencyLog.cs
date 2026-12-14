@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
-namespace OptiHelper.Companion
+namespace LibraryManager.Opti
 {
     /// <summary>
     /// Which latency method is really running: fakenvapi writes it to fakenvapi.log next to the game every time it picks

@@ -11,8 +11,7 @@ using System.Text;
 using System.Threading;
 
 using Microsoft.Win32;
-
-using TaskWidget.Agent;
+using Native = LibraryManager.Tasks.Native;
 
 namespace LibraryManager.Stream
 {

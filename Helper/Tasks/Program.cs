@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 
-namespace TaskWidget.Agent
+namespace LibraryManager.Tasks
 {
     /// <summary>
     /// Reads the process list and hardware load for the Task Manager widget, and ends or reprioritises what the player
@@ -23,16 +23,13 @@ namespace TaskWidget.Agent
         [STAThread]
         internal static int Start(string[] args)
         {
-            // "--dir <folder>" runs outside the package for testing.
-            var at = Array.IndexOf(args, "--dir");
-            _work = at >= 0 && at + 1 < args.Length ? args[at + 1] : PackageFolder();
+            _work = Work.Folder(args, "Agent");
             if (_work == null) return 2;
             Directory.CreateDirectory(_work);
             Log.Init(Path.Combine(_work, "agent.log"));
-            bool created;
-            using (new Mutex(true, at >= 0 ? "Local\\LibraryManagerTasksTest" : "Local\\LibraryManagerTasks", out created))
+            using (var only = Work.Only("Tasks", _work))
             {
-                if (!created) return 0;   // already running: the widget just reads its state
+                if (only == null) return 0;   // already running: the widget just reads its state
                 Log.Write("agent " + typeof(Program).Assembly.GetName().Version.ToString(3) + " started");
                 Run();
                 Log.Write("agent stopped");
@@ -40,21 +37,11 @@ namespace TaskWidget.Agent
             return 0;
         }
 
-        private static string PackageFolder()
-        {
-            var n = 0;
-            Native.GetCurrentPackageFamilyName(ref n, null);
-            if (n == 0) return null;
-            var sb = new StringBuilder(n);
-            if (Native.GetCurrentPackageFamilyName(ref n, sb) != 0) return null;
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", sb.ToString(), "LocalState", "Agent");
-        }
-
         private static void Run()
         {
             var counters = new Counters();
             var procs = new Processes(Path.Combine(_work, "icons"));
-            foreach (var old in Directory.GetFiles(_work, "req-*")) File.Delete(old);   // never act on a press from an earlier session
+            Work.Forget(_work);
             var ping = Path.Combine(_work, "ping");
             var started = DateTime.UtcNow;
             var due = DateTime.MinValue;
@@ -69,7 +56,7 @@ namespace TaskWidget.Agent
                 try
                 {
                     var acted = false;
-                    foreach (var r in Requests())
+                    foreach (var r in Work.Requests<Request>(_work))
                     {
                         if (r.Cmd == "quit") return;
                         _note = r.Cmd == "end" ? procs.End(r.Key) : r.Cmd == "priority" ? procs.SetPriority(r.Key, r.Value) : null;
@@ -85,16 +72,6 @@ namespace TaskWidget.Agent
                 }
                 catch (Exception ex) { if (errors++ < 20) Log.Write("loop: " + ex); }
                 Thread.Sleep(watched ? 100 : 400);
-            }
-        }
-
-        private static IEnumerable<Request> Requests()
-        {
-            foreach (var f in Directory.GetFiles(_work, "req-*.json").OrderBy(x => x, StringComparer.Ordinal))
-            {
-                var r = Json.Read<Request>(File.ReadAllText(f));
-                File.Delete(f);
-                if (r != null) yield return r;
             }
         }
 
@@ -118,22 +95,6 @@ namespace TaskWidget.Agent
             if (!History.TryGetValue(key, out q)) History[key] = q = new Queue<double>();
             q.Enqueue(Math.Round(v, 1));
             while (q.Count > HistoryLength) q.Dequeue();
-        }
-    }
-
-    internal static class Log
-    {
-        private static string _path;
-
-        public static void Init(string path)
-        {
-            _path = path;
-            try { if (File.Exists(path) && new FileInfo(path).Length > 256 * 1024) File.Delete(path); } catch (IOException) { }
-        }
-
-        public static void Write(string text)
-        {
-            try { File.AppendAllText(_path, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + text + Environment.NewLine); } catch (IOException) { }
         }
     }
 }

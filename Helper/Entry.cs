@@ -23,11 +23,11 @@ namespace LibraryManager
             if (args.Length > 0 && args[0] == "play") return Stream.Player.Start(args);
             // Windows puts its own arguments next to ours ("/InvokerPRAID: ..."), so look for the word anywhere.
             Func<string, bool> has = job => args.Any(a => a.Equals(job, StringComparison.OrdinalIgnoreCase));
-            if (has("opti")) return OptiHelper.Companion.Program.Start(args.Where(a => !a.Equals("opti", StringComparison.OrdinalIgnoreCase)).ToArray());
+            if (has("opti")) return Opti.Program.Start(args.Where(a => !a.Equals("opti", StringComparison.OrdinalIgnoreCase)).ToArray());
             if (has("gamebar")) return RestartGameBar();
             if (has("pads")) return Pads.Program.Start(args);
             if (has("stream")) return Stream.Program.Start(args);
-            if (has("tasks")) return TaskWidget.Agent.Program.Start(args);
+            if (has("tasks")) return Tasks.Program.Start(args);
             return XboxLibraryHelper.Start(args.Where(a => !a.Equals("library", StringComparison.OrdinalIgnoreCase)).ToArray());
         }
 

@@ -368,17 +368,17 @@ namespace SteamGridDB.Xbox
                     return;
                 }
                 waitingForState = false;
-                game = CompanionLink.Obj(state, "game");
+                game = Json.Obj(state, "game");
                 hasGame = game != null;
-                var count = CompanionLink.Arr(state, "library")?.Count ?? 0;
+                var count = Json.Arr(state, "library")?.Count ?? 0;
                 AllTab.Content = count > 0 ? "All games (" + count + ")" : "All games";
                 // With no game running the list is the useful view, until the player picks one
                 var all = showAll ?? !hasGame;
                 StyleTabs(all);
                 GameView.Visibility = !all && hasGame ? Visibility.Visible : Visibility.Collapsed;
                 LibraryView.Visibility = all ? Visibility.Visible : Visibility.Collapsed;
-                LsIcon.Source = Art(CompanionLink.Str(state, "losslessIcon"));
-                if (all) { EmptyPanel.Visibility = Visibility.Collapsed; ShowAll(CompanionLink.Arr(state, "library")); ShowLibrary(); }
+                LsIcon.Source = Art(Json.Str(state, "losslessIcon"));
+                if (all) { EmptyPanel.Visibility = Visibility.Collapsed; ShowAll(Json.Arr(state, "library")); ShowLibrary(); }
                 else if (hasGame) { EmptyPanel.Visibility = Visibility.Collapsed; ShowGame(); }
                 else Empty("No game running", "Start a game and its settings show up here.", true);
             }
@@ -410,8 +410,8 @@ namespace SteamGridDB.Xbox
 
         private void ShowMessage()
         {
-            var id = (long)CompanionLink.Num(state, "messageId");
-            var text = CompanionLink.Str(state, "message");
+            var id = (long)Json.Num(state, "messageId");
+            var text = Json.Str(state, "message");
             if (seenMessageId < 0) seenMessageId = id;            // do not replay an old message when the widget opens
             else if (id != seenMessageId && !string.IsNullOrEmpty(text))
             {
@@ -425,17 +425,17 @@ namespace SteamGridDB.Xbox
 
         private void ShowGame()
         {
-            var running = CompanionLink.Bool(game, "running");
-            var fps = CompanionLink.Num(game, "liveFps");
-            var low = CompanionLink.Num(game, "liveLow1Fps");
-            var readout = running && CompanionLink.Bool(game, "liveLink") && fps > 0 ? Math.Round(fps) + " fps" + (low > 0 ? "  •  1% low " + Math.Round(low) : "") : running ? "Running" : "Closed";
-            TopCard.SetLeft(CompanionLink.Str(game, "name") ?? "Game", readout, running ? "Accent" : "Outline", Art(CompanionLink.Str(game, "cover") ?? CompanionLink.Str(game, "icon")), "\uE7FC");
-            TopCard.Art.ImageSource = Art(CompanionLink.Str(game, "art") ?? CompanionLink.Str(game, "cover"));
+            var running = Json.Bool(game, "running");
+            var fps = Json.Num(game, "liveFps");
+            var low = Json.Num(game, "liveLow1Fps");
+            var readout = running && Json.Bool(game, "liveLink") && fps > 0 ? Math.Round(fps) + " fps" + (low > 0 ? "  •  1% low " + Math.Round(low) : "") : running ? "Running" : "Closed";
+            TopCard.SetLeft(Json.Str(game, "name") ?? "Game", readout, running ? "Accent" : "Outline", Art(Json.Str(game, "cover") ?? Json.Str(game, "icon")), "\uE7FC");
+            TopCard.Art.ImageSource = Art(Json.Str(game, "art") ?? Json.Str(game, "cover"));
 
             // ---- Borderless
-            var window = CompanionLink.Str(game, "window");
-            var note = CompanionLink.Str(game, "borderlessNote");
-            borderless.SetOn(CompanionLink.Bool(game, "borderless"));
+            var window = Json.Str(game, "window");
+            var note = Json.Str(game, "borderlessNote");
+            borderless.SetOn(Json.Bool(game, "borderless"));
             borderless.Button.IsEnabled = running;
             if (!string.IsNullOrEmpty(note) && !borderless.Held) borderless.Value.Text = "Can't apply";
             if (!borderless.On) borderless.SetDot(Grey);
@@ -447,44 +447,44 @@ namespace SteamGridDB.Xbox
             ShowFix(running);
 
             // ---- OptiScaler
-            var antiCheat = Names(CompanionLink.Arr(game, "antiCheat"));
+            var antiCheat = Names(Json.Arr(game, "antiCheat"));
             AntiCheatBanner.Visibility = antiCheat.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             AntiCheatText.Text = antiCheat.Count > 0 ? string.Join(", ", antiCheat) + " found: OptiScaler stays out of this game. Borderless and Lossless Scaling are fine." : "";
-            var tech = Names(CompanionLink.Arr(game, "tech"));
+            var tech = Names(Json.Arr(game, "tech"));
             TechChips.Children.Clear();
             foreach (var t in tech.Take(5)) TechChips.Children.Add(Chip(t));
             TechChips.Visibility = tech.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            var canUpscale = CompanionLink.Bool(game, "canUpscale") && antiCheat.Count == 0;
-            var installed = CompanionLink.Bool(game, "installed");
-            var pending = CompanionLink.Str(game, "pending") ?? "";
-            var live = CompanionLink.Str(game, "live") ?? "";
-            var busy = CompanionLink.Str(game, "busy") ?? "";
-            var other = CompanionLink.Str(game, "otherOpti");
-            var liveLink = CompanionLink.Bool(game, "liveLink");
-            var opti = CompanionLink.Obj(state, "optiscaler");
-            var phase = CompanionLink.Str(opti, "phase") ?? "";
+            var canUpscale = Json.Bool(game, "canUpscale") && antiCheat.Count == 0;
+            var installed = Json.Bool(game, "installed");
+            var pending = Json.Str(game, "pending") ?? "";
+            var live = Json.Str(game, "live") ?? "";
+            var busy = Json.Str(game, "busy") ?? "";
+            var other = Json.Str(game, "otherOpti");
+            var liveLink = Json.Bool(game, "liveLink");
+            var opti = Json.Obj(state, "optiscaler");
+            var phase = Json.Str(opti, "phase") ?? "";
             var downloading = phase == "downloading" || phase == "unpacking";
 
-            if (CompanionLink.Str(state, "gpu") == "nvidia" && !upscaler.Choices.Any(c => c.Value == "dlss"))
+            if (Json.Str(state, "gpu") == "nvidia" && !upscaler.Choices.Any(c => c.Value == "dlss"))
                 AddChoice(upscaler, "dlss", "DLSS", v => CompanionLink.Send("set", r => r["upscaler"] = JsonValue.CreateStringValue(v)));
-            var up = CompanionLink.Str(game, "upscaler") ?? "auto";
+            var up = Json.Str(game, "upscaler") ?? "auto";
             upscaler.SetChoice(up == "fsr22" ? "fsr2" : up);
-            frameGen.SetChoice(CompanionLink.Str(game, "frameGen") ?? "off");
-            fgInput.SetChoice(CompanionLink.Str(game, "fgInput") ?? "upscaler");
-            hudFix.SetChoice(CompanionLink.Str(game, "hudFix") ?? "on");
-            stats.SetChoice(CompanionLink.Str(game, "stats") ?? "off");
-            overlay.SetChoice(CompanionLink.Str(game, "overlay") ?? "2");
-            var gpuKind = CompanionLink.Str(state, "gpu") ?? "";
-            var fgKind = CompanionLink.Str(game, "frameGen") ?? "off";
-            var multiMax = (int)CompanionLink.Num(game, "fgMultiMax");
+            frameGen.SetChoice(Json.Str(game, "frameGen") ?? "off");
+            fgInput.SetChoice(Json.Str(game, "fgInput") ?? "upscaler");
+            hudFix.SetChoice(Json.Str(game, "hudFix") ?? "on");
+            stats.SetChoice(Json.Str(game, "stats") ?? "off");
+            overlay.SetChoice(Json.Str(game, "overlay") ?? "2");
+            var gpuKind = Json.Str(state, "gpu") ?? "";
+            var fgKind = Json.Str(game, "frameGen") ?? "off";
+            var multiMax = (int)Json.Num(game, "fgMultiMax");
             SetSupported(latency, v => LatencyWhyNot(v, gpuKind, fgKind));
             SetSupported(fgMulti, v => MultiWhyNot(v, gpuKind, fgKind, multiMax));
-            var multi = ((int)CompanionLink.Num(game, "fgMulti")).ToString();
+            var multi = ((int)Json.Num(game, "fgMulti")).ToString();
             fgMulti.SetChoice(MultiWhyNot(multi, gpuKind, fgKind, multiMax) == null && multi != "0" ? multi : "2");
-            latency.SetChoice(CompanionLink.Str(game, "latency") ?? "game");
+            latency.SetChoice(Json.Str(game, "latency") ?? "game");
             // Every tile says where its setting stands: in use, waiting for a restart, or on its way. With the game closed
             // the line above the tiles says it once for all of them.
-            var waiting = Names(CompanionLink.Arr(game, "needsRestart"));
+            var waiting = Names(Json.Arr(game, "needsRestart"));
             var loaded = installed && running && live != "notloaded";
             foreach (var (t, key) in new[] { (upscaler, "upscaler"), (frameGen, "frameGen"), (fgMulti, "fgMulti"), (fgInput, "fgInput"), (hudFix, "hudFix"), (stats, "stats"), (overlay, "overlay"), (latency, "latency") })
             {
@@ -495,9 +495,9 @@ namespace SteamGridDB.Xbox
                 else if (t.Current == "off" || t.Current == "reflexoff" || ((t == fgInput || t == hudFix || t == fgMulti) && fgKind == "off") || (t == overlay && stats.Current == "off")) t.SetDot(Grey);
                 else t.SetDot(Green, "Active");
             }
-            if (loaded && liveLink && !waiting.Contains("upscaler") && CompanionLink.Bool(game, "liveUpscalerPending")) upscaler.SetDot(Orange, "Switching");
+            if (loaded && liveLink && !waiting.Contains("upscaler") && Json.Bool(game, "liveUpscalerPending")) upscaler.SetDot(Orange, "Switching");
             // fakenvapi says which method it is really using, the plugin which overlay is on screen.
-            var method = CompanionLink.Str(game, "liveLatency");
+            var method = Json.Str(game, "liveLatency");
             var needsReflex = false;
             if (loaded && method != null && !latency.Held && !waiting.Contains("latency"))
             {
@@ -506,8 +506,8 @@ namespace SteamGridDB.Xbox
                 else if (chosen == "game") latency.Value.Text = "Game's setting (" + LatencyName(method) + ")";
                 else if (chosen != "reflexoff" && chosen != method) latency.SetDot(Orange, "Using " + LatencyName(method));
             }
-            var shownInGame = CompanionLink.Str(game, "liveStats");
-            if (loaded && liveLink && shownInGame != null && !stats.Held && !waiting.Contains("stats") && shownInGame != (CompanionLink.Str(game, "stats") ?? "off")) stats.SetDot(Orange, "Changed in game");
+            var shownInGame = Json.Str(game, "liveStats");
+            if (loaded && liveLink && shownInGame != null && !stats.Held && !waiting.Contains("stats") && shownInGame != (Json.Str(game, "stats") ?? "off")) stats.SetDot(Orange, "Changed in game");
 
             var notes = new List<string>();
             if (installed && running && live == "notloaded") notes.Add("Restart the game once to load OptiScaler. After that, most changes happen while you play.");
@@ -515,7 +515,7 @@ namespace SteamGridDB.Xbox
             if (needsReflex) notes.Add("Anti-lag is waiting: turn on Reflex in the game's own settings.");
             RestartBanner.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             RestartText.Text = string.Join("\n", notes);
-            frameGen.Visible = (canUpscale || installed) && CompanionLink.Bool(game, "canFrameGen");
+            frameGen.Visible = (canUpscale || installed) && Json.Bool(game, "canFrameGen");
             // The input and HUD fix only matter with frame gen, so they follow the frame gen tile.
             fgInput.Visible = frameGen.Visible;
             fgMulti.Visible = frameGen.Visible && fgKind != "off";
@@ -527,7 +527,7 @@ namespace SteamGridDB.Xbox
             install.Button.IsEnabled = !downloading && busy == "" && pending == "";
             install.SetDot(null);
             DownloadBar.Visibility = downloading ? Visibility.Visible : Visibility.Collapsed;
-            DownloadBar.Value = CompanionLink.Num(opti, "progress");
+            DownloadBar.Value = Json.Num(opti, "progress");
             Arrange(OptiTiles, optiTiles);
 
             if (antiCheat.Count > 0) Opti(Red, "Blocked: anti-cheat");
@@ -536,7 +536,7 @@ namespace SteamGridDB.Xbox
             else if (pending == "install") Opti(Orange, "Installs on close");
             else if (pending == "remove") Opti(Orange, "Removed on close");
             else if (!installed) Opti(Grey, tech.Count == 0 ? "Not for this game" : "Not installed");
-            else if (CompanionLink.Bool(game, "damaged")) Opti(Red, "Needs repair");
+            else if (Json.Bool(game, "damaged")) Opti(Red, "Needs repair");
             else if (!running) Opti(Green, "Ready");
             else if (live == "notloaded") Opti(Orange, "Restart the game");
             else if (live == "restart") Opti(Orange, "Restart needed");
@@ -544,30 +544,30 @@ namespace SteamGridDB.Xbox
             else Opti(Green, "Active");
 
             // ---- Lossless Scaling
-            var ls = CompanionLink.Obj(game, "lossless");
-            var lsInstalled = CompanionLink.Bool(ls, "installed");
-            var lsBusy = CompanionLink.Bool(ls, "busy");
-            lsOn.SetOn(CompanionLink.Bool(ls, "enabled"));
+            var ls = Json.Obj(game, "lossless");
+            var lsInstalled = Json.Bool(ls, "installed");
+            var lsBusy = Json.Bool(ls, "busy");
+            lsOn.SetOn(Json.Bool(ls, "enabled"));
             lsOn.Button.IsEnabled = lsInstalled && !lsBusy;
-            var fg = CompanionLink.Str(ls, "frameGen") ?? "x2";
-            var scaling = CompanionLink.Str(ls, "scaling") ?? "Off";
+            var fg = Json.Str(ls, "frameGen") ?? "x2";
+            var scaling = Json.Str(ls, "scaling") ?? "Off";
             lsFrameGen.SetChoice(fg);
-            lsTarget.SetChoice(((int)CompanionLink.Num(ls, "target")).ToString());
+            lsTarget.SetChoice(((int)Json.Num(ls, "target")).ToString());
             lsScaling.SetChoice(scaling);
-            lsSharp.SetChoice(((int)CompanionLink.Num(ls, "sharpness")).ToString());
-            lsFlow.SetChoice(((int)CompanionLink.Num(ls, "flow")).ToString());
+            lsSharp.SetChoice(((int)Json.Num(ls, "sharpness")).ToString());
+            lsFlow.SetChoice(((int)Json.Num(ls, "flow")).ToString());
             if (lsFlow.Value.Text.Length > 0 && !lsFlow.Value.Text.EndsWith("%")) lsFlow.Value.Text += "%";
-            lsFit.SetChoice(CompanionLink.Str(ls, "fit") ?? "AspectRatio");
-            lsFps.SetOn(CompanionLink.Bool(ls, "fps"));
-            lsPerf.SetOn(CompanionLink.Bool(ls, "perf"));
-            lsSync.SetChoice(CompanionLink.Str(ls, "sync") ?? "OFF");
-            lsCapture.SetChoice(CompanionLink.Str(ls, "capture") ?? "DXGI");
+            lsFit.SetChoice(Json.Str(ls, "fit") ?? "AspectRatio");
+            lsFps.SetOn(Json.Bool(ls, "fps"));
+            lsPerf.SetOn(Json.Bool(ls, "perf"));
+            lsSync.SetChoice(Json.Str(ls, "sync") ?? "OFF");
+            lsCapture.SetChoice(Json.Str(ls, "capture") ?? "DXGI");
             var shown = lsInstalled && lsOn.On;
             foreach (var t in lsTiles.Skip(1)) { t.Visible = shown; t.Button.IsEnabled = !lsBusy; t.SetDot(null); }
             lsTarget.Visible = shown && (fg == "adaptive" || lsFrameGen.Current == "adaptive");
             lsSharp.Visible = shown && scaling != "Off" && scaling != "Integer" && scaling != "Nearest";
             lsOn.Visible = lsInstalled;
-            var lsActive = CompanionLink.Bool(ls, "active");
+            var lsActive = Json.Bool(ls, "active");
             lsOn.SetDot(!lsOn.On ? Grey : lsActive ? Green : Orange, !lsOn.On ? "" : lsActive ? "Active" : "Waiting");
             Arrange(LsTiles, lsTiles);
 
@@ -575,9 +575,9 @@ namespace SteamGridDB.Xbox
             else if (lsBusy) Status(LsDot, LsStatus, Orange, "Applying...");
             else if (!lsOn.On) Status(LsDot, LsStatus, Grey, "Off");
             else if (lsActive) Status(LsDot, LsStatus, Green, "Scaling now");
-            else if (CompanionLink.Bool(ls, "starting")) Status(LsDot, LsStatus, Orange, "Starting in the tray...");
+            else if (Json.Bool(ls, "starting")) Status(LsDot, LsStatus, Orange, "Starting in the tray...");
             else if (!running) Status(LsDot, LsStatus, Orange, "Waiting for the game");
-            else if (!CompanionLink.Bool(ls, "running")) Status(LsDot, LsStatus, Red, "Lossless Scaling is not running");
+            else if (!Json.Bool(ls, "running")) Status(LsDot, LsStatus, Red, "Lossless Scaling is not running");
             else Status(LsDot, LsStatus, Orange, "Starts when the game is in front");
         }
 
@@ -588,20 +588,20 @@ namespace SteamGridDB.Xbox
         /// <summary>Offers to repair OptiScaler after a game update, or to undo what came just before the game closed.</summary>
         private void ShowFix(bool running)
         {
-            var crash = CompanionLink.Obj(game, "crash");
-            var blocked = (CompanionLink.Arr(game, "antiCheat")?.Count ?? 0) > 0;
+            var crash = Json.Obj(game, "crash");
+            var blocked = (Json.Arr(game, "antiCheat")?.Count ?? 0) > 0;
             string text = null, button = null, skip = null;
             fixCommand = null;
-            if (CompanionLink.Bool(game, "installed") && CompanionLink.Bool(game, "damaged") && !blocked)
+            if (Json.Bool(game, "installed") && Json.Bool(game, "damaged") && !blocked)
             {
                 fixCommand = "repair";
                 text = "Some of OptiScaler's files are missing or replaced, usually after a game update. Repair puts them back and keeps your settings." + (running ? " Close the game first." : "");
                 button = "Repair";
             }
-            else if (crash != null && CompanionLink.Str(crash, "kind") == "settings")
+            else if (crash != null && Json.Str(crash, "kind") == "settings")
             {
                 fixCommand = "putback";
-                var changed = Names(CompanionLink.Arr(crash, "changed"));
+                var changed = Names(Json.Arr(crash, "changed"));
                 text = "The game closed soon after this changed: " + string.Join(", ", optiTiles.Where(t => changed.Contains(KeyOf(t))).Select(t => t.Title.Text)) + ". Go back to the settings that worked?";
                 button = "Put back";
                 skip = "Keep the new ones";
@@ -617,7 +617,7 @@ namespace SteamGridDB.Xbox
             if (text == null) return;
             if (FixText.Text != text) FixText.Text = text;
             FixButton.Content = button;
-            FixButton.IsEnabled = !running && string.IsNullOrEmpty(CompanionLink.Str(game, "busy"));
+            FixButton.IsEnabled = !running && string.IsNullOrEmpty(Json.Str(game, "busy"));
             FixSkip.Content = skip;
             FixSkip.Visibility = skip == null ? Visibility.Collapsed : Visibility.Visible;
         }
@@ -677,8 +677,8 @@ namespace SteamGridDB.Xbox
         private void ShowAll(JsonArray list)
         {
             var games = list?.Count ?? 0;
-            var with = list?.Count(v => v.ValueType == JsonValueType.Object && CompanionLink.Bool(v.GetObject(), "installed")) ?? 0;
-            var gpu = CompanionLink.Str(state, "gpuName");
+            var with = list?.Count(v => v.ValueType == JsonValueType.Object && Json.Bool(v.GetObject(), "installed")) ?? 0;
+            var gpu = Json.Str(state, "gpuName");
             TopCard.Art.ImageSource = null;
             TopCard.SetLeft(list == null ? "No game" : "Your games", list == null ? "Nothing running" : games == 0 ? "Looking" : games + " found", games > 0 ? "Accent" : "Outline", null, "\uE7FC");
             TopCard.SetRight(string.IsNullOrEmpty(gpu) ? "Graphics card" : TasksPage.ShortGpu(gpu), with > 0 ? "OptiScaler in " + with : "Ready", string.IsNullOrEmpty(gpu) ? "Outline" : "Accent", null, "\uE950");
@@ -687,9 +687,9 @@ namespace SteamGridDB.Xbox
 
         private void ShowLibrary()
         {
-            var list = CompanionLink.Arr(state, "library");
-            var scanning = CompanionLink.Bool(state, "libraryScanning");
-            var busyExe = CompanionLink.Str(state, "busyExe") ?? "";
+            var list = Json.Arr(state, "library");
+            var scanning = Json.Bool(state, "libraryScanning");
+            var busyExe = Json.Str(state, "busyExe") ?? "";
             var stamp = (list?.Stringify() ?? "") + (scanning && (list?.Count ?? 0) == 0) + busyExe;
             if (stamp == libraryStamp) return;      // rebuild only when something changed (keeps focus steady)
             libraryStamp = stamp;
@@ -704,11 +704,11 @@ namespace SteamGridDB.Xbox
 
         private UIElement LibraryRow(JsonObject g, string busyExe)
         {
-            var exe = CompanionLink.Str(g, "exe");
-            var name = CompanionLink.Str(g, "name") ?? "";
-            var installed = CompanionLink.Bool(g, "installed");
-            var ac = Names(CompanionLink.Arr(g, "antiCheat"));
-            var other = CompanionLink.Str(g, "other");
+            var exe = Json.Str(g, "exe");
+            var name = Json.Str(g, "name") ?? "";
+            var installed = Json.Bool(g, "installed");
+            var ac = Names(Json.Arr(g, "antiCheat"));
+            var other = Json.Str(g, "other");
             var busy = string.Equals(exe, busyExe, StringComparison.OrdinalIgnoreCase);
 
             var grid = new Grid { Background = RowBg, CornerRadius = new CornerRadius(8), Padding = new Thickness(8), ColumnSpacing = 12 };
@@ -718,18 +718,18 @@ namespace SteamGridDB.Xbox
 
             // The cover the Xbox app shows, as picked on the Library tab; else the game's wide art or icon
             var artBorder = new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(6), Background = Palette.Get("Card") };
-            var art = Art(CompanionLink.Str(g, "cover")) ?? Art(CompanionLink.Str(g, "art")) ?? Art(CompanionLink.Str(g, "icon"));
+            var art = Art(Json.Str(g, "cover")) ?? Art(Json.Str(g, "art")) ?? Art(Json.Str(g, "icon"));
             if (art != null) artBorder.Background = new ImageBrush { ImageSource = art, Stretch = Stretch.UniformToFill };
             grid.Children.Add(artBorder);
 
             var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             info.Children.Add(new TextBlock { Text = name, FontSize = 14, Foreground = White, TextTrimming = TextTrimming.CharacterEllipsis });
-            var canUpscale = CompanionLink.Bool(g, "canUpscale");
-            var tech = Names(CompanionLink.Arr(g, "tech")).Where(x => !x.EndsWith("frame gen")).Take(4).ToList();
+            var canUpscale = Json.Bool(g, "canUpscale");
+            var tech = Names(Json.Arr(g, "tech")).Where(x => !x.EndsWith("frame gen")).Take(4).ToList();
             var statusRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 2, 0, 0) };
             var dot = new Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center };
             var st = new TextBlock { FontSize = 12, Foreground = MutedText, TextTrimming = TextTrimming.CharacterEllipsis };
-            var damaged = installed && CompanionLink.Bool(g, "damaged") && ac.Count == 0;
+            var damaged = installed && Json.Bool(g, "damaged") && ac.Count == 0;
             if (busy) { dot.Fill = Orange; st.Text = damaged ? "Working..." : installed ? "Removing..." : "Installing..."; }
             else if (ac.Count > 0) { dot.Fill = Red; st.Text = "Anti-cheat: " + ac[0]; }
             else if (!string.IsNullOrEmpty(other)) { dot.Fill = Red; st.Text = "Another tool's OptiScaler"; }
@@ -781,7 +781,7 @@ namespace SteamGridDB.Xbox
 
         private void InstallOrRemove()
         {
-            if (CompanionLink.Bool(game, "installed")) CompanionLink.Send("remove");
+            if (Json.Bool(game, "installed")) CompanionLink.Send("remove");
             else
             {
                 var up = upscaler.Current ?? "auto";

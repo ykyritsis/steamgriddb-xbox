@@ -8,7 +8,6 @@ using System.Text.RegularExpressions;
 
 using Microsoft.Win32;
 
-using TaskWidget.Agent;
 
 namespace LibraryManager.Stream
 {

@@ -38,9 +38,9 @@ namespace SteamGridDB.Xbox
                 {
                     foreach (JsonObject game in games.Where(g => g.ValueType == JsonValueType.Object).Select(g => g.GetObject()))
                     {
-                        if (CompanionLink.Bool(game, "installed"))
+                        if (Json.Bool(game, "installed"))
                         {
-                            installed.Add(StoreArtworkClient.NormaliseTitle(CompanionLink.Str(game, "name")));
+                            installed.Add(StoreArtworkClient.NormaliseTitle(Json.Str(game, "name")));
                         }
                     }
                 }

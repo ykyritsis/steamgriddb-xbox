@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-using TaskWidget.Agent;
 
 namespace LibraryManager.Stream
 {
@@ -39,27 +38,15 @@ namespace LibraryManager.Stream
 
         public static Settings Load()
         {
-            Settings s = null;
-            try { if (File.Exists(SettingsFile)) s = Json.Read<Settings>(File.ReadAllText(SettingsFile)); } catch (IOException) { }
-            if (s == null) s = new Settings();
+            var s = Json.Load<Settings>(SettingsFile) ?? new Settings();
             if (s.Quality == null) s.Quality = new Quality();
             if (s.Macs == null) s.Macs = new Dictionary<string, string>();
             return s;
         }
 
-        public static void Save(Settings s) { Directory.CreateDirectory(Root); Json.Save(SettingsFile, s); }
+        public static void Save(Settings s) { Json.Save(SettingsFile, s); }
 
         /// <summary>The stream a cover or the widget started, or null.</summary>
-        public static Session ReadSession()
-        {
-            try
-            {
-                if (!File.Exists(SessionFile)) return null;
-                using (var f = new FileStream(SessionFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                using (var r = new StreamReader(f)) return Json.Read<Session>(r.ReadToEnd());
-            }
-            catch (IOException) { return null; }
-            catch (UnauthorizedAccessException) { return null; }
-        }
+        public static Session ReadSession() { return Json.Load<Session>(SessionFile); }
     }
 }

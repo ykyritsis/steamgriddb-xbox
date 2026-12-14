@@ -70,7 +70,8 @@ namespace SteamGridDB.Xbox
         private readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
 
         private string shown;
-        private DateTime pinged = DateTime.MinValue, noteUntil = DateTime.MinValue, since;
+        private JsonObject read;
+        private DateTime noteUntil = DateTime.MinValue, since;
         private long lastNote = -1;
 
         public PadsPage()
@@ -94,7 +95,6 @@ namespace SteamGridDB.Xbox
             if (active)
             {
                 since = DateTime.UtcNow;
-                pinged = DateTime.MinValue;
                 timer.Start();
                 Tick();
             }
@@ -108,24 +108,18 @@ namespace SteamGridDB.Xbox
         {
             DateTime now = DateTime.UtcNow;
 
-            if (now - pinged > TimeSpan.FromSeconds(1))
-            {
-                pinged = now;
-                PadsLink.Ping();
-            }
+            HelperLink.Controllers.Look();
 
             if (NoteBar.Visibility == Visibility.Visible && now > noteUntil)
             {
                 NoteBar.Visibility = Visibility.Collapsed;
             }
 
-            string text = PadsLink.ReadState();
-            JsonObject state = null;
-            bool alive = text != null && JsonObject.TryParse(text, out state) && DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - (long)CompanionLink.Num(state, "beat") < 5000;
+            JsonObject state = HelperLink.Controllers.ReadState();
 
-            if (!alive)
+            if (HelperLink.Age(state) > TimeSpan.FromSeconds(5))
             {
-                _ = PadsLink.StartAsync();
+                _ = HelperLink.Controllers.StartAsync();
 
                 if (now - since > TimeSpan.FromSeconds(8) && shown != string.Empty)
                 {
@@ -138,7 +132,14 @@ namespace SteamGridDB.Xbox
             }
 
             since = now;
-            JsonArray list = CompanionLink.Arr(state, "pads") ?? new JsonArray();
+
+            if (ReferenceEquals(state, read))
+            {
+                return;
+            }
+
+            read = state;
+            JsonArray list = Json.Arr(state, "pads") ?? new JsonArray();
             string stamp = list.Stringify();
 
             if (stamp != shown)
@@ -147,13 +148,13 @@ namespace SteamGridDB.Xbox
                 Show(list.Where(v => v.ValueType == JsonValueType.Object).Select(v => v.GetObject()).ToList());
             }
 
-            long note = (long)CompanionLink.Num(state, "noteId");
+            long note = (long)Json.Num(state, "noteId");
 
             if (note != lastNote)
             {
                 if (lastNote >= 0 && note > 0)
                 {
-                    ShowNote(CompanionLink.Str(state, "note") ?? string.Empty);
+                    ShowNote(Json.Str(state, "note") ?? string.Empty);
                 }
 
                 lastNote = note;
@@ -192,11 +193,11 @@ namespace SteamGridDB.Xbox
         {
             for (int i = 0; i < places.Length; i++)
             {
-                JsonObject pad = pads.FirstOrDefault(p => (int)CompanionLink.Num(p, "player") == i + 1);
+                JsonObject pad = pads.FirstOrDefault(p => (int)Json.Num(p, "player") == i + 1);
 
-                places[i].Picture.Set(pad == null ? null : PadPictures.Find(CompanionLink.Str(pad, "name") ?? string.Empty, CompanionLink.Str(pad, "art")), pad != null);
+                places[i].Picture.Set(pad == null ? null : PadPictures.Find(Json.Str(pad, "name") ?? string.Empty, Json.Str(pad, "art")), pad != null);
                 places[i].Name.Foreground = Palette.Get(pad != null ? "White" : "Muted");
-                places[i].Detail.Text = pad == null ? "Free" : BatteryText(pad) ?? CompanionLink.Str(pad, "link") ?? string.Empty;
+                places[i].Detail.Text = pad == null ? "Free" : BatteryText(pad) ?? Json.Str(pad, "link") ?? string.Empty;
                 places[i].Detail.Foreground = Palette.Get(pad != null && IsLow(pad) ? "Amber" : "Muted");
             }
 
@@ -279,7 +280,7 @@ namespace SteamGridDB.Xbox
             }
 
             ToolTipService.SetToolTip(row.Shake, "Vibrate, to see which one this is");
-            row.Shake.Click += (s, e) => PadsLink.Send("buzz", row.Key);
+            row.Shake.Click += (s, e) => HelperLink.Controllers.Send("buzz", row.Key);
 
             MenuFlyout menu = new MenuFlyout();
 
@@ -287,7 +288,7 @@ namespace SteamGridDB.Xbox
             {
                 string player = i.ToString();
                 MenuFlyoutItem item = new MenuFlyoutItem { Text = "Player " + player };
-                item.Click += (s, e) => PadsLink.Send("player", row.Key, player);
+                item.Click += (s, e) => HelperLink.Controllers.Send("player", row.Key, player);
                 menu.Items.Add(item);
             }
 
@@ -298,17 +299,17 @@ namespace SteamGridDB.Xbox
 
         private static void Fill(Row row, JsonObject pad)
         {
-            int player = (int)CompanionLink.Num(pad, "player");
-            string battery = BatteryText(pad), name = CompanionLink.Str(pad, "name") ?? "Controller";
-            bool xbox = CompanionLink.Bool(pad, "xbox");
+            int player = (int)Json.Num(pad, "player");
+            string battery = BatteryText(pad), name = Json.Str(pad, "name") ?? "Controller";
+            bool xbox = Json.Bool(pad, "xbox");
 
-            row.Key = CompanionLink.Str(pad, "key") ?? string.Empty;
+            row.Key = Json.Str(pad, "key") ?? string.Empty;
             row.Name.Text = name;
             row.Title = name;
-            row.Art = CompanionLink.Str(pad, "art");
+            row.Art = Json.Str(pad, "art");
             row.Picture.Set(PadPictures.Find(name, row.Art));
             AutomationProperties.SetName(row.Photo, "Photo of " + name);
-            row.Detail.Text = CompanionLink.Str(pad, "link") ?? string.Empty;
+            row.Detail.Text = Json.Str(pad, "link") ?? string.Empty;
             row.Percent.Text = battery ?? string.Empty;
             row.Percent.Visibility = battery == null ? Visibility.Collapsed : Visibility.Visible;
             row.Battery.Visibility = row.Percent.Visibility;
@@ -376,25 +377,25 @@ namespace SteamGridDB.Xbox
 
         private static bool IsLow(JsonObject pad)
         {
-            int percent = (int)CompanionLink.Num(pad, "battery"), level = (int)CompanionLink.Num(pad, "level");
+            int percent = (int)Json.Num(pad, "battery"), level = (int)Json.Num(pad, "level");
 
-            return !CompanionLink.Bool(pad, "charging") && (percent >= 0 ? percent <= 15 : level >= 0 && level <= 1);
+            return !Json.Bool(pad, "charging") && (percent >= 0 ? percent <= 15 : level >= 0 && level <= 1);
         }
 
         /// <summary>Percent, or a word for controllers that only tell a rough level. Null when it is not known.</summary>
         private static string BatteryText(JsonObject pad)
         {
-            int percent = (int)CompanionLink.Num(pad, "battery"), level = (int)CompanionLink.Num(pad, "level");
+            int percent = (int)Json.Num(pad, "battery"), level = (int)Json.Num(pad, "level");
 
             return percent >= 0 ? percent + "%" : level < 0 ? null : new[] { "Empty", "Low", "Medium", "Full" }[Math.Min(level, 3)];
         }
 
         private static string BatteryGlyph(JsonObject pad)
         {
-            int percent = (int)CompanionLink.Num(pad, "battery"), level = (int)CompanionLink.Num(pad, "level");
+            int percent = (int)Json.Num(pad, "battery"), level = (int)Json.Num(pad, "level");
             int tenth = Math.Min(10, percent >= 0 ? (int)Math.Round(percent / 10.0) : Math.Max(level, 0) * 10 / 3);
 
-            return CompanionLink.Bool(pad, "charging")
+            return Json.Bool(pad, "charging")
                 ? (tenth == 10 ? "" : tenth == 9 ? "" : ((char)(0xE85A + tenth)).ToString())
                 : tenth == 10 ? "" : ((char)(0xE850 + tenth)).ToString();
         }
@@ -430,7 +431,7 @@ namespace SteamGridDB.Xbox
 
                 if (row?.Shake.Visibility == Visibility.Visible)
                 {
-                    PadsLink.Send("buzz", row.Key);
+                    HelperLink.Controllers.Send("buzz", row.Key);
                 }
 
                 e.Handled = true;

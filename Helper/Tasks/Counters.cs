@@ -5,7 +5,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
-namespace TaskWidget.Agent
+namespace LibraryManager.Tasks
 {
     /// <summary>Whole-PC numbers, plus GPU and video memory per process, from Windows' own performance counters.</summary>
     internal sealed class Counters

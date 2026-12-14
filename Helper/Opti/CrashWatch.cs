@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace OptiHelper.Companion
+namespace LibraryManager.Opti
 {
     /// <summary>
     /// Notices a game that closes by itself soon after its OptiScaler settings changed, so the widget can offer to put

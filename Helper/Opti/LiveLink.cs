@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-namespace OptiHelper.Companion
+namespace LibraryManager.Opti
 {
     /// <summary>
     /// Talks to optihelper_live.asi, a small plugin OptiScaler itself loads from the game's plugins folder when the game

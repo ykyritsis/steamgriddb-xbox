@@ -7,7 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace OptiHelper.Companion
+namespace LibraryManager.Opti
 {
     /// <summary>
     /// OptiHelper's full-trust companion. The widget runs in Game Bar's sandbox and may not touch other programs'
@@ -19,7 +19,7 @@ namespace OptiHelper.Companion
     /// </summary>
     internal static class Program
     {
-        public static string Work;
+        public static string Dir;
         private static Settings _settings;
         private static OptiScaler _opti;
         private static Tracked _game;
@@ -48,28 +48,25 @@ namespace OptiHelper.Companion
         [STAThread]
         internal static int Start(string[] args)
         {
-            // "--dir <folder>" runs outside the package for testing; Windows adds its own arguments when the widget starts it.
-            var dirAt = Array.FindIndex(args, a => a.Equals("--dir", StringComparison.OrdinalIgnoreCase));
-            Work = dirAt >= 0 && dirAt + 1 < args.Length ? args[dirAt + 1] : PackageWorkFolder();
-            if (Work == null) return 2;
-            Directory.CreateDirectory(Work);
-            Log.Init(Path.Combine(Work, "companion.log"));
+            Dir = Work.Folder(args, "Companion");
+            if (Dir == null) return 2;
+            Directory.CreateDirectory(Dir);
+            Log.Init(Path.Combine(Dir, "companion.log"));
 
             if (args.Length > 0 && args[0] == "scan") return Cli.Scan(args.Skip(1).FirstOrDefault(a => !a.StartsWith("--")));
 
-            bool created;
-            using (var single = new Mutex(true, "Local\\LibraryManagerOpti" + (Work.Contains("LibraryManager.Test") ? "Test" : ""), out created))
+            using (var only = Work.Only("Opti", Dir))
             {
-                if (!created) return 0;   // already running: the widget just reads its state
-                Log.Write("companion " + Version + " started in " + Work);
+                if (only == null) return 0;   // already running: the widget just reads its state
+                Log.Write("companion " + Version + " started in " + Dir);
                 ImportStandalone();
-                _settings = Json.Load<Settings>(Path.Combine(Work, "settings.json")) ?? new Settings();
-                _opti = new OptiScaler(Work);
+                _settings = Json.Load<Settings>(Path.Combine(Dir, "settings.json")) ?? new Settings();
+                _opti = new OptiScaler(Dir);
                 _crashes = new CrashWatch(_opti);
                 _gpu = Scanner.Gpu();
                 _gpuName = Scanner.GpuName();
                 new Thread(Heartbeat) { IsBackground = true, Name = "heartbeat" }.Start();
-                _library = Json.Load<List<LibraryGame>>(Path.Combine(Work, "library.json")) ?? new List<LibraryGame>();
+                _library = Json.Load<List<LibraryGame>>(Path.Combine(Dir, "library.json")) ?? new List<LibraryGame>();
                 Loop();
             }
             return 0;
@@ -81,35 +78,25 @@ namespace OptiHelper.Companion
         {
             try
             {
-                if (Directory.Exists(Path.Combine(Work, "optiscaler")) || PackageWorkFolder() == null) return;
+                if (Directory.Exists(Path.Combine(Dir, "optiscaler")) || Work.Folder(new string[0], "Companion") == null) return;
                 var packages = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages");
                 var from = Directory.GetDirectories(packages, "OptiHelper*").Select(d => Path.Combine(d, @"LocalState\Companion"))
                     .FirstOrDefault(d => Directory.Exists(Path.Combine(d, @"optiscaler\installs")));
                 if (from == null) return;
                 foreach (var f in Directory.GetFiles(Path.Combine(from, "optiscaler"), "*", SearchOption.AllDirectories))
                 {
-                    var dest = Path.Combine(Work, f.Substring(from.Length + 1));
+                    var dest = Path.Combine(Dir, f.Substring(from.Length + 1));
                     Directory.CreateDirectory(Path.GetDirectoryName(dest));
                     File.Copy(f, dest, true);
                 }
                 var settings = Path.Combine(from, "settings.json");
-                if (File.Exists(settings)) File.Copy(settings, Path.Combine(Work, "settings.json"), false);
+                if (File.Exists(settings)) File.Copy(settings, Path.Combine(Dir, "settings.json"), false);
                 Log.Write("took over the separate OptiHelper widget's games from " + from);
             }
             catch (Exception ex) { Log.Write("import: " + ex.Message); }
         }
 
         public static string Version { get { return typeof(Program).Assembly.GetName().Version.ToString(3); } }
-
-        private static string PackageWorkFolder()
-        {
-            var length = 0;
-            Native.GetCurrentPackageFamilyName(ref length, null);
-            if (length == 0) return null;
-            var sb = new StringBuilder(length);
-            if (Native.GetCurrentPackageFamilyName(ref length, sb) != 0) return null;
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", sb.ToString(), "LocalState", "Companion");
-        }
 
         private static readonly AutoResetEvent _wake = new AutoResetEvent(false);
         private static readonly ManualResetEvent _watchedNow = new ManualResetEvent(false);
@@ -121,7 +108,7 @@ namespace OptiHelper.Companion
             var lastBeat = DateTime.MinValue;
             var lastWatched = DateTime.UtcNow;
             var errors = 0;
-            Rest.Start(Work, _wake);
+            Rest.Start(Dir, _wake);
             FindRunning();
             while (true)
             {
@@ -131,7 +118,7 @@ namespace OptiHelper.Companion
                     var watched = Rest.Watched();
                     if (watched) { lastWatched = DateTime.UtcNow; Rest.Quiet(false); _watchedNow.Set(); } else _watchedNow.Reset();
                     Track();
-                    foreach (var req in TakeRequests())
+                    foreach (var req in Work.Requests<Request>(Dir))
                     {
                         if (req.Cmd == "quit") { Log.Write("quit requested"); return; }
                         Handle(req);
@@ -240,7 +227,7 @@ namespace OptiHelper.Companion
                     }
                     _library = list;
                     _artCache.Clear();   // covers may have changed on the Library tab
-                    Json.Save(Path.Combine(Work, "library.json"), list);
+                    Json.Save(Path.Combine(Dir, "library.json"), list);
                     Library.PruneArt(list);
                     _losslessIcon = Library.LosslessIcon();
                     Log.Write("library: " + list.Count + " games OptiScaler can go into");
@@ -268,7 +255,7 @@ namespace OptiHelper.Companion
             {
                 // Serialized once: the same text is written to state.json and kept for the heartbeat.
                 var text = Json.Write(s);
-                Json.SaveText(Path.Combine(Work, "state.json"), text);
+                Json.SaveText(Path.Combine(Dir, "state.json"), text);
                 _lastStateJson = text;
                 _lastWrite = DateTime.UtcNow;
             }
@@ -454,22 +441,6 @@ namespace OptiHelper.Companion
 
         // ------------------------------------------------------------------ requests
 
-        private static IEnumerable<Request> TakeRequests()
-        {
-            var list = new List<Request>();
-            foreach (var f in Directory.GetFiles(Work, "req-*.json").OrderBy(x => x))
-            {
-                try
-                {
-                    var r = Json.Read<Request>(File.ReadAllText(f));
-                    File.Delete(f);
-                    if (r != null) list.Add(r);
-                }
-                catch (IOException) { }   // still being written: next round
-            }
-            return list;
-        }
-
         private static void Handle(Request r)
         {
             Log.Write("request " + r.Cmd);
@@ -481,7 +452,7 @@ namespace OptiHelper.Companion
                     var key = g.Exe.ToLowerInvariant();
                     _settings.Borderless.Remove(key);
                     if (r.On) _settings.Borderless.Add(key);
-                    Json.Save(Path.Combine(Work, "settings.json"), _settings);
+                    Json.Save(Path.Combine(Dir, "settings.json"), _settings);
                     if (r.On)
                     {
                         var why = Borderless.Apply(g.Hwnd);
@@ -658,38 +629,7 @@ namespace OptiHelper.Companion
         }
     }
 
-    internal static class Log
-    {
-        private static string _path;
-        private static readonly object Gate = new object();
-
-        private const long MaxBytes = 512 * 1024;   // the log is moved to <name>.1 once it reaches this
-        private static int _writes;
-
-        public static void Init(string path)
-        {
-            _path = path;
-        }
-
-        public static void Write(string line)
-        {
-            if (_path == null) return;
-            lock (Gate) try
-            {
-                // Checked every 100 lines, not every line: cheap, and the log still never grows far past the limit.
-                if (++_writes % 100 == 0 && File.Exists(_path) && new FileInfo(_path).Length > MaxBytes)
-                {
-                    var old = _path + ".1";
-                    if (File.Exists(old)) File.Delete(old);
-                    File.Move(_path, old);
-                }
-                File.AppendAllText(_path, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + line + Environment.NewLine);
-            }
-            catch { }
-        }
-    }
-
-    /// <summary>Command line checks for development: "OptiHelperCompanion scan &lt;exe&gt; --dir &lt;folder&gt;".</summary>
+    /// <summary>Command line checks for development: "LibraryManagerHelper opti scan &lt;exe&gt; --dir &lt;folder&gt;".</summary>
     internal static class Cli
     {
         public static int Scan(string exe)
@@ -703,7 +643,7 @@ namespace OptiHelper.Companion
             sb.AppendLine("gpu: " + Scanner.Gpu());
             var ls = Lossless.Read(exe, IntPtr.Zero);
             sb.AppendLine("lossless: installed=" + ls.Installed + " enabled=" + ls.Enabled + " fg=" + ls.FrameGen + " flow=" + ls.Flow + " scaling=" + ls.Scaling);
-            File.WriteAllText(Path.Combine(Program.Work, "scan.txt"), sb.ToString());
+            File.WriteAllText(Path.Combine(Program.Dir, "scan.txt"), sb.ToString());
             return 0;
         }
     }

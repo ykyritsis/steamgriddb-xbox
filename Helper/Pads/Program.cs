@@ -5,7 +5,6 @@ using System.Linq;
 using System.Runtime.Serialization;
 using System.Threading;
 
-using TaskWidget.Agent;
 
 namespace LibraryManager.Pads
 {
@@ -17,13 +16,6 @@ namespace LibraryManager.Pads
         [DataMember(Name = "noteId")] public long NoteId;
     }
 
-    [DataContract] internal sealed class PadRequest
-    {
-        [DataMember(Name = "cmd")] public string Cmd;
-        [DataMember(Name = "key")] public string Key;
-        [DataMember(Name = "value")] public string Value;
-    }
-
     /// <summary>
     /// Works for the Controllers tab while it is on screen, like the other tabs' helpers: the widget touches "ping" and
     /// drops req-*.json in LocalState\Controllers, this program writes state.json there and exits soon after.
@@ -32,17 +24,15 @@ namespace LibraryManager.Pads
     {
         internal static int Start(string[] args)
         {
-            var at = Array.IndexOf(args, "--dir");   // for tests
-            var work = at >= 0 && at + 1 < args.Length ? args[at + 1] : Stream.Program.PackageFolder("Controllers");
+            var work = Work.Folder(args, "Controllers");
             if (work == null) return 2;
             Directory.CreateDirectory(work);
 
-            bool created;
-            using (new Mutex(true, "Local\\LibraryManagerPads" + (work.IndexOf("LibraryManager.Test", StringComparison.OrdinalIgnoreCase) >= 0 ? "Test" : ""), out created))
+            using (var only = Work.Only("Pads", work))
             {
-                if (!created) return 0;
+                if (only == null) return 0;
                 Log.Init(Path.Combine(work, "controllers.log"));
-                foreach (var old in Directory.GetFiles(work, "req-*")) File.Delete(old);
+                Work.Forget(work);
                 Run(work);
             }
             return 0;
@@ -65,14 +55,10 @@ namespace LibraryManager.Pads
                 var watched = quiet < TimeSpan.FromSeconds(4);
                 try
                 {
-                    foreach (var f in Directory.GetFiles(work, "req-*.json").OrderBy(x => x, StringComparer.Ordinal))
+                    foreach (var r in Work.Requests<Request>(work))
                     {
-                        // Gone before it is read: a damaged one must not come back every time
-                        var text = File.ReadAllText(f);
-                        File.Delete(f);
-                        var r = Json.Read<PadRequest>(text);
-                        if (r != null && r.Cmd == "exit") return;
-                        var pad = r == null ? null : pads.FirstOrDefault(p => p.Key == r.Key);
+                        if (r.Cmd == "exit") return;
+                        var pad = pads.FirstOrDefault(p => p.Key == r.Key);
                         if (pad == null || !pad.Xbox) continue;
                         int player;
                         if (r.Cmd == "buzz") ThreadPool.QueueUserWorkItem(_ => { try { PadList.Buzz(pad); } catch (Exception ex) { Log.Write("buzz: " + ex.Message); } });

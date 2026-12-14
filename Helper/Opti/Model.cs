@@ -5,7 +5,7 @@ using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Text;
 
-namespace OptiHelper.Companion
+namespace LibraryManager.Opti
 {
     // What the companion tells the widget (state.json) and remembers (settings.json, installs\*.json).
     // Plain data contracts: the widget reads them with Windows.Data.Json, so names here are the protocol.
@@ -198,52 +198,5 @@ namespace OptiHelper.Companion
         [DataMember(Name = "fgType")] public string FgType;
 
         public UsedSettings Copy() { return (UsedSettings)MemberwiseClone(); }
-    }
-
-    internal static class Json
-    {
-        public static string Write<T>(T value)
-        {
-            var ser = new DataContractJsonSerializer(typeof(T), new DataContractJsonSerializerSettings { UseSimpleDictionaryFormat = true });
-            using (var ms = new MemoryStream())
-            {
-                ser.WriteObject(ms, value);
-                return Encoding.UTF8.GetString(ms.ToArray());
-            }
-        }
-
-        public static T Read<T>(string text) where T : class
-        {
-            try
-            {
-                var ser = new DataContractJsonSerializer(typeof(T));
-                using (var ms = new MemoryStream(Encoding.UTF8.GetBytes(text))) return (T)ser.ReadObject(ms);
-            }
-            catch { return null; }
-        }
-
-        public static T Load<T>(string path) where T : class
-        {
-            try { return File.Exists(path) ? Read<T>(File.ReadAllText(path)) : null; }
-            catch { return null; }
-        }
-
-        /// <summary>Writes through a temporary file so a reader never sees half a file.</summary>
-        public static void Save<T>(string path, T value)
-        {
-            SaveText(path, Write(value));
-        }
-
-        /// <summary>Writes already-serialized JSON through a temporary file.</summary>
-        public static void SaveText(string path, string text)
-        {
-            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
-            var tmp = path + ".tmp";
-            File.WriteAllText(tmp, text);
-            if (File.Exists(path)) File.Replace(tmp, path, null);
-            else File.Move(tmp, path);
-        }
-
-        public static long Now() { return DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); }
     }
 }

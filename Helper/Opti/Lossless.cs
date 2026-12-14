@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Xml.Linq;
 
-namespace OptiHelper.Companion
+namespace LibraryManager.Opti
 {
     /// <summary>
     /// The player's own Lossless Scaling (THS, sold on Steam), driven through its settings file: a game gets its own

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace OptiHelper.Companion
+namespace LibraryManager.Opti
 {
     /// <summary>Rolling frame-time statistics for the game in front, built from the frame times the live plugin reports
     /// (one sample each time the plugin's value changes, about once a second). Kept per game folder, so a new game

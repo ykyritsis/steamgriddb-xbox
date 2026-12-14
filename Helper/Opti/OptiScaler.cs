@@ -8,7 +8,7 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
-namespace OptiHelper.Companion
+namespace LibraryManager.Opti
 {
     /// <summary>
     /// OptiScaler (github.com/optiscaler/OptiScaler, GPL-3.0), installed per game. OptiHelper never ships the mod: it

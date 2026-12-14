@@ -82,9 +82,9 @@ namespace SteamGridDB.Xbox
         private readonly Dictionary<string, string> names = new Dictionary<string, string>();
 
         private JsonObject state;
-        private string lastText, listKey, host, link, attention;
+        private string listKey, host, link, attention;
         private string shownNews;
-        private DateTime shownAt = DateTime.MinValue, pinged = DateTime.MinValue, since = DateTime.MinValue, noteUntil = DateTime.MinValue, sureUntil = DateTime.MinValue;
+        private DateTime shownAt = DateTime.MinValue, since = DateTime.MinValue, noteUntil = DateTime.MinValue, sureUntil = DateTime.MinValue;
         private long lastNote = -1, nowArtFor = -1;
         private List<CustomGameEntry> added = new List<CustomGameEntry>();
         private bool adding, changed, active;
@@ -133,29 +133,17 @@ namespace SteamGridDB.Xbox
 
         private async void Tick()
         {
-            if (DateTime.UtcNow - pinged > TimeSpan.FromSeconds(1))
-            {
-                pinged = DateTime.UtcNow;
-                StreamLink.Ping();
-            }
+            HelperLink.Streaming.Look();
 
-            string text = StreamLink.ReadState();
+            JsonObject before = state;
+            state = HelperLink.Streaming.ReadState();
 
-            bool fresh = false;
-
-            if (text != null && text != lastText && JsonObject.TryParse(text, out JsonObject json))
-            {
-                lastText = text;
-                state = json;
-                fresh = true;
-            }
-
-            bool alive = state != null && DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - AgentLink.Num(state, "beat") < 4000;
+            bool alive = HelperLink.Age(state) < TimeSpan.FromSeconds(4);
 
             if (alive)
             {
                 // The helper writes every second to say it is there. Only news is drawn, and now and then the minutes
-                string news = fresh ? System.Text.RegularExpressions.Regex.Replace(text, "\"beat\":\\d+", string.Empty) : shownNews;
+                string news = ReferenceEquals(before, state) ? shownNews : System.Text.RegularExpressions.Regex.Replace(state.Stringify(), "\"beat\":\\d+", string.Empty);
 
                 if (news != shownNews || DateTime.UtcNow - shownAt > TimeSpan.FromSeconds(5))
                 {
@@ -166,7 +154,7 @@ namespace SteamGridDB.Xbox
             }
             else
             {
-                await StreamLink.StartAsync();
+                await HelperLink.Streaming.StartAsync();
 
                 if (DateTime.UtcNow - since > TimeSpan.FromSeconds(12))
                 {
@@ -189,22 +177,22 @@ namespace SteamGridDB.Xbox
 
         private void Show()
         {
-            JsonObject client = AgentLink.Obj(state, "client"), stream = AgentLink.Obj(state, "stream"), running = AgentLink.Obj(state, "running");
-            string busy = AgentLink.Str(state, "busy");
+            JsonObject client = Json.Obj(state, "client"), stream = Json.Obj(state, "stream"), running = Json.Obj(state, "running");
+            string busy = Json.Str(state, "busy");
 
-            host = AgentLink.Str(state, "host");
-            link = AgentLink.Str(state, "link");
+            host = Json.Str(state, "host");
+            link = Json.Str(state, "link");
             ShowClient(client);
-            ShowPc(Pcs().FirstOrDefault(h => AgentLink.Str(h, "id") == host));
+            ShowPc(Pcs().FirstOrDefault(h => Json.Str(h, "id") == host));
             ShowLine(stream != null);
             ShowAttention(client, busy);
             ShowNow(stream, running, busy);
             ShowQuality(stream != null);
-            ShowGames(AgentLink.Num(stream ?? running, "id"));
+            ShowGames(Json.Num(stream ?? running, "id"));
 
-            long note = (long)AgentLink.Num(state, "noteId");
+            long note = (long)Json.Num(state, "noteId");
 
-            if (lastNote >= 0 && note != lastNote && AgentLink.Str(state, "note") is string text)
+            if (lastNote >= 0 && note != lastNote && Json.Str(state, "note") is string text)
             {
                 Note(text);
             }
@@ -212,17 +200,17 @@ namespace SteamGridDB.Xbox
             lastNote = note;
         }
 
-        private IEnumerable<JsonObject> Pcs() => (AgentLink.Arr(state, "hosts") ?? new JsonArray()).Where(h => h.ValueType == JsonValueType.Object).Select(h => h.GetObject());
+        private IEnumerable<JsonObject> Pcs() => (Json.Arr(state, "hosts") ?? new JsonArray()).Where(h => h.ValueType == JsonValueType.Object).Select(h => h.GetObject());
 
         private void ShowClient(JsonObject client)
         {
-            bool found = AgentLink.Bool(client, "found");
+            bool found = Json.Bool(client, "found");
 
             TopCard.LeftName.Text = "Moonlight";
-            TopCard.LeftState.Text = client == null ? "Looking" : found ? AgentLink.Str(client, "version") is string v ? "Found, version " + v : "Found" : "Not on this device";
+            TopCard.LeftState.Text = client == null ? "Looking" : found ? Json.Str(client, "version") is string v ? "Found, version " + v : "Found" : "Not on this device";
             TopCard.LeftDot.Fill = Palette.Get(client == null ? "Outline" : found ? "Accent" : "Amber");
             TopCard.LeftLogo.Opacity = found ? 1 : 0.4;
-            SetLogo(TopCard.LeftLogo, AgentLink.Str(client, "logo"));
+            SetLogo(TopCard.LeftLogo, Json.Str(client, "logo"));
             TopCard.LeftGlyph.Visibility = TopCard.LeftLogo.Source == null ? Visibility.Visible : Visibility.Collapsed;
             TopCard.LeftGlyph.Foreground = Palette.Get(found ? "White" : "Muted");
             Windows.UI.Xaml.Automation.AutomationProperties.SetName(TopCard.LeftButton, "Moonlight, " + TopCard.LeftState.Text);
@@ -232,11 +220,11 @@ namespace SteamGridDB.Xbox
         {
             bool online = link == "online";
 
-            TopCard.RightName.Text = AgentLink.Str(pc, "name") ?? "Your PC";
-            TopCard.RightState.Text = state == null || link == "checking" ? "Looking" : online ? (AgentLink.Str(pc, "kind") ?? "Sunshine") + " is ready" : link == "waking" ? "Waking" : link == "offline" ? "Off or asleep" : "Not added yet";
+            TopCard.RightName.Text = Json.Str(pc, "name") ?? "Your PC";
+            TopCard.RightState.Text = state == null || link == "checking" ? "Looking" : online ? (Json.Str(pc, "kind") ?? "Sunshine") + " is ready" : link == "waking" ? "Waking" : link == "offline" ? "Off or asleep" : "Not added yet";
             TopCard.RightDot.Fill = Palette.Get(online ? "Accent" : state == null || link == "checking" ? "Outline" : "Amber");
             // Sunshine's logo is also Vibeshine's; Apollo has its own
-            string kind = AgentLink.Str(pc, "kind");
+            string kind = Json.Str(pc, "kind");
             TopCard.RightLogo.Visibility = pc != null && kind != "Apollo" ? Visibility.Visible : Visibility.Collapsed;
             TopCard.RightLogo.Opacity = online ? 1 : 0.4;
             TopCard.RightGlyph.Visibility = TopCard.RightLogo.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
@@ -257,7 +245,7 @@ namespace SteamGridDB.Xbox
 
         private void ShowLine(bool streaming)
         {
-            bool ready = link == "online" && AgentLink.Bool(AgentLink.Obj(state, "client"), "found");
+            bool ready = link == "online" && Json.Bool(Json.Obj(state, "client"), "found");
 
             TopCard.Show(streaming ? LinkLook.Flowing : ready ? LinkLook.On : link == "waking" ? LinkLook.Trying : link == "checking" ? LinkLook.Idle : LinkLook.Broken);
         }
@@ -265,10 +253,10 @@ namespace SteamGridDB.Xbox
         private void ShowAttention(JsonObject client, string busy)
         {
             string pc = TopCard.RightName.Text;
-            bool canWake = AgentLink.Bool(Pcs().FirstOrDefault(h => AgentLink.Str(h, "id") == host), "wake");
+            bool canWake = Json.Bool(Pcs().FirstOrDefault(h => Json.Str(h, "id") == host), "wake");
             string text = null, button = null;
 
-            attention = !AgentLink.Bool(client, "found") ? "client" : link;
+            attention = !Json.Bool(client, "found") ? "client" : link;
 
             switch (attention)
             {
@@ -294,7 +282,7 @@ namespace SteamGridDB.Xbox
             }
 
             // While a stream is open it proves the rest; the PC may be too busy to answer in time
-            TopCard.Attention.Visibility = text != null && AgentLink.Obj(state, "stream") == null ? Visibility.Visible : Visibility.Collapsed;
+            TopCard.Attention.Visibility = text != null && Json.Obj(state, "stream") == null ? Visibility.Visible : Visibility.Collapsed;
             TopCard.AttentionText.Text = text ?? string.Empty;
             TopCard.AttentionButton.Content = button;
             TopCard.AttentionButton.Visibility = button != null ? Visibility.Visible : Visibility.Collapsed;
@@ -311,10 +299,10 @@ namespace SteamGridDB.Xbox
                     break;
                 case "none":
                 case "unpaired":
-                    StreamLink.Send("open");
+                    HelperLink.Streaming.Send("open");
                     break;
                 case "offline":
-                    StreamLink.Send("wake");
+                    HelperLink.Streaming.Send("wake");
                     break;
             }
         }
@@ -325,20 +313,20 @@ namespace SteamGridDB.Xbox
 
         private void Client_Click(object sender, RoutedEventArgs e)
         {
-            JsonObject client = AgentLink.Obj(state, "client");
+            JsonObject client = Json.Obj(state, "client");
             var panel = new StackPanel { Width = 300, Spacing = 4 };
 
-            if (AgentLink.Bool(client, "found"))
+            if (Json.Bool(client, "found"))
             {
-                panel.Children.Add(new TextBlock { Text = "Moonlight " + AgentLink.Str(client, "version"), FontSize = 15, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
-                panel.Children.Add(Line(AgentLink.Str(client, "path")));
+                panel.Children.Add(new TextBlock { Text = "Moonlight " + Json.Str(client, "version"), FontSize = 15, FontWeight = Windows.UI.Text.FontWeights.SemiBold });
+                panel.Children.Add(Line(Json.Str(client, "path")));
 
                 Flyout flyout = new Flyout { Content = panel, Placement = FlyoutPlacementMode.Bottom };
                 Button open = new Button { Content = "Open Moonlight", Style = Palette.Style("SecondaryButton"), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch };
 
                 open.Click += (s, a) =>
                 {
-                    StreamLink.Send("open");
+                    HelperLink.Streaming.Send("open");
                     flyout.Hide();
                 };
                 panel.Children.Add(open);
@@ -359,15 +347,15 @@ namespace SteamGridDB.Xbox
 
             foreach (JsonObject pc in pcs)
             {
-                string id = AgentLink.Str(pc, "id");
-                bool online = AgentLink.Bool(pc, "online");
+                string id = Json.Str(pc, "id");
+                bool online = Json.Bool(pc, "online");
                 var item = new ToggleMenuFlyoutItem
                 {
-                    Text = AgentLink.Str(pc, "name") + (online ? "  •  " + AgentLink.Str(pc, "kind") + "  •  " + AgentLink.Str(pc, "address") + "  •  " + Math.Max(1, AgentLink.Num(pc, "ms")) + " ms" : "  •  off or asleep"),
+                    Text = Json.Str(pc, "name") + (online ? "  •  " + Json.Str(pc, "kind") + "  •  " + Json.Str(pc, "address") + "  •  " + Math.Max(1, Json.Num(pc, "ms")) + " ms" : "  •  off or asleep"),
                     IsChecked = id == host
                 };
 
-                item.Click += (s, a) => StreamLink.Send("select", id);
+                item.Click += (s, a) => HelperLink.Streaming.Send("select", id);
                 menu.Items.Add(item);
             }
 
@@ -376,17 +364,17 @@ namespace SteamGridDB.Xbox
                 menu.Items.Add(new MenuFlyoutSeparator());
             }
 
-            if (link == "offline" && AgentLink.Bool(pcs.FirstOrDefault(h => AgentLink.Str(h, "id") == host), "wake"))
+            if (link == "offline" && Json.Bool(pcs.FirstOrDefault(h => Json.Str(h, "id") == host), "wake"))
             {
                 var wake = new MenuFlyoutItem { Text = "Wake " + TopCard.RightName.Text };
 
-                wake.Click += (s, a) => StreamLink.Send("wake");
+                wake.Click += (s, a) => HelperLink.Streaming.Send("wake");
                 menu.Items.Add(wake);
             }
 
-            var other = new MenuFlyoutItem { Text = "Add another PC in Moonlight", IsEnabled = AgentLink.Bool(AgentLink.Obj(state, "client"), "found") };
+            var other = new MenuFlyoutItem { Text = "Add another PC in Moonlight", IsEnabled = Json.Bool(Json.Obj(state, "client"), "found") };
 
-            other.Click += (s, a) => StreamLink.Send("open");
+            other.Click += (s, a) => HelperLink.Streaming.Send("open");
             menu.Items.Add(other);
             menu.ShowAt(TopCard.RightButton);
         }
@@ -408,7 +396,7 @@ namespace SteamGridDB.Xbox
             }
 
             bool streaming = stream != null, idle = busy == null || busy == "stats";
-            string name = AgentLink.Str(now, "name") ?? (busy == "starting" ? starting : null);
+            string name = Json.Str(now, "name") ?? (busy == "starting" ? starting : null);
 
             Now.Visibility = Visibility.Visible;
             NowName.Text = name == "Desktop" ? TopCard.RightName.Text + " desktop" : name ?? "A game";
@@ -420,7 +408,7 @@ namespace SteamGridDB.Xbox
                 : busy == "stats" ? "Streaming from " + TopCard.RightName.Text
                 : busy == "quitting" ? "Closing the game on " + TopCard.RightName.Text + ". Can take a few minutes"
                 : streaming && changed ? "Reconnect to use the new quality"
-                : streaming ? "Streaming from " + TopCard.RightName.Text + Minutes(AgentLink.Num(stream, "since"))
+                : streaming ? "Streaming from " + TopCard.RightName.Text + Minutes(Json.Num(stream, "since"))
                 : "Still open on " + TopCard.RightName.Text;
             ResumeButton.Visibility = !streaming && idle && name != null ? Visibility.Visible : Visibility.Collapsed;
             EndButton.Visibility = streaming && idle ? Visibility.Visible : Visibility.Collapsed;
@@ -448,17 +436,17 @@ namespace SteamGridDB.Xbox
         private void Play(string name)
         {
             starting = name;
-            StreamLink.Send("play", name);
+            HelperLink.Streaming.Send("play", name);
         }
 
         private void Resume_Click(object sender, RoutedEventArgs e) => Play(openName);
 
-        private void End_Click(object sender, RoutedEventArgs e) => StreamLink.Send("end");
+        private void End_Click(object sender, RoutedEventArgs e) => HelperLink.Streaming.Send("end");
 
         private void Apply_Click(object sender, RoutedEventArgs e)
         {
             changed = false;
-            StreamLink.Send("again");
+            HelperLink.Streaming.Send("again");
         }
 
         private void Quit_Click(object sender, RoutedEventArgs e)
@@ -471,7 +459,7 @@ namespace SteamGridDB.Xbox
             }
 
             AskSure(false);
-            StreamLink.Send("quit");
+            HelperLink.Streaming.Send("quit");
         }
 
         /// <summary>Quitting can lose progress, so the button asks once more.</summary>
@@ -515,12 +503,12 @@ namespace SteamGridDB.Xbox
         {
             if (key == "fps" || key == "kbps" || key == "autoKbps")
             {
-                double n = AgentLink.Num(quality, key);
+                double n = Json.Num(quality, key);
 
                 return n < 0 ? "auto" : n > 0 ? n.ToString(CultureInfo.InvariantCulture) : null;
             }
 
-            return AgentLink.Str(quality, key);
+            return Json.Str(quality, key);
         }
 
         private static string Words(string key, string value)
@@ -542,9 +530,9 @@ namespace SteamGridDB.Xbox
 
         private void ShowQuality(bool streaming)
         {
-            JsonObject chosen = AgentLink.Obj(state, "quality"), own = AgentLink.Obj(state, "own");
+            JsonObject chosen = Json.Obj(state, "quality"), own = Json.Obj(state, "own");
 
-            QualityRow.Visibility = AgentLink.Bool(AgentLink.Obj(state, "client"), "found") && link != "none" && link != "unpaired" ? Visibility.Visible : Visibility.Collapsed;
+            QualityRow.Visibility = Json.Bool(Json.Obj(state, "client"), "found") && link != "none" && link != "unpaired" ? Visibility.Visible : Visibility.Collapsed;
 
             foreach (string key in qualityTexts.Keys)
             {
@@ -564,7 +552,7 @@ namespace SteamGridDB.Xbox
 
         private void Quality_Click(string key)
         {
-            JsonObject chosen = AgentLink.Obj(state, "quality"), own = AgentLink.Obj(state, "own"), screen = AgentLink.Obj(state, "screen");
+            JsonObject chosen = Json.Obj(state, "quality"), own = Json.Obj(state, "own"), screen = Json.Obj(state, "screen");
             string now = Value(chosen, key);
 
             if (state == null)
@@ -629,41 +617,41 @@ namespace SteamGridDB.Xbox
 
         private void SetQuality(string key, string value)
         {
-            StreamLink.Send("set", key, value);
+            HelperLink.Streaming.Send("set", key, value);
             // The stats are switched in the open stream; everything else needs a new connection
-            changed |= key != "stats" && AgentLink.Obj(state, "stream") != null;
+            changed |= key != "stats" && Json.Obj(state, "stream") != null;
         }
 
         // ------------------------------------------------------------------ games
 
         private void ShowGames(double openId)
         {
-            JsonObject[] games = (AgentLink.Arr(state, "games") ?? new JsonArray()).Where(g => g.ValueType == JsonValueType.Object).Select(g => g.GetObject()).ToArray();
-            string key = string.Join("|", games.Select(g => AgentLink.Num(g, "id") + AgentLink.Str(g, "name") + AgentLink.Str(g, "art")));
-            bool listing = AgentLink.Bool(state, "listing");
+            JsonObject[] games = (Json.Arr(state, "games") ?? new JsonArray()).Where(g => g.ValueType == JsonValueType.Object).Select(g => g.GetObject()).ToArray();
+            string key = string.Join("|", games.Select(g => Json.Num(g, "id") + Json.Str(g, "name") + Json.Str(g, "art")));
+            bool listing = Json.Bool(state, "listing");
 
             if (key != listKey)
             {
                 listKey = key;
                 nowArtFor = -1;
                 tiles.Clear();
-                SetLogo(AddAllLogo, AgentLink.Str(state, "xboxLogo"));
+                SetLogo(AddAllLogo, Json.Str(state, "xboxLogo"));
 
                 ImageSource xbox = AddAllLogo.Source;
 
                 // The desktop first: below a long list nobody would find it
-                foreach (JsonObject g in games.OrderByDescending(g => AgentLink.Str(g, "name") == "Desktop"))
+                foreach (JsonObject g in games.OrderByDescending(g => Json.Str(g, "name") == "Desktop"))
                 {
-                    string art = AgentLink.Str(g, "art");
+                    string art = Json.Str(g, "art");
 
-                    string name = AgentLink.Str(g, "name");
+                    string name = Json.Str(g, "name");
 
                     tiles.Add(new StreamGame
                     {
-                        Id = (long)AgentLink.Num(g, "id"),
+                        Id = (long)Json.Num(g, "id"),
                         Name = name,
                         Title = name == "Desktop" ? TopCard.RightName.Text + " desktop" : name,
-                        IsTool = AgentLink.Bool(g, "tool"),
+                        IsTool = Json.Bool(g, "tool"),
                         ArtFile = art,
                         Art = name == "Desktop" ? null : Picture(art, 80),
                         XboxLogo = xbox
@@ -684,11 +672,11 @@ namespace SteamGridDB.Xbox
             GamesCount.Text = tiles.Count == 0 ? string.Empty : tiles.Count(t => !t.IsTool).ToString();
             RefreshButton.IsEnabled = link == "online" && !listing;
 
-            MissingText.Text = tiles.Count == 0 ? string.Empty : "Game missing? Add it on " + TopCard.RightName.Text + " in " + (AgentLink.Str(Pcs().FirstOrDefault(h => AgentLink.Str(h, "id") == host), "kind") ?? "Sunshine") + " under Applications, and it shows up here";
+            MissingText.Text = tiles.Count == 0 ? string.Empty : "Game missing? Add it on " + TopCard.RightName.Text + " in " + (Json.Str(Pcs().FirstOrDefault(h => Json.Str(h, "id") == host), "kind") ?? "Sunshine") + " under Applications, and it shows up here";
 
-            string problem = AgentLink.Str(state, "listError");
+            string problem = Json.Str(state, "listError");
             string nothing = tiles.Count > 0 ? null
-                : listing || link == "online" && problem == null && AgentLink.Num(state, "beat") > 0 && DateTime.UtcNow - since < TimeSpan.FromSeconds(8) ? "Reading the games on " + TopCard.RightName.Text
+                : listing || link == "online" && problem == null && Json.Num(state, "beat") > 0 && DateTime.UtcNow - since < TimeSpan.FromSeconds(8) ? "Reading the games on " + TopCard.RightName.Text
                 : link == "online" ? (problem ?? TopCard.RightName.Text + " offers no games yet") + ". Vibeshine can add your Steam games under Integrations; in Sunshine you add them yourself"
                 : link == "offline" ? "The games on " + TopCard.RightName.Text + " show up here once it is on"
                 : null;
@@ -701,12 +689,12 @@ namespace SteamGridDB.Xbox
         {
             var game = (StreamGame)((FrameworkElement)sender).DataContext;
 
-            if (AgentLink.Str(state, "busy") != null)
+            if (Json.Str(state, "busy") != null)
             {
                 return;
             }
 
-            if (AgentLink.Obj(state, "stream") != null)
+            if (Json.Obj(state, "stream") != null)
             {
                 Note("Something is streaming already. End that stream first", true);
 
@@ -737,7 +725,7 @@ namespace SteamGridDB.Xbox
             menu.ShowAt(button);
         }
 
-        private void Refresh_Click(object sender, RoutedEventArgs e) => StreamLink.Send("refresh");
+        private void Refresh_Click(object sender, RoutedEventArgs e) => HelperLink.Streaming.Send("refresh");
 
         // ------------------------------------------------------------------ covers in the Xbox app
 
@@ -794,14 +782,14 @@ namespace SteamGridDB.Xbox
                 return false;
             }
 
-            if (AgentLink.Obj(state, "stream") != null)
+            if (Json.Obj(state, "stream") != null)
             {
                 Note("End the stream first. The Xbox app restarts to show the change, and that would close it", true);
 
                 return false;
             }
 
-            if (!CustomLibraryWriter.IsHelperAvailable || AgentLink.Str(state, "player") == null)
+            if (!CustomLibraryWriter.IsHelperAvailable || Json.Str(state, "player") == null)
             {
                 Note("The widget's helper is not running, so the Xbox app's library cannot be changed", true);
 
@@ -823,7 +811,7 @@ namespace SteamGridDB.Xbox
 
             try
             {
-                string player = AgentLink.Str(state, "player"), id = host, pc = TopCard.RightName.Text, key = AppSettings.SteamGridDbApiKey;
+                string player = Json.Str(state, "player"), id = host, pc = TopCard.RightName.Text, key = AppSettings.SteamGridDbApiKey;
                 StorageFolder images = await CustomLibraryWriter.GetImagesFolderAsync();
                 var entries = new CustomGameEntry[wanted.Count];
                 int done = 0;
@@ -930,7 +918,7 @@ namespace SteamGridDB.Xbox
         {
             if (e.Key == VirtualKey.GamepadX && RefreshButton.IsEnabled)
             {
-                StreamLink.Send("refresh");
+                HelperLink.Streaming.Send("refresh");
                 e.Handled = true;
             }
             else if (e.Key == VirtualKey.GamepadB && QuitButton.Tag != null)

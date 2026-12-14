@@ -11,7 +11,6 @@
 //   3. it writes result.txt there for the widget to read.
 //
 // It ends nothing but the Xbox app's own processes and writes nothing but those two manifest files.
-// Kept to C# 5 so the compiler that ships with Windows (.NET Framework csc.exe) can build it.
 
 using System;
 using System.Collections.Generic;
@@ -33,9 +32,6 @@ internal static class XboxLibraryHelper
     // Everything that has to be restarted for a library change to stick. XboxPcAppFT is restarted by Windows on demand.
     private static readonly string[] RestartProcessNames = { "XboxPcAppCE", "XboxPcApp", "XboxPcAppFT", "crashpad_handler" };
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
-    private static extern int GetCurrentPackageFamilyName(ref int length, StringBuilder name);
-
     internal static int Start(string[] args)
     {
         string workFolder = null;
@@ -46,7 +42,7 @@ internal static class XboxLibraryHelper
             // when the widget starts this program, Windows adds its own arguments ("/InvokerPRAID: SteamGridDB.Xbox"),
             // which must not be mistaken for a folder.
             bool explicitFolder = args.Length > 1 && string.Equals(args[0], "apply", StringComparison.OrdinalIgnoreCase);
-            workFolder = explicitFolder ? args[1] : GetWorkFolder();
+            workFolder = explicitFolder ? args[1] : LibraryManager.Work.Folder(new string[0], "XboxLibraryHelper");
 
             if (workFolder == null || !Directory.Exists(workFolder))
             {
@@ -127,26 +123,6 @@ internal static class XboxLibraryHelper
         }
     }
 
-    private static string GetWorkFolder()
-    {
-        int length = 0;
-        GetCurrentPackageFamilyName(ref length, null);
-
-        if (length <= 0)
-        {
-            return null;
-        }
-
-        var name = new StringBuilder(length);
-
-        if (GetCurrentPackageFamilyName(ref length, name) != 0)
-        {
-            return null;
-        }
-
-        return Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", name.ToString(), "LocalState", "XboxLibraryHelper");
-    }
 
     private static void WriteResult(string workFolder, string text)
     {

@@ -9,7 +9,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace TaskWidget.Agent
+namespace LibraryManager.Tasks
 {
     /// <summary>The process list, added up per app. Listing only ever asks a process for its file name and app id; it is
     /// never opened for reading or writing memory, so anti-cheat has nothing to object to.</summary>
@@ -29,7 +29,7 @@ namespace TaskWidget.Agent
         private static readonly HashSet<string> WindowsCore = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "System", "Registry", "Secure System", "Memory Compression", "smss.exe", "csrss.exe", "wininit.exe", "winlogon.exe", "services.exe",
-            "lsass.exe", "lsaiso.exe", "svchost.exe", "dwm.exe", "fontdrvhost.exe", "sihost.exe", "ctfmon.exe", "TaskAgent.exe", "TaskManagerWidget.exe"
+            "lsass.exe", "lsaiso.exe", "svchost.exe", "dwm.exe", "fontdrvhost.exe", "sihost.exe", "ctfmon.exe", "SteamGridDB.Xbox.exe", "LibraryManagerHelper.exe"   // the widget itself
         };
         // Windows does not let a normal program read these files' own descriptions
         private static readonly Dictionary<string, string> KnownNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -37,7 +37,7 @@ namespace TaskWidget.Agent
             { "svchost.exe", "Windows services" }, { "dwm.exe", "Desktop Window Manager" }, { "MsMpEng.exe", "Windows Defender" }, { "NisSrv.exe", "Windows Defender network" },
             { "csrss.exe", "Windows client runtime" }, { "lsass.exe", "Windows sign-in security" }, { "services.exe", "Windows service manager" },
             { "wininit.exe", "Windows start-up" }, { "winlogon.exe", "Windows sign-in" }, { "smss.exe", "Windows session manager" },
-            { "fontdrvhost.exe", "Windows font driver" }, { "Memory Compression", "Compressed memory" }, { "TaskAgent.exe", "Task Manager widget" }
+            { "fontdrvhost.exe", "Windows font driver" }, { "Memory Compression", "Compressed memory" }
         };
         private static readonly string WindowsDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\";
 
@@ -316,7 +316,7 @@ namespace TaskWidget.Agent
             List<Proc> list;
             if (key == null || !_groups.TryGetValue(key, out list)) return "It has already closed";
             var name = _rows[key].Name;
-            if (_rows[key].System) return name + " is part of Windows, so it was left alone";
+            if (_rows[key].System) return name + " is left alone: it is part of Windows or of this widget";
             int ended = 0, denied = 0;
             var refused = new List<Proc>();
             foreach (var p in list) With(p, Native.Terminate, h => { if (Native.TerminateProcess(h, 1)) ended++; else refused.Add(p); }, () => denied++);
@@ -333,7 +333,7 @@ namespace TaskWidget.Agent
             List<Proc> list;
             if (key == null || !_groups.TryGetValue(key, out list)) return "It has already closed";
             var name = _rows[key].Name;
-            if (_rows[key].System) return name + " is part of Windows, so it was left alone";
+            if (_rows[key].System) return name + " is left alone: it is part of Windows or of this widget";
             uint cls; string label;
             switch (value)
             {

@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace TaskWidget.Agent
+namespace LibraryManager.Tasks
 {
     internal static class Native
     {
@@ -16,7 +16,6 @@ namespace TaskWidget.Agent
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern bool QueryFullProcessImageName(IntPtr h, int flags, StringBuilder name, ref int size);
         [DllImport("kernel32.dll")] public static extern bool GetProcessTimes(IntPtr h, out long created, out long exited, out long kernel, out long user);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern int GetApplicationUserModelId(IntPtr h, ref int length, StringBuilder id);
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern int GetCurrentPackageFamilyName(ref int length, StringBuilder name);
         public const uint QueryLimited = 0x1000, Terminate = 0x1, SetInformation = 0x200;
 
         // ---- system totals

@@ -5,7 +5,7 @@ using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Text;
 
-namespace TaskWidget.Agent
+namespace LibraryManager.Tasks
 {
     /// <summary>What the widget draws, rewritten about once a second. Short keys: it is written a lot.</summary>
     [DataContract]
@@ -50,45 +50,5 @@ namespace TaskWidget.Agent
         [DataMember(Name = "x")] public int Count;                // processes
         [DataMember(Name = "p")] public string Priority;          // idle, below, normal, above, high, realtime
         [DataMember(Name = "s")] public bool System;              // part of Windows: not offered for ending
-    }
-
-    [DataContract]
-    public sealed class Request
-    {
-        [DataMember(Name = "id")] public long Id;
-        [DataMember(Name = "cmd")] public string Cmd;             // end, priority, quit
-        [DataMember(Name = "key")] public string Key;
-        [DataMember(Name = "value")] public string Value;
-    }
-
-    internal static class Json
-    {
-        private static readonly DataContractJsonSerializerSettings Settings = new DataContractJsonSerializerSettings { UseSimpleDictionaryFormat = true };
-
-        public static void Save<T>(string path, T value)
-        {
-            var tmp = path + ".tmp";
-            using (var fs = File.Create(tmp)) new DataContractJsonSerializer(typeof(T), Settings).WriteObject(fs, value);
-            // The widget may be reading the old file at this very moment: try again rather than lose the tick.
-            for (var i = 0; ; i++)
-            {
-                try
-                {
-                    if (File.Exists(path)) File.Replace(tmp, path, null); else File.Move(tmp, path);
-                    return;
-                }
-                catch (IOException) { if (i == 5) return; }
-                catch (UnauthorizedAccessException) { if (i == 5) return; }
-                System.Threading.Thread.Sleep(15);
-            }
-        }
-
-        public static T Read<T>(string text) where T : class
-        {
-            try { using (var ms = new MemoryStream(Encoding.UTF8.GetBytes(text))) return (T)new DataContractJsonSerializer(typeof(T), Settings).ReadObject(ms); }
-            catch (SerializationException) { return null; }
-        }
-
-        public static long Now() { return DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); }
     }
 }

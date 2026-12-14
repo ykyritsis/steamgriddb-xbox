@@ -7,7 +7,6 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-using TaskWidget.Agent;
 
 namespace LibraryManager.Stream
 {
@@ -36,7 +35,7 @@ namespace LibraryManager.Stream
         {
             // Outside the package, for tests: "--dir <state> --root <player folder> --registry <key> --client <program>"
             Func<string, string> option = n => { var i = Array.IndexOf(args, n); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; };
-            _work = option("--dir") ?? PackageFolder();
+            _work = Work.Folder(args, "Streaming");
             if (_work == null) return 2;
             if (option("--root") != null) Places.Root = option("--root");
             if (option("--registry") != null) Moonlight.RegistryPath = option("--registry");
@@ -46,14 +45,13 @@ namespace LibraryManager.Stream
             Directory.CreateDirectory(_work);
             Log.Init(Path.Combine(_work, "streaming.log"));
 
-            bool created;
-            using (new Mutex(true, "Local\\LibraryManagerStream" + (_work.IndexOf("LibraryManager.Test", StringComparison.OrdinalIgnoreCase) >= 0 ? "Test" : ""), out created))
+            using (var only = Work.Only("Stream", _work))
             {
-                if (!created) return 0;   // already running: the widget just reads its state
+                if (only == null) return 0;   // already running: the widget just reads its state
                 Log.Write("streaming " + typeof(Program).Assembly.GetName().Version.ToString(3) + " started");
                 _settings = Places.Load();
                 Places.InstallPlayer();
-                foreach (var old in Directory.GetFiles(_work, "req-*")) File.Delete(old);   // never act on a press from an earlier session
+                Work.Forget(_work);
                 _xboxLogo = Logos.OfXboxApp(_art);
                 LookAround();
                 new Thread(Watch) { IsBackground = true }.Start();
@@ -61,16 +59,6 @@ namespace LibraryManager.Stream
                 Log.Write("streaming stopped");
             }
             return 0;
-        }
-
-        internal static string PackageFolder(string job = "Streaming")
-        {
-            var n = 0;
-            Native.GetCurrentPackageFamilyName(ref n, null);
-            if (n == 0) return null;
-            var sb = new StringBuilder(n);
-            if (Native.GetCurrentPackageFamilyName(ref n, sb) != 0) return null;
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", sb.ToString(), "LocalState", job);
         }
 
         // ------------------------------------------------------------------ requests and state
@@ -90,7 +78,7 @@ namespace LibraryManager.Stream
                 try
                 {
                     var acted = false;
-                    foreach (var r in Requests()) { if (r.Cmd == "exit") return; Do(r); acted = true; }
+                    foreach (var r in Work.Requests<Request>(_work)) { if (r.Cmd == "exit") return; Do(r); acted = true; }
                     if (DateTime.UtcNow >= look) { look = DateTime.UtcNow.AddSeconds(5); LookAround(); }
                     MaybeList();
                     if (_watched && (acted || DateTime.UtcNow >= due))
@@ -101,16 +89,6 @@ namespace LibraryManager.Stream
                 }
                 catch (Exception ex) { if (errors++ < 20) Log.Write("loop: " + ex); }
                 Thread.Sleep(_watched ? 100 : 400);
-            }
-        }
-
-        private static IEnumerable<Request> Requests()
-        {
-            foreach (var f in Directory.GetFiles(_work, "req-*.json").OrderBy(x => x, StringComparer.Ordinal))
-            {
-                var r = Json.Read<Request>(File.ReadAllText(f));
-                File.Delete(f);
-                if (r != null) yield return r;
             }
         }
 
@@ -315,8 +293,7 @@ namespace LibraryManager.Stream
         {
             var h = Chosen();
             if (h == null || _gamesOf == h.Id) return;
-            GameList list = null;
-            try { if (File.Exists(CacheFile(h.Id))) list = Json.Read<GameList>(File.ReadAllText(CacheFile(h.Id))); } catch (IOException) { }
+            var list = Json.Load<GameList>(CacheFile(h.Id));
             if (list == null || list.Games == null || list.Games.Count == 0) list = new GameList { Games = Moonlight.Saved(h.Id, _art) };   // read again soon: At is 0
             lock (Gate) { _games = list; if (_games.Games == null) _games.Games = new List<Game>(); _gamesOf = h.Id; _listTried = DateTime.MinValue; }
         }

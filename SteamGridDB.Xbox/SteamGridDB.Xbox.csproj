@@ -122,7 +122,7 @@
       <DependentUpon>LinkCard.xaml</DependentUpon>
     </Compile>
     <Compile Include="Services\StreamLink.cs" />
-    <Compile Include="Services\PadsLink.cs" />
+    <Compile Include="Services\Json.cs" />
     <Compile Include="Services\PadPictures.cs" />
     <Compile Include="Services\Cutout.cs" />
     <Compile Include="Services\ThumbnailCache.cs" />
@@ -149,7 +149,7 @@
     </Compile>
     <Compile Include="Services\News.cs" />
     <Compile Include="Services\ProblemReport.cs" />
-    <Compile Include="Services\AgentLink.cs" />
+    <Compile Include="Services\HelperLink.cs" />
     <Compile Include="Services\CompanionLink.cs" />
     <Compile Include="Services\Palette.cs" />
     <Compile Include="Models\GameEntry.cs" />

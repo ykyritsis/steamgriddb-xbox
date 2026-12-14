@@ -5,7 +5,7 @@ using System.Runtime;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-namespace OptiHelper.Companion
+namespace LibraryManager.Opti
 {
     /// <summary>
     /// Keeps the helper out of a game's way. While the OptiHelper tab is on screen the widget touches a file called

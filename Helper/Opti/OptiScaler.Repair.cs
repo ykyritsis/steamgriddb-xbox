@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-namespace OptiHelper.Companion
+namespace LibraryManager.Opti
 {
     // Undoing settings that crashed a game, and putting files back that a game update removed or replaced.
     internal sealed partial class OptiScaler

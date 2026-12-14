@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace OptiHelper.Companion
+namespace LibraryManager.Opti
 {
     /// <summary>The few Win32 calls the companion needs. Nothing here opens a game's memory or runs code in it.</summary>
     internal static class Native
@@ -88,7 +88,6 @@ namespace OptiHelper.Companion
         public const uint STILL_ACTIVE = 259;
         [DllImport("kernel32.dll")] private static extern void SetLastError(uint code);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder name, ref int size);
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern int GetCurrentPackageFamilyName(ref int length, StringBuilder name);
 
         public static long GetStyle(IntPtr hwnd, int index)
         {

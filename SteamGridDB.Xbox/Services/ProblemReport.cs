@@ -81,7 +81,7 @@ namespace SteamGridDB.Xbox.Services
         {
             JsonObject state = CompanionLink.ReadState();
             string body = "**What happened?**\n\n\n**What did you expect?**\n\n\n**Report file**\nDrag the zip from your Downloads folder in here.\n\n---\n" +
-                $"Version {UpdateService.CurrentVersion.ToString(3)} · Windows {WindowsVersion()} · {Device()} · {CompanionLink.Str(state, "gpuName") ?? "graphics card unknown"}";
+                $"Version {UpdateService.CurrentVersion.ToString(3)} · Windows {WindowsVersion()} · {Device()} · {Json.Str(state, "gpuName") ?? "graphics card unknown"}";
 
             return new Uri("https://github.com/ykyritsis/steamgriddb-xbox/issues/new?body=" + Uri.EscapeDataString(body));
         }
@@ -89,16 +89,16 @@ namespace SteamGridDB.Xbox.Services
         private static string About()
         {
             JsonObject state = CompanionLink.ReadState();
-            JsonObject opti = CompanionLink.Obj(state, "optiscaler");
+            JsonObject opti = Json.Obj(state, "optiscaler");
             StringBuilder text = new StringBuilder();
 
             text.AppendLine($"Xbox Library Manager {UpdateService.CurrentVersion}");
             text.AppendLine($"Made {DateTimeOffset.Now:yyyy-MM-dd HH:mm zzz}");
             text.AppendLine($"Windows {WindowsVersion()}, {AnalyticsInfo.DeviceForm}");
             text.AppendLine($"Device: {Device()}");
-            text.AppendLine($"Graphics card: {CompanionLink.Str(state, "gpuName") ?? "unknown"}");
-            text.AppendLine($"OptiHelper's helper: {(state == null ? "never used" : (CompanionLink.IsAlive(state) ? "running " : "not running ") + CompanionLink.Str(state, "version"))}");
-            text.AppendLine($"OptiScaler: downloaded {CompanionLink.Str(opti, "cached") ?? "none"}, newest {CompanionLink.Str(opti, "latest") ?? "unknown"}");
+            text.AppendLine($"Graphics card: {Json.Str(state, "gpuName") ?? "unknown"}");
+            text.AppendLine($"OptiHelper's helper: {(state == null ? "never used" : (CompanionLink.IsAlive(state) ? "running " : "not running ") + Json.Str(state, "version"))}");
+            text.AppendLine($"OptiScaler: downloaded {Json.Str(opti, "cached") ?? "none"}, newest {Json.Str(opti, "latest") ?? "unknown"}");
             text.AppendLine($"SteamGridDB key: {(AppSettings.SteamGridDbApiKey == null ? "no" : "yes")}");
             text.AppendLine($"Protect covers: {AppSettings.LockArtwork}, look after covers: {AppSettings.LookAfterCovers}, store covers: {AppSettings.UseStoreSources}");
 

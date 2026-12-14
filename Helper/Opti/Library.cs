@@ -9,7 +9,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace OptiHelper.Companion
+namespace LibraryManager.Opti
 {
     [DataContract]
     public sealed class LibraryGame
@@ -37,7 +37,7 @@ namespace OptiHelper.Companion
     /// </summary>
     internal static class Library
     {
-        public static string ArtDir { get { return Path.Combine(Program.Work, "art"); } }
+        public static string ArtDir { get { return Path.Combine(Program.Dir, "art"); } }
 
         /// <summary>Deletes cached art for games that are no longer in the library. Files written in the last two days
         /// are kept, so a game that was just in front (and so is not in the list yet) keeps its art.</summary>
@@ -81,7 +81,7 @@ namespace OptiHelper.Companion
                 foreach (var sub in SafeDirs(dir.Item1))
                     Add(list, seen, opti, sub, Path.GetFileName(sub), dir.Item2, null);
             // Folders the player gave the Add games tab, unless the game is listed already (its root may be deeper down).
-            foreach (var folder in XboxLibrary.Folders(Program.Work))
+            foreach (var folder in XboxLibrary.Folders(Program.Dir))
                 foreach (var sub in SafeDirs(folder))
                     if (!seen.Any(r => r.StartsWith(sub.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)))
                         Add(list, seen, opti, sub, Path.GetFileName(sub), "folder", null);
