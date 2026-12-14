@@ -151,11 +151,14 @@ namespace LibraryManager.Pads
             if (says(@"8BitDo"))
             {
                 return says(@"Ultimate 2C") ? "8bitdo-ultimate-2c" : says(@"Ultimate C") ? "8bitdo-ultimate-c"
-                    : says(@"\bPro 2\b") && !says(@"N30") ? "8bitdo-pro-2" : says(@"S[NF]30 Pro\b(?!\+)") ? "8bitdo-sn30-pro" : says(@"Micro") ? "8bitdo-micro" : "";
+                    : says(@"\bPro 2\b") && !says(@"N30") ? "8bitdo-pro-2" : says(@"Lite SE") ? "8bitdo-lite-se" : says(@"Micro") ? "8bitdo-micro" : "";
             }
             if (says(@"GameSir")) return says(@"\bX5\b") ? "gamesir-x5-lite" : "";
             if (says(@"Backbone")) return "backbone";
-            if (says(@"Logitech.*(F310|F510|F710)|Gamepad F[357]10")) return "logitech";
+            if (says(@"\bF310\b")) return "logitech-f310";
+            if (says(@"\bF510\b")) return "logitech-f510";
+            if (says(@"\bF710\b")) return "logitech-f710";
+            if (says(@"GameCube")) return "gamecube";
             if (says(@"DualSense Edge")) return "dualsense-edge";
             if (says(@"DualSense")) return "dualsense";
             if (says(@"DualShock 4")) return "dualshock-4";
@@ -166,6 +169,8 @@ namespace LibraryManager.Pads
             if (says(@"Elite")) return "xbox-elite";
             if (says(@"Adaptive")) return "xbox-adaptive";
             if (says(@"Xbox 360")) return "xbox-360";
+            // The generation before the Series one: no Share button, another D-pad
+            if (vendor == 0x045E && (product == 0x02D1 || product == 0x02DD || product == 0x02E0 || product == 0x02EA || product == 0x02FD || product == 0x0B20)) return "xbox-one";
             return vendor == 0x045E && product != 0x0202 && product != 0x0285 && product != 0x0289 ? "xbox" : "";
         }
 
@@ -173,7 +178,7 @@ namespace LibraryManager.Pads
         internal static string Handheld(string model)
         {
             Func<string, bool> says = words => Regex.IsMatch(model, words, RegexOptions.IgnoreCase);
-            return says(@"RC73X") ? "xbox-ally-x" : says(@"RC73Y") ? "xbox-ally" : says(@"Jupiter|Galileo|Steam Deck") ? "steam-deck" : says(@"83E1|Legion Go 8") ? "legion-go" : "";
+            return says(@"RC73X") ? "xbox-ally-x" : says(@"RC73Y") ? "xbox-ally" : says(@"RC71L") ? "rog-ally" : says(@"Jupiter|Galileo|Steam Deck") ? "steam-deck" : says(@"83E1|Legion Go 8") ? "legion-go" : "";
         }
     }
 }
