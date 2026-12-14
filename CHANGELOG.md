@@ -16,6 +16,10 @@
 - A SteamGridDB key saved while the library was still loading was only used after a refresh.
 - Installing an update started OptiHelper's helper later on for people who never opened that tab.
 - The Streaming tab's helper now stops before an update is installed, like the others.
+- A settings file damaged by a power cut no longer keeps the Streaming tab or OptiHelper from starting.
+- Two buttons pressed in the same moment both count.
+- Ending the widget itself from its own Task Manager is no longer possible.
+- A photo chosen for a controller whose name is not in Latin letters is no longer shared with every other such controller.
 
 ## 2.4
 

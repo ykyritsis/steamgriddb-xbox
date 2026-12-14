@@ -23,6 +23,7 @@ namespace SteamGridDB.Xbox.Services
         private readonly string job, look;
         private readonly object gate = new object();
         private JsonObject state;
+        private long lastSent;
         private DateTime readAt = DateTime.MinValue, looked = DateTime.MinValue, started = DateTime.MinValue;
 
         private HelperLink(string folder, string job, string look = "ping")
@@ -112,7 +113,8 @@ namespace SteamGridDB.Xbox.Services
 
         internal void Send(JsonObject request)
         {
-            long now = DateTime.UtcNow.Ticks;
+            // Two in the same moment would have the same name, and the second would be lost
+            long now = lastSent = Math.Max(DateTime.UtcNow.Ticks, lastSent + 1);
 
             request["id"] = JsonValue.CreateNumberValue(now / TimeSpan.TicksPerMillisecond);
 

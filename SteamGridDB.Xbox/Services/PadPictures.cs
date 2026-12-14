@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -16,7 +17,18 @@ namespace SteamGridDB.Xbox.Services
     {
         private static readonly string folder = Path.Combine(ApplicationData.Current.LocalFolder.Path, "ControllerPictures");
 
-        private static string FileFor(string name) => Path.Combine(folder, Regex.Replace(name.ToLowerInvariant(), "[^a-z0-9]+", "-") + ".png");
+        private static string FileFor(string name)
+        {
+            string plain = name.ToLowerInvariant(), file = Regex.Replace(plain, "[^a-z0-9]+", "-");
+
+            // A name in another script leaves nothing but the dash, so its letters go in as numbers
+            if (plain.Any(c => c > 127))
+            {
+                file += string.Concat(plain.Where(c => c > 127).Take(24).Select(c => ((int)c).ToString("x4")));
+            }
+
+            return Path.Combine(folder, file + ".png");
+        }
 
         public static bool HasOwn(string name) => File.Exists(FileFor(name));
 
