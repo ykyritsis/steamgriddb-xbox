@@ -501,11 +501,11 @@ namespace SteamGridDB.Xbox
 
         private static string Value(JsonObject quality, string key)
         {
-            if (key == "fps" || key == "kbps")
+            if (key == "fps" || key == "kbps" || key == "autoKbps")
             {
                 double n = AgentLink.Num(quality, key);
 
-                return n > 0 ? n.ToString(CultureInfo.InvariantCulture) : null;
+                return n < 0 ? "auto" : n > 0 ? n.ToString(CultureInfo.InvariantCulture) : null;
             }
 
             return AgentLink.Str(quality, key);
@@ -520,7 +520,7 @@ namespace SteamGridDB.Xbox
 
                     return value == null ? "-" : height == "2160" ? "4K" : height + "p";
                 case "kbps":
-                    return value == null ? "-" : Math.Round(double.Parse(value, CultureInfo.InvariantCulture) / 1000) + " Mbps";
+                    return value == null || value == "auto" ? "-" : Math.Round(double.Parse(value, CultureInfo.InvariantCulture) / 1000) + " Mbps";
                 case "fps":
                     return value == null ? "-" : value + " fps";
                 default:
@@ -537,7 +537,7 @@ namespace SteamGridDB.Xbox
             foreach (string key in qualityTexts.Keys)
             {
                 string mine = Value(chosen, key);
-                string text = Words(key, mine ?? Value(own, key));
+                string text = Words(key, mine == "auto" ? Value(state, "autoKbps") : mine ?? Value(own, key));
 
                 // Muted: that is how Moonlight is set, nothing was chosen here
                 if (qualityTexts[key].Text != text || qualityTexts[key].Tag as string != mine)
@@ -587,6 +587,11 @@ namespace SteamGridDB.Xbox
 
                 vrrRate = Math.Floor(rate - rate * rate / 3600).ToString(CultureInfo.InvariantCulture);
                 values = values.Concat(new[] { vrrRate }).Distinct().OrderBy(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+            }
+
+            if (key == "kbps")
+            {
+                AddChoice(menu, key, "Automatic (" + Words(key, Value(state, "autoKbps")) + ")", "auto", now == "auto");
             }
 
             AddChoice(menu, key, "As in Moonlight (" + Words(key, Value(own, key)) + ")", null, now == null);

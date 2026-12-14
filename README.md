@@ -53,7 +53,7 @@ Your gaming PC's games on your handheld, next to the ones installed on it.
 - **Add to the Xbox app:** streamed games get their cover with a small cloud on it. Press one and it plays. The PC's desktop can be added too, for games that aren't in the list.
 - **Clear status:** whether the PC is on, what is streaming and for how long. Wake a sleeping PC with one press.
 - **End the stream** and keep the game open on the PC, or **quit the game** there, without leaving full screen.
-- **Picture settings** in one row: resolution, frame rate, bitrate, HDR, VRR and the stats overlay.
+- **Picture settings** in one row: resolution, frame rate, bitrate, HDR, VRR and the stats overlay. The bitrate can follow the other two by itself, by Moonlight's own rule.
 
 <br clear="right">
 
@@ -155,6 +155,7 @@ Push to a fork and run the **Build** workflow, or build `SteamGridDB.Xbox.sln` i
 
 - **[lirrik](https://github.com/lirrik/steamgriddb-xbox)** for SteamGridDB for Xbox, which this is built on, and **[SteamGridDB](https://www.steamgriddb.com/)** and its artists for the covers.
 - **[OptiScaler](https://github.com/optiscaler/OptiScaler)** and its team, and **[decky-optiscaler](https://github.com/saboya/decky-optiscaler)**, which the live plugin is ported from.
+- **[Moonlight](https://github.com/moonlight-stream/moonlight-qt)** for streaming itself and for how to pick a bitrate.
 - **[PlayniteExtensions](https://github.com/Jeshibu/PlayniteExtensions)** for how to search the Xbox and IGN catalogues, **[xbox-rom-manager](https://github.com/izzyjade06/xbox-rom-manager)** for the custom library format, **[items-tracker](https://github.com/nachoaldamav/items-tracker)** for Epic names and **[UPLAY_GAME_ID](https://github.com/Haoose/UPLAY_GAME_ID)** for Ubisoft names.
 
 ## Licence

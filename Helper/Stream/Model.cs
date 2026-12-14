@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Runtime.Serialization;
 
@@ -22,6 +23,7 @@ namespace LibraryManager.Stream
         [DataMember(Name = "quality")] public Quality Quality;
         [DataMember(Name = "own")] public Quality Own;            // what Moonlight is set to itself
         [DataMember(Name = "screen")] public Quality Screen;      // this device's screen
+        [DataMember(Name = "autoKbps")] public int AutoKbps;      // what an automatic bitrate comes to now
         [DataMember(Name = "player")] public string Player;       // the program covers in the Xbox app start
         [DataMember(Name = "noteId")] public long NoteId;
         [DataMember(Name = "note")] public string Note;
@@ -81,17 +83,42 @@ namespace LibraryManager.Stream
     {
         [DataMember(Name = "size")] public string Size;           // "1920x1080"
         [DataMember(Name = "fps")] public int Fps;
-        [DataMember(Name = "kbps")] public int Kbps;
+        [DataMember(Name = "kbps")] public int Kbps;             // Automatic: goes with the size and the frame rate
         [DataMember(Name = "hdr")] public string Hdr;             // on, off
         [DataMember(Name = "stats")] public string Stats;         // on, off
         [DataMember(Name = "vrr")] public string Vrr;             // on, off
+
+        public const int Automatic = -1;
+
+        /// <summary>
+        /// The bitrate Moonlight itself would pick (getDefaultBitrate in its streamingpreferences.cpp): so much per resolution,
+        /// in step with the frame rate up to 60 and with its square root above.
+        /// </summary>
+        public static int Fitting(int width, int height, int fps, bool fullColour)
+        {
+            var steps = new[] { new[] { 640 * 360, 1 }, new[] { 854 * 480, 2 }, new[] { 1280 * 720, 5 }, new[] { 1920 * 1080, 10 }, new[] { 2560 * 1440, 20 }, new[] { 3840 * 2160, 40 } };
+            var pixels = Math.Max(steps[0][0], Math.Min(steps[steps.Length - 1][0], width * height));
+            var i = 1;
+            while (pixels > steps[i][0]) i++;
+            double size = steps[i - 1][1] + (double)(pixels - steps[i - 1][0]) / (steps[i][0] - steps[i - 1][0]) * (steps[i][1] - steps[i - 1][1]);
+            var rate = (fps <= 60 ? fps : Math.Sqrt(fps / 60.0) * 60) / 30;
+            return (int)Math.Round(size * (fullColour ? 2 : 1) * rate, MidpointRounding.AwayFromZero) * 1000;
+        }
+
+        /// <summary>The fitting bitrate for what is chosen here, or set in Moonlight where nothing is.</summary>
+        public int Fitting()
+        {
+            var own = Moonlight.Own();
+            var size = (string.IsNullOrEmpty(Size) ? own.Size ?? "1280x720" : Size).Split('x');
+            return Fitting(int.Parse(size[0]), int.Parse(size[1]), Fps > 0 ? Fps : own.Fps > 0 ? own.Fps : 60, Moonlight.FullColour);
+        }
 
         public string Arguments()
         {
             var a = "";
             if (!string.IsNullOrEmpty(Size)) a += " --resolution " + Size;
             if (Fps > 0) a += " --fps " + Fps;
-            if (Kbps > 0) a += " --bitrate " + Kbps;
+            if (Kbps != 0) a += " --bitrate " + (Kbps == Automatic ? Fitting() : Kbps);
             if (!string.IsNullOrEmpty(Hdr)) a += Hdr == "on" ? " --hdr" : " --no-hdr";
             if (!string.IsNullOrEmpty(Stats)) a += Stats == "on" ? " --performance-overlay" : " --no-performance-overlay";
             // The normal Moonlight lets the screen follow the stream (VRR) only without V-Sync, and its frame pacing would hold frames back

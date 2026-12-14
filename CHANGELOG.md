@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+**New**
+- **Automatic bitrate** for streaming, by Moonlight's own rule: it goes with the resolution and frame rate, also when you change them in the widget.
+
 ## 2.4
 
 **New**

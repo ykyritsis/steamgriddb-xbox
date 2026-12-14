@@ -106,6 +106,17 @@ namespace LibraryManager.Stream
             get { using (var k = Registry.CurrentUser.OpenSubKey(RegistryPath)) return k != null && k.GetValue("enablevrr") != null; }
         }
 
+        public static bool FullColour
+        {
+            get { using (var k = Registry.CurrentUser.OpenSubKey(RegistryPath)) return k != null && Flag(k, "yuv444"); }
+        }
+
+        /// <summary>Whether Moonlight changes its bitrate along with the resolution and frame rate. It does until the player moves its slider.</summary>
+        public static bool AdjustsBitrate
+        {
+            get { using (var k = Registry.CurrentUser.OpenSubKey(RegistryPath)) return k == null || k.GetValue("autoadjustbitrate") == null || Flag(k, "autoadjustbitrate"); }
+        }
+
         private static int Number(RegistryKey k, string name) { int n; return int.TryParse(Convert.ToString(k.GetValue(name)), out n) ? n : 0; }
         private static bool Flag(RegistryKey k, string name) { return string.Equals(Convert.ToString(k.GetValue(name)), "true", StringComparison.OrdinalIgnoreCase); }
 

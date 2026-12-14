@@ -164,11 +164,13 @@ namespace LibraryManager.Stream
             {
                 case "size": q.Size = System.Text.RegularExpressions.Regex.IsMatch(value, @"^\d{3,4}x\d{3,4}$") ? value : null; break;
                 case "fps": q.Fps = n >= 10 && n <= 480 ? n : 0; break;
-                case "kbps": q.Kbps = n >= 500 && n <= 500000 ? n : 0; break;
+                case "kbps": q.Kbps = value == "auto" ? Quality.Automatic : n >= 500 && n <= 500000 ? n : 0; break;
                 case "hdr": q.Hdr = value == "on" || value == "off" ? value : null; break;
                 case "vrr": q.Vrr = value == "on" || value == "off" ? value : null; break;
                 case "stats": q.Stats = value == "on" || value == "off" ? value : null; break;
             }
+            // Moonlight's own bitrate was meant for its own resolution and frame rate
+            if ((key == "size" && q.Size != null || key == "fps" && q.Fps > 0) && q.Kbps == 0 && Moonlight.AdjustsBitrate) q.Kbps = Quality.Automatic;
         }
 
         /// <summary>One action at a time, next to the loop so the tab keeps showing what goes on.</summary>
@@ -208,7 +210,7 @@ namespace LibraryManager.Stream
                 return new State
                 {
                     Beat = Json.Now(), XboxLogo = _xboxLogo, Client = _client, Hosts = Shown(), Host = host == null ? null : host.Id, Link = LinkTo(host), Games = games,
-                    Listing = _listing, ListError = _listError, Stream = stream, Running = running, Busy = _busy, Quality = _settings.Quality, Own = Moonlight.Own(), Screen = Screen(),
+                    Listing = _listing, ListError = _listError, Stream = stream, Running = running, Busy = _busy, Quality = _settings.Quality, Own = Moonlight.Own(), Screen = Screen(), AutoKbps = _settings.Quality.Fitting(),
                     Player = Places.Player, Note = _note, NoteId = _noteId
                 };
             }
