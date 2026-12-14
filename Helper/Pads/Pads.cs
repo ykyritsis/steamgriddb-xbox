@@ -28,7 +28,9 @@ namespace LibraryManager.Pads
         public string Path;
         public uint Node, Bluetooth;
         public byte Index;
-        public int Vendor, Product, ReportSize;
+        [DataMember(Name = "vendor")] public int Vendor;
+        [DataMember(Name = "product")] public int Product;
+        public int ReportSize;
         public DateTime Read = DateTime.MinValue;
         public int Reading, Shaking;
     }

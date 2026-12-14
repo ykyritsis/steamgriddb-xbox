@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using SteamGridDB.Xbox.Services;
 
 using Windows.Data.Json;
+using Windows.Gaming.Input;
 using Windows.System;
 using Windows.UI.Text;
 using Windows.UI.Xaml;
@@ -57,6 +58,7 @@ namespace SteamGridDB.Xbox
         private sealed class Row
         {
             public string Key, Title, Art;
+            public int Vendor, Product;
             public Grid Root;
             public Button Photo;
             public Picture Picture;
@@ -280,7 +282,7 @@ namespace SteamGridDB.Xbox
             }
 
             ToolTipService.SetToolTip(row.Shake, "Vibrate, to see which one this is");
-            row.Shake.Click += (s, e) => HelperLink.Controllers.Send("buzz", row.Key);
+            row.Shake.Click += (s, e) => Shake(row);
 
             MenuFlyout menu = new MenuFlyout();
 
@@ -304,6 +306,8 @@ namespace SteamGridDB.Xbox
             bool xbox = Json.Bool(pad, "xbox");
 
             row.Key = Json.Str(pad, "key") ?? string.Empty;
+            row.Vendor = (int)Json.Num(pad, "vendor");
+            row.Product = (int)Json.Num(pad, "product");
             row.Name.Text = name;
             row.Title = name;
             row.Art = Json.Str(pad, "art");
@@ -415,6 +419,67 @@ namespace SteamGridDB.Xbox
             return false;
         }
 
+        // ------------------------------------------------------------------ vibrate
+
+        private bool shaking;
+
+        /// <summary>
+        /// Two strong shakes. With Game Bar open a controller ignores what programs behind it ask, so the widget shakes it
+        /// itself. The helper asks the driver as well: that works for a controller Windows does not give to the widget.
+        /// </summary>
+        private async void Shake(Row row)
+        {
+            if (shaking)
+            {
+                return;
+            }
+
+            shaking = true;
+            string result = "not found";
+
+            try
+            {
+                Gamepad gamepad = Find(row);
+
+                if (gamepad != null)
+                {
+                    result = "asked";
+                }
+
+                HelperLink.Controllers.Send("buzz", row.Key, result + " among " + Gamepad.Gamepads.Count);
+
+                for (int i = 0; gamepad != null && i < 2; i++)
+                {
+                    gamepad.Vibration = new GamepadVibration { LeftMotor = 1, RightMotor = 1, LeftTrigger = 1, RightTrigger = 1 };
+                    await Task.Delay(400);
+                    gamepad.Vibration = new GamepadVibration();
+                    await Task.Delay(200);
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine(ex.ToString());   // unplugged at that moment
+            }
+            finally
+            {
+                shaking = false;
+            }
+        }
+
+        /// <summary>Windows' own object for a controller in the list. Null when it is not certain which one it is.</summary>
+        private Gamepad Find(Row row)
+        {
+            List<Gamepad> all = Gamepad.Gamepads.ToList();
+            List<Gamepad> same = all.Where(g =>
+            {
+                RawGameController raw = RawGameController.FromGameController(g);
+
+                return raw != null && raw.HardwareVendorId == row.Vendor && raw.HardwareProductId == row.Product;
+            }).ToList();
+
+            return same.Count == 1 ? same[0] : all.Count == 1 && rows.Count(r => r.Shake.Visibility == Visibility.Visible) == 1 ? all[0] : null;
+        }
+
         private async void PairButton_Click(object sender, RoutedEventArgs e) => await (HubPage.Current ?? throw new InvalidOperationException()).OpenLinkAsync(new Uri("ms-settings:bluetooth"));
 
         private void Page_KeyDown(object sender, KeyRoutedEventArgs e)
@@ -431,7 +496,7 @@ namespace SteamGridDB.Xbox
 
                 if (row?.Shake.Visibility == Visibility.Visible)
                 {
-                    HelperLink.Controllers.Send("buzz", row.Key);
+                    Shake(row);
                 }
 
                 e.Handled = true;

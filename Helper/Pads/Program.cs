@@ -61,7 +61,7 @@ namespace LibraryManager.Pads
                         var pad = pads.FirstOrDefault(p => p.Key == r.Key);
                         if (pad == null || !pad.Xbox) { Log.Write(r.Cmd + ": no such controller " + r.Key); continue; }
                         int player;
-                        if (r.Cmd == "buzz") ThreadPool.QueueUserWorkItem(_ => { try { Log.Write("vibrate " + pad.Name + ": " + (PadList.Buzz(pad) ? "ok" : "refused")); } catch (Exception ex) { Log.Write("vibrate: " + ex.Message); } });
+                        if (r.Cmd == "buzz") ThreadPool.QueueUserWorkItem(_ => { try { Log.Write("vibrate " + pad.Name + ": " + (PadList.Buzz(pad) ? "ok" : "refused") + ", widget: " + r.Value); } catch (Exception ex) { Log.Write("vibrate: " + ex.Message); } });
                         else if (r.Cmd == "player" && int.TryParse(r.Value, out player) && player >= 1 && player <= 4)
                         {
                             var ok = PadList.SetPlayer(pad, player, pads);
