@@ -24,6 +24,8 @@ namespace LibraryManager.Pads
         // A name that already says who made it
         private static readonly Regex Brand = new Regex(@"\b(8BitDo|GameSir|Flydigi|Razer|Logitech|PowerA|PDP|HORI|Nacon|Turtle Beach|SteelSeries|Backbone|GuliKit|EasySMX|BIGBIG ?WON|Machenike|Manba|Mobapad|Hyperkin|CRKD|DualSense|DualShock|Joy-?Con|Xbox|Stadia|Steam)\b", RegexOptions.IgnoreCase);
         private static readonly Regex Dongle = new Regex(@"receiver|dongle|adapter|for windows|xbox ?360", RegexOptions.IgnoreCase);
+        // What these are called when nobody renamed them; the table's names are shorter and say more
+        private static readonly Regex Stock = new Regex(@"^((DualSense( Edge)? )?Wireless Controller|Pro Controller|Joy-Con \([LR]\))$", RegexOptions.IgnoreCase);
 
         static Models()
         {
@@ -113,11 +115,13 @@ namespace LibraryManager.Pads
         internal static string Name(int vendor, int product, string reported, bool bluetooth)
         {
             reported = (reported ?? "").Trim();
+            if (Stock.IsMatch(reported) && Names.ContainsKey(vendor << 16 | product)) reported = "";
             // Many brands can say they are an Xbox controller; their own name still tells. Over Bluetooth it is also the
             // name the player may have given it.
-            if (bluetooth && reported.Length > 0 && reported != "Wireless Controller" || Brand.IsMatch(reported) && !Dongle.IsMatch(reported) && vendor != 0x045E) return reported;
+            if (bluetooth && reported.Length > 0 || Brand.IsMatch(reported) && !Dongle.IsMatch(reported) && vendor != 0x045E) return reported;
             var other = Brand.Match(reported);
             if (vendor == 0x045E && other.Success && !Dongle.IsMatch(reported) && !other.Value.StartsWith("Xbox", StringComparison.OrdinalIgnoreCase)) return reported;
+            if (vendor == 0x045E && other.Success && Regex.IsMatch(reported, "receiver|dongle|adapter", RegexOptions.IgnoreCase) && !other.Value.StartsWith("Xbox", StringComparison.OrdinalIgnoreCase)) return other.Value + " controller";
             string name;
             if (Names.TryGetValue(vendor << 16 | product, out name)) return name;
             if (vendor == 0x045E) return "Xbox Wireless Controller";
@@ -129,7 +133,7 @@ namespace LibraryManager.Pads
         internal static string Picture(string name, int vendor, int product)
         {
             Func<string, bool> says = words => Regex.IsMatch(name, words, RegexOptions.IgnoreCase);
-            if (says(@"8BitDo")) return says(@"Ultimate") ? "8bitdo" : says(@"\bPro\b") ? "8bitdo-pro" : "8bitdo-retro";
+            if (says(@"8BitDo")) return says(@"Ultimate") ? "8bitdo" : says(@"\bPro\b") ? "8bitdo-pro" : says(@"0|Lite|Micro|Mini|NEOGEO|64") ? "8bitdo-retro" : "8bitdo";
             if (says(@"GameSir")) return says(@"\b(X\d\w*|G8|Galileo)\b") ? "phone" : "gamesir";
             if (says(@"Backbone|Kishi|MG-X")) return "phone";
             if (says(@"DualSense")) return "ps5";

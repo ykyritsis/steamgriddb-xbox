@@ -33,7 +33,7 @@ BODY = dict(
 
 PAL = {  # body light, body dark, edge, trigger, detail, stick, stick rim
  'white': ('#fbfcfd','#c3c8ce','#ffffff','#8d939b','#5b6068','#2b2e33','#6d737b'),
- 'black': ('#54585f','#26282c','#7c818a','#44484f','#a9aeb6','#17181b','#5c6168'),
+ 'black': ('#6c7179','#34373c','#7c818a','#44484f','#a9aeb6','#17181b','#5c6168'),
  'grey':  ('#d4d6d8','#8f9399','#f1f2f3','#5e6269','#4b4f55','#33363b','#70757c'),
  'char':  ('#656a72','#33363b','#8d939c','#4c5159','#b8bdc4','#1b1c1f','#777d86'),
  'retro': ('#dfdbd3','#a9a499','#f4f1ea','#7c776d','#5b574f','#3b3e45','#7a7e86'),
@@ -124,7 +124,7 @@ def handheld(body_l, body_d, edge, p):
             f'<path d="{d}" fill="url(#h{p[5][1:]}{body_l[1:]})" stroke="{edge}" stroke-width="2.4"/><rect x="58" y="42" width="124" height="78" rx="4" fill="#0b0c0e"/><rect x="63" y="46" width="114" height="70" rx="2" fill="url(#scr)"/>'
             + stick(36, 62, p, 12.5) + dpad(37, 95, '#26282c', r=10.5, w=7) + abxy(204, 62, XB, g=9.6, r=5.3) + stick(203, 95, p, 12.5))
 ART['handheld'] = handheld('#f7f8f9', '#c2c7cd', '#ffffff', P['white'])
-ART['handheld-dark'] = handheld('#54585f', '#26282c', '#7c818a', P['black'])
+ART['handheld-dark'] = handheld('#6c7179', '#34373c', '#8b9099', P['black'])
 p = P['char']
 ART['pad'] = trig(p, y=27, x=44) + body('three', p, 'pd') + dpad(62, 68, '#1b1c1f', r=13.5, w=9) + abxy(178, 68, None, '#1b1c1f') + stick(93, 96, p, 14) + stick(147, 96, p, 14) + dot(120, 62, '#9aa0a8', 5) + pill(102, 64, '#9aa0a8', 8, 3.6) + pill(138, 64, '#9aa0a8', 8, 3.6)
 
