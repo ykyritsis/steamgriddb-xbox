@@ -36,7 +36,7 @@ namespace SteamGridDB.Xbox
         /// <summary>
         /// Shows the settings dialog (SteamGridDB API key, artwork protection and extra artwork sources).
         /// </summary>
-        private async void SettingsButton_Click(object sender, RoutedEventArgs e)
+        internal async Task ShowSettingsAsync()
         {
             string currentApiKey = AppSettings.SteamGridDbApiKey ?? string.Empty;
             bool currentLock = AppSettings.LockArtwork;
@@ -102,9 +102,9 @@ namespace SteamGridDB.Xbox
                 Opacity = 0.7
             });
 
-            ContentDialog dialog = CreateDialog("Settings", new ScrollViewer { Content = panel }, "Save");
+            ContentDialog dialog = CreateDialog("Covers and library", new ScrollViewer { Content = panel }, "Save");
 
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+            if (!await ConfirmAsync(dialog))
             {
                 return;
             }

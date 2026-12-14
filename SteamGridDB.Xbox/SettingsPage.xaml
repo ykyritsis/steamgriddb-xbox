@@ -1,0 +1,78 @@
+<Page
+    x:Class="SteamGridDB.Xbox.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    RequestedTheme="Dark">
+
+    <Page.Resources>
+        <Style x:Key="LinkRow" TargetType="Button" BasedOn="{StaticResource Flat}">
+            <Setter Property="Background" Value="{StaticResource Row}" />
+            <Setter Property="Height" Value="42" />
+            <Setter Property="Padding" Value="14,0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+    </Page.Resources>
+
+    <ScrollViewer HorizontalScrollMode="Disabled" IsTabStop="False" VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="14,12,14,12">
+            <Grid Margin="0,0,0,8">
+                <TextBlock Style="{StaticResource Title}" Text="Tabs" />
+                <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource Head}" Text="The first one opens first" />
+            </Grid>
+            <StackPanel x:Name="TabRows" Spacing="6" />
+
+            <TextBlock Margin="0,16,0,8" Style="{StaticResource Title}" Text="More" />
+            <StackPanel Spacing="6">
+                <Button AutomationProperties.Name="Covers and library" Click="Library_Click" Style="{StaticResource LinkRow}">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{StaticResource Soft}" Glyph="&#xE790;" />
+                        <TextBlock Grid.Column="1" Text="Covers and library" />
+                        <FontIcon Grid.Column="2" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{StaticResource Muted}" Glyph="&#xE76C;" />
+                    </Grid>
+                </Button>
+                <Button AutomationProperties.Name="Setup guide" Click="Setup_Click" Style="{StaticResource LinkRow}">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{StaticResource Soft}" Glyph="&#xE897;" />
+                        <TextBlock Grid.Column="1" Text="Setup guide" />
+                        <FontIcon Grid.Column="2" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{StaticResource Muted}" Glyph="&#xE76C;" />
+                    </Grid>
+                </Button>
+                <Button AutomationProperties.Name="What's new" Click="News_Click" Style="{StaticResource LinkRow}">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{StaticResource Soft}" Glyph="&#xE735;" />
+                        <TextBlock Grid.Column="1" Text="What's new" />
+                        <TextBlock x:Name="VersionText" Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource Head}" />
+                    </Grid>
+                </Button>
+                <Button AutomationProperties.Name="Report a problem" Click="Report_Click" Style="{StaticResource LinkRow}">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{StaticResource Soft}" Glyph="&#xE939;" />
+                        <TextBlock Grid.Column="1" Text="Report a problem" />
+                        <FontIcon Grid.Column="2" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{StaticResource Muted}" Glyph="&#xE76C;" />
+                    </Grid>
+                </Button>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

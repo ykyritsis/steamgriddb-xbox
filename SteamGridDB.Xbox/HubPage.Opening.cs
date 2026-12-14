@@ -42,15 +42,15 @@ namespace SteamGridDB.Xbox
         }
 
         /// <summary>
-        /// Opens Streaming during a stream, OptiHelper when a game is running and Library otherwise. OptiHelper's helper is what notices games, so
-        /// people who never opened that tab always get Library.
+        /// Opens Streaming during a stream, OptiHelper when a game is running and the first tab otherwise. OptiHelper's helper is what notices games, so
+        /// people who never opened that tab always get the first one.
         /// </summary>
         private async Task OpenFirstTabAsync()
         {
             JsonObject state = CompanionLink.WasUsed ? CompanionLink.ReadState() : null;
 
             shownGame = RunningGame(state);
-            Open(StreamLink.IsStreaming ? streamTab : shownGame.Length > 0 ? optiTab : tabs[0]);
+            Open(StreamLink.IsStreaming && streamTab.IsVisible ? streamTab : shownGame.Length > 0 && optiTab.IsVisible ? optiTab : VisibleTabs[0]);
 
             if (!CompanionLink.WasUsed || CompanionLink.IsAlive(state))
             {
@@ -128,7 +128,7 @@ namespace SteamGridDB.Xbox
             bool opening = shownGame.Length == 0 && game.Length > 0 && tabPicked;
             shownGame = game;
 
-            if (game.Length == 0 || opening || SetupLayer.Visibility == Visibility.Visible ||
+            if (game.Length == 0 || opening || !optiTab.IsVisible || SetupLayer.Visibility == Visibility.Visible ||
                 (LibraryFrame.Content as PrimaryWidget)?.IsInTheMiddle == true || VisualTreeHelper.GetOpenPopups(Window.Current).Count > 0)
             {
                 return;
@@ -145,7 +145,7 @@ namespace SteamGridDB.Xbox
         {
             bool streaming = StreamLink.IsStreaming;
 
-            if (streaming && !streamShown && SetupLayer.Visibility != Visibility.Visible && (LibraryFrame.Content as PrimaryWidget)?.IsInTheMiddle != true &&
+            if (streaming && !streamShown && streamTab.IsVisible && SetupLayer.Visibility != Visibility.Visible && (LibraryFrame.Content as PrimaryWidget)?.IsInTheMiddle != true &&
                 VisualTreeHelper.GetOpenPopups(Window.Current).Count == 0)
             {
                 Open(streamTab);
@@ -173,7 +173,7 @@ namespace SteamGridDB.Xbox
             return settings[setupSetting] as string == "open";
         }
 
-        private void ShowSetup()
+        internal void ShowSetup()
         {
             // Hidden, not only covered: a controller would otherwise find its way to what is behind
             Main.Visibility = Visibility.Collapsed;
@@ -192,7 +192,7 @@ namespace SteamGridDB.Xbox
 
             if (fix || current == null)
             {
-                Open(tabs[0]);
+                Open(fix ? tabs.First(t => t.Key == "library") : VisibleTabs[0]);
             }
 
             if (LibraryFrame.Content is PrimaryWidget library && (fix || (loaded && keyChanged)))
@@ -226,7 +226,9 @@ namespace SteamGridDB.Xbox
 
         private void NewsClose_Click(object sender, RoutedEventArgs e) => HideNewsBar();
 
-        private async void News_Click(object sender, RoutedEventArgs e)
+        private void News_Click(object sender, RoutedEventArgs e) => ShowNews();
+
+        internal async void ShowNews()
         {
             HideNewsBar();
 
@@ -250,11 +252,9 @@ namespace SteamGridDB.Xbox
             await ShowDialogAsync("New in " + News.Version, new ScrollViewer { Content = list }, null, "Close");
         }
 
-        // ------------------------------------------------------------------ help menu
+        // ------------------------------------------------------------------ help
 
-        private void SetupGuide_Click(object sender, RoutedEventArgs e) => ShowSetup();
-
-        private async void Report_Click(object sender, RoutedEventArgs e)
+        internal async void ReportProblem()
         {
             TextBlock text = new TextBlock
             {

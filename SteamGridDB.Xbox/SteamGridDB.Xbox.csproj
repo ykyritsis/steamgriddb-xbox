@@ -122,6 +122,16 @@
       <DependentUpon>LinkCard.xaml</DependentUpon>
     </Compile>
     <Compile Include="Services\StreamLink.cs" />
+    <Compile Include="Services\PadsLink.cs" />
+    <Compile Include="HubPage.Tabs.cs">
+      <DependentUpon>HubPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="PadsPage.xaml.cs">
+      <DependentUpon>PadsPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="SettingsPage.xaml.cs">
+      <DependentUpon>SettingsPage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="TasksPage.xaml.cs">
       <DependentUpon>TasksPage.xaml</DependentUpon>
     </Compile>
@@ -310,6 +320,14 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="LinkCard.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="PadsPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="SettingsPage.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

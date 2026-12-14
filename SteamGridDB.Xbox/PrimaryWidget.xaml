@@ -109,13 +109,6 @@
                         <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="15" Glyph="&#xE72C;" />
                     </Button>
                     <Button
-                        AutomationProperties.Name="Settings"
-                        Click="SettingsButton_Click"
-                        Style="{StaticResource IconButton}"
-                        ToolTipService.ToolTip="Settings">
-                        <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="15" Glyph="&#xE713;" />
-                    </Button>
-                    <Button
                         AutomationProperties.Name="More"
                         Style="{StaticResource IconButton}"
                         ToolTipService.ToolTip="More">

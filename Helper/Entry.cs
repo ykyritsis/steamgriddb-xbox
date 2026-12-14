@@ -11,6 +11,7 @@ namespace LibraryManager
     ///   gamebar  closes Game Bar, which starts again by itself when it is next opened, then exits;
     ///   tasks    the Task Manager tab: reads processes and hardware load while the tab is on screen;
     ///   stream   the Streaming tab: Moonlight, the PC and its games, while the tab is on screen;
+    ///   pads     the Controllers tab: which controllers are connected, while the tab is on screen;
     ///   play     what a streamed game's cover starts, from a copy outside the package (see Stream\Places.cs).
     /// </summary>
     internal static class Entry
@@ -24,6 +25,7 @@ namespace LibraryManager
             Func<string, bool> has = job => args.Any(a => a.Equals(job, StringComparison.OrdinalIgnoreCase));
             if (has("opti")) return OptiHelper.Companion.Program.Start(args.Where(a => !a.Equals("opti", StringComparison.OrdinalIgnoreCase)).ToArray());
             if (has("gamebar")) return RestartGameBar();
+            if (has("pads")) return Pads.Program.Start(args);
             if (has("stream")) return Stream.Program.Start(args);
             if (has("tasks")) return TaskWidget.Agent.Program.Start(args);
             return XboxLibraryHelper.Start(args.Where(a => !a.Equals("library", StringComparison.OrdinalIgnoreCase)).ToArray());

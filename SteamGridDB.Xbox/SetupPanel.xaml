@@ -13,7 +13,7 @@
         <ScrollViewer HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel Padding="18,18,18,10" Spacing="8" XYFocusKeyboardNavigation="Enabled">
                 <TextBlock FontSize="20" FontWeight="SemiBold" Text="Set up in three steps" />
-                <TextBlock Margin="0,0,0,6" Style="{StaticResource Head}" Text="You can open this guide again from the ? at the top." TextWrapping="Wrap" />
+                <TextBlock Margin="0,0,0,6" Style="{StaticResource Head}" Text="You can open this guide again from Settings at the top." TextWrapping="Wrap" />
 
                 <Grid Padding="14,12" Background="{StaticResource Row}" ColumnSpacing="14" CornerRadius="8">
                     <Grid.ColumnDefinitions>

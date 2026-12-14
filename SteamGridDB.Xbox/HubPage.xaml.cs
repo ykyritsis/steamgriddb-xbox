@@ -26,21 +26,24 @@ namespace SteamGridDB.Xbox
     }
 
     /// <summary>
-    /// The widget's frame: Library, Streaming, OptiHelper and Task Manager. A page is created when its tab is first opened and then
+    /// The widget's frame: Library, Streaming, Controllers, OptiHelper, Task Manager and Settings. A page is created when its tab is first opened and then
     /// kept, so switching is instant and nothing runs for a tab that is never used.
     /// </summary>
     public sealed partial class HubPage : Page
     {
         private sealed class HubTab
         {
+            public string Key, Name;
+            public bool IsVisible = true;
             public Button Button;
+            public TextBlock Label;
             public FontIcon Glyph;
             public Frame Frame;
             public Type Page;
         }
 
-        private readonly HubTab[] tabs;
-        private readonly HubTab streamTab, optiTab;
+        private HubTab[] tabs;
+        private readonly HubTab streamTab, optiTab, settingsTab;
         private HubTab current;
         private XboxGameBarWidget widget;
 
@@ -49,11 +52,14 @@ namespace SteamGridDB.Xbox
             InitializeComponent();
             tabs = new[]
             {
-                new HubTab { Button = LibraryTab, Glyph = LibraryGlyph, Frame = LibraryFrame, Page = typeof(PrimaryWidget) },
-                (streamTab = new HubTab { Button = StreamTab, Glyph = StreamGlyph, Frame = StreamFrame, Page = typeof(StreamPage) }),
-                (optiTab = new HubTab { Button = OptiTab, Glyph = OptiGlyph, Frame = OptiFrame, Page = typeof(OptiPage) }),
-                new HubTab { Button = TasksTab, Glyph = TasksGlyph, Frame = TasksFrame, Page = typeof(TasksPage) }
+                new HubTab { Key = "library", Name = "Library", Label = LibraryLabel, Button = LibraryTab, Glyph = LibraryGlyph, Frame = LibraryFrame, Page = typeof(PrimaryWidget) },
+                (streamTab = new HubTab { Key = "stream", Name = "Streaming", Label = StreamLabel, Button = StreamTab, Glyph = StreamGlyph, Frame = StreamFrame, Page = typeof(StreamPage) }),
+                new HubTab { Key = "pads", Name = "Controllers", Label = PadsLabel, Button = PadsTab, Glyph = PadsGlyph, Frame = PadsFrame, Page = typeof(PadsPage) },
+                (optiTab = new HubTab { Key = "opti", Name = "OptiHelper", Label = OptiLabel, Button = OptiTab, Glyph = OptiGlyph, Frame = OptiFrame, Page = typeof(OptiPage) }),
+                new HubTab { Key = "tasks", Name = "Task Manager", Label = TasksLabel, Button = TasksTab, Glyph = TasksGlyph, Frame = TasksFrame, Page = typeof(TasksPage) },
+                (settingsTab = new HubTab { Key = "settings", Name = "Settings", Button = SettingsTab, Glyph = SettingsGlyph, Frame = SettingsFrame, Page = typeof(SettingsPage) })
             };
+            LoadTabs();
             KeyDown += HubPage_KeyDown;
             PreviewKeyDown += (s, e) => NoteControllerUse(e.Key);
         }
@@ -144,7 +150,8 @@ namespace SteamGridDB.Xbox
             }
 
             e.Handled = true;
-            HubTab next = tabs[(Array.IndexOf(tabs, current) + step + tabs.Length) % tabs.Length];
+            HubTab[] shown = VisibleTabs;
+            HubTab next = shown[(Array.IndexOf(shown, current) + step + shown.Length) % shown.Length];
             tabPicked = true;
             Open(next);
             next.Button.Focus(FocusState.Keyboard);

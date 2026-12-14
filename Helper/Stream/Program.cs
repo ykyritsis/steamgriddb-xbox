@@ -63,14 +63,14 @@ namespace LibraryManager.Stream
             return 0;
         }
 
-        private static string PackageFolder()
+        internal static string PackageFolder(string job = "Streaming")
         {
             var n = 0;
             Native.GetCurrentPackageFamilyName(ref n, null);
             if (n == 0) return null;
             var sb = new StringBuilder(n);
             if (Native.GetCurrentPackageFamilyName(ref n, sb) != 0) return null;
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", sb.ToString(), "LocalState", "Streaming");
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", sb.ToString(), "LocalState", job);
         }
 
         // ------------------------------------------------------------------ requests and state

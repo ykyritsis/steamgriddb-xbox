@@ -1,0 +1,55 @@
+<Page
+    x:Class="SteamGridDB.Xbox.PadsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    RequestedTheme="Dark">
+
+    <Grid Padding="14,10,14,0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!--  The four places games know: the card every tab opens with  -->
+        <Grid x:Name="Players" Height="96" Padding="8,0" Background="{StaticResource Card}" ColumnSpacing="6" CornerRadius="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition />
+                <ColumnDefinition />
+                <ColumnDefinition />
+            </Grid.ColumnDefinitions>
+        </Grid>
+
+        <Grid Grid.Row="1" Margin="0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Style="{StaticResource Title}" Text="Connected" />
+            <TextBlock x:Name="CountText" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" Style="{StaticResource Head}" />
+            <Button x:Name="PairButton" Grid.Column="2" AutomationProperties.Name="Pair a controller" Click="PairButton_Click" Style="{StaticResource SecondaryButton}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="13" Glyph="&#xE702;" />
+                    <TextBlock Text="Pair" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <ScrollViewer Grid.Row="2" Margin="0,0,-14,0" Padding="0,0,14,0" HorizontalScrollMode="Disabled" IsTabStop="False" VerticalScrollBarVisibility="Auto">
+            <StackPanel Padding="0,0,0,10">
+                <StackPanel x:Name="PadRows" Spacing="6" />
+                <StackPanel x:Name="Nothing" Margin="0,34,0,0" HorizontalAlignment="Center" Spacing="6" Visibility="Collapsed">
+                    <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="30" Foreground="{StaticResource Outline}" Glyph="&#xE7FC;" />
+                    <TextBlock x:Name="NothingText" HorizontalAlignment="Center" Style="{StaticResource Head}" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border x:Name="NoteBar" Grid.Row="3" Margin="0,6,0,10" Padding="12,10" Background="{StaticResource Card}" CornerRadius="8" Visibility="Collapsed">
+            <TextBlock x:Name="NoteText" AutomationProperties.LiveSetting="Polite" FontSize="13" TextWrapping="Wrap" />
+        </Border>
+    </Grid>
+</Page>
