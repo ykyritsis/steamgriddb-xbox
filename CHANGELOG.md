@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.5
 
 **New**
 - **Controllers tab:** which controllers are connected (Xbox, PlayStation, Nintendo, 8BitDo, GameSir and more, with a real photo of it, or one you choose yourself), how, how full their battery is and which player they are. Vibrate one to see which it is, and change the player order without reconnecting. Games use the new order the next time they start.
