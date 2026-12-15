@@ -8,6 +8,7 @@
 - Works with the Xbox app that was rewritten in Rust (preview 2702): it is restarted after a change to the library, so new games and covers show up.
 
 **Fixed**
+- A stream you left shows as paused on the Streaming tab, with a Vibeshine PC too.
 - Turning the stats on or off during a stream gave an error.
 - On a PC that runs two streaming programs, the tab could jump from one to the other in the middle of things and leave the first one holding the PC's screen. Both are listed now, and it stays with the one you use.
 
