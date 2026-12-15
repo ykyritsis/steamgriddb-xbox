@@ -100,13 +100,15 @@ namespace LibraryManager.Stream
                 for (; ; )
                 {
                     var clock = Stopwatch.StartNew();
+                    var started = DateTime.UtcNow;
                     Log.Write("stream " + name + Places.Load().Quality.Arguments());
                     using (var p = Process.Start(new ProcessStartInfo(exe, "stream " + host.Id + " \"" + name + "\"" + Places.Load().Quality.Arguments()) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) }))
                     {
-                        Task.Run(() => { for (var i = 0; i < 100; i++) { Thread.Sleep(200); if (Moonlight.StreamWindow() != IntPtr.Zero) { Thread.Sleep(300); Moonlight.BringForward(); return; } } });
+                        Task.Run(() => { for (var i = 0; i < 100; i++) { Thread.Sleep(200); if (Moonlight.StreamWindow() != IntPtr.Zero) { Places.Open = new Session { Name = name, Host = host.Id, Since = Json.Now() }; Thread.Sleep(300); Moonlight.BringForward(); return; } } });
                         p.WaitForExit();
                         Log.Write("over after " + (int)clock.Elapsed.TotalSeconds + " s, code " + p.ExitCode);
                     }
+                    if (Moonlight.EndedByPc(started)) Places.Open = null;
                     // The widget closes the stream to apply other settings, and asks for it back with this file
                     if (!File.Exists(Places.AgainFile)) return 0;
                     File.Delete(Places.AgainFile);

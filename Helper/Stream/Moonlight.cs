@@ -349,7 +349,7 @@ namespace LibraryManager.Stream
             try
             {
                 var log = new DirectoryInfo(Path.GetTempPath()).GetFiles("Moonlight-*.log").OrderByDescending(f => f.CreationTimeUtc).FirstOrDefault();
-                if (log == null || since != default(DateTime) && log.CreationTimeUtc < since.AddSeconds(-1)) return 0;
+                if (log == null || since != default(DateTime) && log.CreationTimeUtc < since) return 0;
                 using (var reader = new StreamReader(new FileStream(log.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)))
                 {
                     var n = 0;
@@ -359,6 +359,9 @@ namespace LibraryManager.Stream
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return 0; }
         }
+
+        /// <summary>Whether the PC closed the stream since then because what it streamed is over, rather than this side leaving it open.</summary>
+        public static bool EndedByPc(DateTime since) { return Logged("termination reason: 0x80030023", since) > 0; }
 
         private static bool Shortcut(string logged, params int[] keys)
         {

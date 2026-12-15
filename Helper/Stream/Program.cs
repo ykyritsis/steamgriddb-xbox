@@ -161,6 +161,7 @@ namespace LibraryManager.Stream
         private static void Act(string what, Func<string> work)
         {
             Moonlight.StopListing();
+            for (var i = 0; i < 40 && _busy == "stats"; i++) Thread.Sleep(50);   // over in a second, and the buttons stay usable meanwhile
             lock (Gate) { if (_busy != null) return; _busy = what; }
             Task.Run(() =>
             {
@@ -190,10 +191,18 @@ namespace LibraryManager.Stream
                     var other = _hosts.FirstOrDefault(h => h.Current != 0 && SamePc(h, host));
                     if (other != null) running = new Session { Id = other.Current, Name = Moonlight.NameOf(other.Id, other.Current), Host = other.Id };
                 }
+                if (running == null)
+                {
+                    running = Places.Open;
+                    if (running != null && !_hosts.Any(h => h.Id == running.Host)) running = null;
+                    if (running != null) { var g = games.FirstOrDefault(x => x.Name == running.Name); if (g != null) running.Id = g.Id; }
+                }
                 if (window)
                 {
                     var own = Places.ReadSession();
                     stream = own ?? new Session { Id = running == null ? 0 : running.Id, Name = running == null ? null : running.Name, Since = new DateTimeOffset(_streamSeen).ToUnixTimeMilliseconds() };
+                    // Started in Moonlight itself: from here it can still be ended, also after a disconnect
+                    if (own == null && running == null && host != null && _busy == null) Places.Open = new Session { Host = host.Id, Since = Json.Now() };
                     if (stream.Id == 0) { var g = games.FirstOrDefault(x => x.Name == stream.Name); if (g != null) stream.Id = g.Id; }
                 }
                 return new State
@@ -373,7 +382,7 @@ namespace LibraryManager.Stream
         /// </summary>
         private static string End(Host chosen)
         {
-            var own = Places.ReadSession();
+            Session own = Places.ReadSession(), open = Places.Open;
             string name = own == null ? null : own.Name;
             if (name != null && !Moonlight.IsTool(name) && Moonlight.StreamWindow() != IntPtr.Zero)
             {
@@ -385,15 +394,17 @@ namespace LibraryManager.Stream
 
             // Another streaming program on the same PC can hold the screen too
             Host[] hosts;
-            lock (Gate) hosts = _hosts.Where(h => h.Paired && (h.Id == chosen.Id || own != null && h.Id == own.Host || h.Current != 0 && SamePc(h, chosen))).ToArray();
+            lock (Gate) hosts = _hosts.Where(h => h.Paired && (h.Id == (own ?? open ?? new Session { Host = chosen.Id }).Host || h.Current != 0 && SamePc(h, chosen))).ToArray();
             string error = null;
             foreach (var h in hosts)
             {
-                if (Pc.Ask(h, 3000) && h.Current == 0) continue;   // it closed along with the game
-                error = Moonlight.Quit(_client.Path, h.Id) ?? error;
+                // Always, whatever the PC says about itself: only Moonlight gets a true answer, and it checks that nothing is open any more
+                var problem = Moonlight.Quit(_client.Path, h.Id);
+                Log.Write("end on " + h.Name + ":" + h.Port + ": " + (problem ?? "confirmed"));
+                error = problem ?? error;
                 Pc.Ask(h, 3000);
-                Log.Write("ended on " + h.Name + ":" + h.Port + ", still open: " + h.Current);
             }
+            if (error == null) Places.Open = null;
             return error ?? "Stream ended on " + chosen.Name;
         }
 

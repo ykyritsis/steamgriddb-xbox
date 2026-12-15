@@ -20,6 +20,26 @@ namespace LibraryManager.Stream
         public static string SessionFile { get { return Path.Combine(Root, "session.json"); } }      // exists only while a stream we started is open
         public static string AgainFile { get { return Path.Combine(Root, "again"); } }               // asks the player to connect once more
 
+        private static string OpenFile { get { return Path.Combine(Root, "open.json"); } }           // what was left open on a PC
+
+        /// <summary>
+        /// What is open on a PC, from its start until it is ended. Vibeshine only tells devices that sign in, which is Moonlight's
+        /// business, so it cannot simply be asked: to anyone else it says that nothing is open.
+        /// </summary>
+        public static Session Open
+        {
+            get
+            {
+                var s = Json.Load<Session>(OpenFile);
+                return s == null || s.Host == null || Json.Now() - s.Since > TimeSpan.FromHours(12).TotalMilliseconds ? null : s;
+            }
+            set
+            {
+                try { if (value == null) File.Delete(OpenFile); else Json.Save(OpenFile, value); }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Log.Write("open.json: " + ex.Message); }
+            }
+        }
+
         /// <summary>Puts the current version of the player in place. Left alone while a stream is using the old one.</summary>
         public static void InstallPlayer()
         {

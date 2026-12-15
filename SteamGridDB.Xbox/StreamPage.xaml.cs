@@ -409,7 +409,7 @@ namespace SteamGridDB.Xbox
                 : busy == "stats" ? "Streaming from " + TopCard.RightName.Text
                 : streaming && changed ? "Reconnect to use the new quality"
                 : streaming ? "Streaming from " + TopCard.RightName.Text + Minutes(Json.Num(stream, "since"))
-                : "Disconnected. Still open on " + TopCard.RightName.Text;
+                : "Paused  \u2022  still open on " + TopCard.RightName.Text;
             ResumeButton.Visibility = !streaming && idle && name != null ? Visibility.Visible : Visibility.Collapsed;
             DisconnectButton.Visibility = streaming && idle ? Visibility.Visible : Visibility.Collapsed;
             ApplyButton.Visibility = streaming && idle && changed ? Visibility.Visible : Visibility.Collapsed;

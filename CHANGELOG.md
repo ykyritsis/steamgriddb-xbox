@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.5.1
+## 2.5.2
 
 **Changed**
 - **End stream** now really ends it: the game closes and the PC takes its own screen back. Before, it only closed the window here, and the PC stayed waiting with its screen off.
