@@ -70,10 +70,10 @@
                     <TextBlock x:Name="NowState" Foreground="{StaticResource Soft}" Style="{StaticResource Small}" AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
                 <StackPanel Margin="0,5,0,0" Orientation="Horizontal">
-                    <Button x:Name="ResumeButton" Height="34" Margin="0,0,8,0" Click="Resume_Click" Content="Resume" Style="{StaticResource GreenButton}" />
+                    <Button x:Name="ResumeButton" Height="34" Margin="0,0,8,0" Click="Resume_Click" Content="Reconnect" Style="{StaticResource GreenButton}" />
                     <Button x:Name="ApplyButton" Height="34" Margin="0,0,8,0" Click="Apply_Click" Content="Reconnect" Style="{StaticResource GreenButton}" Visibility="Collapsed" />
-                    <Button x:Name="EndButton" Height="34" Margin="0,0,8,0" Click="End_Click" Content="End stream" Style="{StaticResource SecondaryButton}" />
-                    <Button x:Name="QuitButton" Height="34" Click="Quit_Click" Content="Quit game" Background="{StaticResource Danger}" Style="{StaticResource SecondaryButton}" />
+                    <Button x:Name="DisconnectButton" Height="34" Margin="0,0,8,0" Click="Disconnect_Click" Content="Disconnect" Style="{StaticResource SecondaryButton}" />
+                    <Button x:Name="EndButton" Height="34" Click="End_Click" Content="End stream" Background="{StaticResource Danger}" Style="{StaticResource SecondaryButton}" />
                 </StackPanel>
             </StackPanel>
         </Grid>

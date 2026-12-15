@@ -20,7 +20,7 @@ namespace LibraryManager.Stream
             // The address that worked last time is nearly always right; the rest only when it is not, all at once
             var last = h.Address != null && h.Addresses.Contains(h.Address) ? h.Address : null;
             h.Online = last != null && Try(h, last, timeout) || h.Addresses.Where(a => a != last).Select(a => Task.Run(() => Try(h, a, timeout))).ToArray().Count(t => t.Result) > 0;
-            if (!h.Online) h.Current = 0;
+            if (!h.Online) h.Current = 0; else h.Seen = DateTime.UtcNow;
             h.Asked = true;
             return h.Online;
         }

@@ -26,7 +26,7 @@ namespace LibraryManager.Opti
             "ApplicationFrameHost", "ShellExperienceHost", "StartMenuExperienceHost", "SearchHost", "SearchApp", "TextInputHost",
             "LockApp", "dwm", "Taskmgr", "SystemSettings", "WindowsTerminal", "OpenConsole", "conhost", "cmd", "powershell", "pwsh",
             "steam", "steamwebhelper", "EpicGamesLauncher", "EADesktop", "Battle.net", "upc", "UbisoftConnect", "GalaxyClient",
-            "XboxPcApp", "XboxPcAppCE", "XboxPcAppFT", "XboxApp", "ArmouryCrate", "ArmouryCrateSE", "ArmouryCrate.UserSessionHelper",
+            "XboxPcApp", "XboxPcAppCE", "XboxPcAppFT", "XboxPcAppFeO", "XboxApp", "ArmouryCrate", "ArmouryCrateSE", "ArmouryCrate.UserSessionHelper",
             "WinPlusNext", "WinPlus", "LosslessScaling", "RTSS", "MSIAfterburner", "Discord", "msedge", "chrome", "firefox",
             "claude", "brave", "opera", "vivaldi", "Spotify", "ChatGPT", "slack", "ms-teams", "WhatsApp", "Photos", "recomplauncher",
             "Code", "devenv", "notepad", "CommandCenter", "HandheldCompanion", "PlayniteFullscreenApp", "PlayniteDesktopApp", "rundll32"

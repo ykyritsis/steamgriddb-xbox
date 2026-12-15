@@ -25,6 +25,7 @@ namespace LibraryManager.Stream
         private static Settings _settings;
         private static List<Host> _hosts = new List<Host>();
         private static GameList _games = new GameList();
+        private static string _auto;                             // the PC picked while the player has not chosen one
         private static string _gamesOf;                           // the PC the list belongs to
         private static bool _listing, _listWanted;
         private static DateTime _listTried = DateTime.MinValue, _wakeUntil = DateTime.MinValue, _streamSeen = DateTime.MinValue;
@@ -114,24 +115,29 @@ namespace LibraryManager.Stream
                     _listWanted = true;
                     break;
                 case "set":
+                    var stats = Stats();
                     Set(r.Key, r.Value ?? "");
                     Places.Save(_settings);
-                    if (r.Key == "stats" && Moonlight.StreamWindow() != IntPtr.Zero) Act("stats", () => Moonlight.ToggleStats() ? null : "The stats change when the stream starts again");
+                    if (r.Key == "stats" && Stats() != stats && Moonlight.StreamWindow() != IntPtr.Zero) Act("stats", () => Moonlight.ToggleStats() ? null : "The stats change when the stream starts again");
                     break;
                 case "play":
+                    // What is still open can belong to another streaming program on the same PC
+                    lock (Gate) host = _hosts.FirstOrDefault(h => h.Paired && h.Id == r.Value) ?? host;
                     if (host != null) Act("starting", () => Play(host, r.Key));
                     break;
-                case "end":
-                    Act("ending", () => Moonlight.End() ? "Stream ended. The game is still open on the PC" : "The stream did not close. Try Ctrl+Alt+Shift+Q");
+                case "disconnect":
+                    Act("disconnecting", () => Moonlight.End() ? "Disconnected. Everything stays open on the PC" : "The stream did not close. Try Ctrl+Alt+Shift+Q");
                     break;
-                case "quit":
-                    if (host != null) Act("quitting", () => Quit(host));
+                case "end":
+                    if (host != null) Act("ending", () => End(host));
                     break;
                 case "again":
                     if (host != null) Act("reconnecting", () => Again(host));
                     break;
             }
         }
+
+        private static string Stats() { return _settings.Quality.Stats ?? Moonlight.Own().Stats; }
 
         private static void Set(string key, string value)
         {
@@ -177,7 +183,12 @@ namespace LibraryManager.Stream
                 if (host != null && host.Current != 0)
                 {
                     var g = games.FirstOrDefault(x => x.Id == host.Current);
-                    running = new Session { Id = host.Current, Name = g == null ? null : g.Name, Host = host.Id };
+                    running = new Session { Id = host.Current, Name = g == null ? Moonlight.NameOf(host.Id, host.Current) : g.Name, Host = host.Id };
+                }
+                else if (host != null)
+                {
+                    var other = _hosts.FirstOrDefault(h => h.Current != 0 && SamePc(h, host));
+                    if (other != null) running = new Session { Id = other.Current, Name = Moonlight.NameOf(other.Id, other.Current), Host = other.Id };
                 }
                 if (window)
                 {
@@ -222,7 +233,7 @@ namespace LibraryManager.Stream
                 foreach (var h in now)
                 {
                     var before = _hosts.FirstOrDefault(x => x.Id == h.Id);
-                    if (before != null) { h.Address = before.Address; h.Online = before.Online; h.Asked = before.Asked; h.Kind = before.Kind; h.Ms = before.Ms; h.Current = before.Current; if (before.Online) h.Name = before.Name; }
+                    if (before != null) { h.Address = before.Address; h.Online = before.Online; h.Asked = before.Asked; h.Kind = before.Kind; h.Ms = before.Ms; h.Current = before.Current; h.Seen = before.Seen; if (before.Online) h.Name = before.Name; }
                     string mac;
                     if (_settings.Macs.TryGetValue(h.Id, out mac)) h.Mac = Pc.Parse(mac) ?? h.Mac;
                     h.CanWake = h.Mac != null;
@@ -233,14 +244,21 @@ namespace LibraryManager.Stream
         }
 
         /// <summary>
-        /// The PCs to choose from. Reinstalling Sunshine gives a PC a new identity and Moonlight keeps the old one under
-        /// the same name, so of every name only the one that answers is shown, or else the newest.
+        /// The PCs to choose from. Reinstalling Sunshine gives a PC a new identity and Moonlight keeps the old one under the
+        /// same name, so of every name only those that answer are shown, or else the newest. One PC can also run two streaming
+        /// programs at once: both answer and both are real. A PC that misses an answer for a moment keeps its place, because
+        /// changing over to the other program in the middle of a stream leaves the first one holding the PC's screen.
         /// </summary>
         private static List<Host> Shown()
         {
             return _hosts.Where(h => h.Paired).GroupBy(h => h.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(g => g.OrderByDescending(h => h.Online).ThenByDescending(h => h.Order).First()).OrderBy(h => h.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+                .SelectMany(g => g.Any(Here) ? g.Where(Here) : g.OrderByDescending(h => h.Seen).ThenByDescending(h => h.Order).Take(1))
+                .OrderBy(h => h.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(h => h.Port != 47989).ThenByDescending(h => h.Order).ToList();
         }
+
+        private static bool Here(Host h) { return h.Online || DateTime.UtcNow - h.Seen < TimeSpan.FromSeconds(60); }
+
+        private static bool SamePc(Host a, Host b) { return a.Paired && a.Id != b.Id && a.Online && string.Equals(a.Name, b.Name, StringComparison.OrdinalIgnoreCase); }
 
         private static Host Chosen()
         {
@@ -248,7 +266,10 @@ namespace LibraryManager.Stream
             {
                 var shown = Shown();
                 var saved = _hosts.FirstOrDefault(h => h.Id == _settings.Host);
-                return (saved == null ? null : shown.FirstOrDefault(h => string.Equals(h.Name, saved.Name, StringComparison.OrdinalIgnoreCase))) ?? shown.FirstOrDefault(h => h.Online) ?? shown.FirstOrDefault();
+                var chosen = shown.FirstOrDefault(h => h.Id == _settings.Host) ?? (saved == null ? null : shown.FirstOrDefault(h => string.Equals(h.Name, saved.Name, StringComparison.OrdinalIgnoreCase)))
+                    ?? shown.FirstOrDefault(h => h.Id == _auto && Here(h)) ?? shown.FirstOrDefault(h => h.Online);
+                if (chosen != null) _auto = chosen.Id;
+                return chosen ?? shown.FirstOrDefault();
             }
         }
 
@@ -346,19 +367,34 @@ namespace LibraryManager.Stream
             return "The stream did not start";
         }
 
-        private static string Quit(Host h)
+        /// <summary>
+        /// Ends it for good: closes the game, then tells the PC to close what it streamed, which is when it takes its own screen
+        /// back. Only closing Moonlight's window leaves the PC waiting with its screen off, ready to connect again.
+        /// </summary>
+        private static string End(Host chosen)
         {
-            var name = Places.ReadSession();
-            string game = name == null ? null : name.Name;
-            if (game != null && !Moonlight.IsTool(game) && Moonlight.StreamWindow() != IntPtr.Zero)
+            var own = Places.ReadSession();
+            string name = own == null ? null : own.Name;
+            if (name != null && !Moonlight.IsTool(name) && Moonlight.StreamWindow() != IntPtr.Zero)
             {
                 var pressed = Moonlight.CloseGame();
                 Log.Write("close game: " + (pressed ? "Alt+F4 sent" : "shortcut not taken"));
                 if (pressed) for (var i = 0; i < 25 && Moonlight.StreamWindow() != IntPtr.Zero; i++) Thread.Sleep(200);   // time to save and close
             }
-            if (!Moonlight.End()) return "The stream did not close, so the game was left open";
-            var error = Moonlight.Quit(_client.Path, h.Id);
-            return error ?? (name == null || name.Name == null ? "Game closed on " + h.Name : name.Name + " closed on " + h.Name);
+            if (!Moonlight.End()) return "The stream did not close. Try again";
+
+            // Another streaming program on the same PC can hold the screen too
+            Host[] hosts;
+            lock (Gate) hosts = _hosts.Where(h => h.Paired && (h.Id == chosen.Id || own != null && h.Id == own.Host || h.Current != 0 && SamePc(h, chosen))).ToArray();
+            string error = null;
+            foreach (var h in hosts)
+            {
+                if (Pc.Ask(h, 3000) && h.Current == 0) continue;   // it closed along with the game
+                error = Moonlight.Quit(_client.Path, h.Id) ?? error;
+                Pc.Ask(h, 3000);
+                Log.Write("ended on " + h.Name + ":" + h.Port + ", still open: " + h.Current);
+            }
+            return error ?? "Stream ended on " + chosen.Name;
         }
 
         /// <summary>Connects again so new quality settings take effect. The game stays open meanwhile.</summary>

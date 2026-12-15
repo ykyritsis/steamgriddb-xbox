@@ -26,11 +26,21 @@ internal static class XboxLibraryHelper
     private const string XboxPackagePathMarker = "Microsoft.GamingApp_";
     private const string XboxAppUserModelId = "Microsoft.GamingApp_8wekyb3d8bbwe!Microsoft.Xbox.App";
 
-    // The app itself (new and legacy executables): if one is running, the Xbox app is "open"
-    private static readonly string[] AppProcessNames = { "XboxPcAppCE", "XboxPcApp" };
+    // The Xbox app's own process has had a new name with every rewrite: XboxPcApp, XboxPcAppCE, and XboxPcAppFeO for the one
+    // in Rust (2702, with XboxPcAppCE only starting it). So every name that begins like it counts, except its two background servers.
+    private static readonly string[] Servers = { "XboxPcAppFT", "XboxPcAppAdminServer" };
 
-    // Everything that has to be restarted for a library change to stick. XboxPcAppFT is restarted by Windows on demand.
-    private static readonly string[] RestartProcessNames = { "XboxPcAppCE", "XboxPcApp", "XboxPcAppFT", "crashpad_handler" };
+    /// <summary>The app itself: if one is running, the Xbox app is "open".</summary>
+    private static bool IsApp(string name)
+    {
+        return name.StartsWith("XboxPcApp", StringComparison.OrdinalIgnoreCase) && Array.FindIndex(Servers, s => s.Equals(name, StringComparison.OrdinalIgnoreCase)) < 0;
+    }
+
+    /// <summary>Everything that has to be restarted for a library change to stick. XboxPcAppFT is restarted by Windows on demand.</summary>
+    private static bool MustRestart(string name)
+    {
+        return IsApp(name) || name.Equals("XboxPcAppFT", StringComparison.OrdinalIgnoreCase) || name.Equals("crashpad_handler", StringComparison.OrdinalIgnoreCase);
+    }
 
     internal static int Start(string[] args)
     {
@@ -64,13 +74,13 @@ internal static class XboxLibraryHelper
                 return 3;
             }
 
-            bool wasOpen = IsRunning(AppProcessNames);
+            bool wasOpen = IsRunning(IsApp);
 
             // In Xbox full screen experience Windows reopens the Xbox app within a second of it closing, so it can
             // come back between the stop and the copy and load the old library: check and repeat if it did.
             for (int attempt = 0; attempt < 4; attempt++)
             {
-                StopProcesses(RestartProcessNames);
+                StopProcesses(MustRestart);
 
                 foreach (KeyValuePair<string, string> item in pending)
                 {
@@ -80,7 +90,7 @@ internal static class XboxLibraryHelper
 
                 Thread.Sleep(400);
 
-                if (!IsRunning(AppProcessNames))
+                if (!IsRunning(IsApp))
                 {
                     break;
                 }
@@ -88,7 +98,7 @@ internal static class XboxLibraryHelper
                 wasOpen = true;
             }
 
-            bool reopened = IsRunning(AppProcessNames);
+            bool reopened = IsRunning(IsApp);
 
             if (wasOpen && !reopened)
             {
@@ -129,23 +139,20 @@ internal static class XboxLibraryHelper
         File.WriteAllText(Path.Combine(workFolder, "result.txt"), text);
     }
 
-    private static bool IsRunning(string[] names)
+    private static bool IsRunning(Predicate<string> wanted)
     {
-        return FindProcesses(names).Count > 0;
+        return FindProcesses(wanted).Count > 0;
     }
 
-    private static List<Process> FindProcesses(string[] names)
+    private static List<Process> FindProcesses(Predicate<string> wanted)
     {
         var found = new List<Process>();
 
-        foreach (string name in names)
+        foreach (Process process in Process.GetProcesses())
         {
-            foreach (Process process in Process.GetProcessesByName(name))
+            if (wanted(process.ProcessName) && BelongsToXboxApp(process, process.ProcessName))
             {
-                if (BelongsToXboxApp(process, name))
-                {
-                    found.Add(process);
-                }
+                found.Add(process);
             }
         }
 
@@ -165,9 +172,9 @@ internal static class XboxLibraryHelper
         }
     }
 
-    private static void StopProcesses(string[] names)
+    private static void StopProcesses(Predicate<string> wanted)
     {
-        List<Process> processes = FindProcesses(names);
+        List<Process> processes = FindProcesses(wanted);
 
         foreach (Process process in processes)
         {

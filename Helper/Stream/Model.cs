@@ -19,7 +19,7 @@ namespace LibraryManager.Stream
         [DataMember(Name = "listError")] public string ListError;
         [DataMember(Name = "stream")] public Session Stream;      // on this device, now
         [DataMember(Name = "running")] public Session Running;    // open on the PC, streamed or not
-        [DataMember(Name = "busy")] public string Busy;           // starting, ending, quitting, reconnecting
+        [DataMember(Name = "busy")] public string Busy;           // starting, ending, disconnecting, reconnecting
         [DataMember(Name = "quality")] public Quality Quality;
         [DataMember(Name = "own")] public Quality Own;            // what Moonlight is set to itself
         [DataMember(Name = "screen")] public Quality Screen;      // this device's screen
@@ -52,10 +52,12 @@ namespace LibraryManager.Stream
 
         // Not for the widget
         public string[] Addresses = new string[0];
-        public int Port = 47989, Order;
+        [DataMember(Name = "port")] public int Port = 47989;
+        public int Order;
         public byte[] Mac;
         public long Current;
         public bool Asked;
+        public DateTime Seen;                                     // the last answer
     }
 
     [DataContract]

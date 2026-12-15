@@ -175,6 +175,8 @@ namespace LibraryManager.Stream
             return names;
         }
 
+        public static string NameOf(string host, long id) { string name; return Names(host).TryGetValue(id, out name) ? name : null; }
+
         /// <summary>Asks Moonlight for the PC's games. Takes a few seconds; nothing is shown on screen.</summary>
         public static List<Game> List(string exe, string host, string artFolder, out string error)
         {
@@ -315,7 +317,7 @@ namespace LibraryManager.Stream
             return found;
         }
 
-        /// <summary>Ends the stream the way closing its window does. The game stays open on the PC.</summary>
+        /// <summary>Disconnects, the way closing its window does. Everything stays open on the PC.</summary>
         public static bool End()
         {
             var w = StreamWindow();
@@ -347,7 +349,7 @@ namespace LibraryManager.Stream
             try
             {
                 var log = new DirectoryInfo(Path.GetTempPath()).GetFiles("Moonlight-*.log").OrderByDescending(f => f.CreationTimeUtc).FirstOrDefault();
-                if (log == null || log.CreationTimeUtc < since.AddSeconds(-1)) return 0;
+                if (log == null || since != default(DateTime) && log.CreationTimeUtc < since.AddSeconds(-1)) return 0;
                 using (var reader = new StreamReader(new FileStream(log.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)))
                 {
                     var n = 0;

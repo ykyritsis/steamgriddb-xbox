@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.5.1
+
+**Changed**
+- **End stream** now really ends it: the game closes and the PC takes its own screen back. Before, it only closed the window here, and the PC stayed waiting with its screen off.
+- **Disconnect** is new, for what End stream used to do: everything stays open on the PC while you change settings, and **Reconnect** goes back with the new ones. It replaces Quit game, which End stream now does.
+- Works with the Xbox app that was rewritten in Rust (preview 2702): it is restarted after a change to the library, so new games and covers show up.
+
+**Fixed**
+- Turning the stats on or off during a stream gave an error.
+- On a PC that runs two streaming programs, the tab could jump from one to the other in the middle of things and leave the first one holding the PC's screen. Both are listed now, and it stays with the one you use.
+
 ## 2.5
 
 **New**

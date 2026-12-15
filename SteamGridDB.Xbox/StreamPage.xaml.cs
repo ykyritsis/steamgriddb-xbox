@@ -162,7 +162,7 @@ namespace SteamGridDB.Xbox
                 }
             }
 
-            if (DateTime.UtcNow > sureUntil && QuitButton.Tag != null)
+            if (DateTime.UtcNow > sureUntil && EndButton.Tag != null)
             {
                 AskSure(false);
             }
@@ -351,7 +351,7 @@ namespace SteamGridDB.Xbox
                 bool online = Json.Bool(pc, "online");
                 var item = new ToggleMenuFlyoutItem
                 {
-                    Text = Json.Str(pc, "name") + (online ? "  •  " + Json.Str(pc, "kind") + "  •  " + Json.Str(pc, "address") + "  •  " + Math.Max(1, Json.Num(pc, "ms")) + " ms" : "  •  off or asleep"),
+                    Text = Json.Str(pc, "name") + (online ? "  •  " + Json.Str(pc, "kind") + "  •  " + Json.Str(pc, "address") + (pcs.Count(p => Json.Str(p, "name") == Json.Str(pc, "name")) > 1 ? ":" + Json.Num(pc, "port") : string.Empty) + "  •  " + Math.Max(1, Json.Num(pc, "ms")) + " ms" : "  •  off or asleep"),
                     IsChecked = id == host
                 };
 
@@ -404,18 +404,22 @@ namespace SteamGridDB.Xbox
             NowDot.Fill = Palette.Get(streaming ? "Accent" : "Amber");
             NowState.Text = busy == "starting" ? "Connecting to " + TopCard.RightName.Text
                 : busy == "reconnecting" ? "Reconnecting"
-                : busy == "ending" ? "Ending the stream"
+                : busy == "disconnecting" ? "Disconnecting"
+                : busy == "ending" ? "Ending on " + TopCard.RightName.Text + ". Can take a few minutes"
                 : busy == "stats" ? "Streaming from " + TopCard.RightName.Text
-                : busy == "quitting" ? "Closing the game on " + TopCard.RightName.Text + ". Can take a few minutes"
                 : streaming && changed ? "Reconnect to use the new quality"
                 : streaming ? "Streaming from " + TopCard.RightName.Text + Minutes(Json.Num(stream, "since"))
-                : "Still open on " + TopCard.RightName.Text;
+                : "Disconnected. Still open on " + TopCard.RightName.Text;
             ResumeButton.Visibility = !streaming && idle && name != null ? Visibility.Visible : Visibility.Collapsed;
-            EndButton.Visibility = streaming && idle ? Visibility.Visible : Visibility.Collapsed;
+            DisconnectButton.Visibility = streaming && idle ? Visibility.Visible : Visibility.Collapsed;
             ApplyButton.Visibility = streaming && idle && changed ? Visibility.Visible : Visibility.Collapsed;
-            QuitButton.Visibility = idle ? Visibility.Visible : Visibility.Collapsed;
+            EndButton.Visibility = idle ? Visibility.Visible : Visibility.Collapsed;
 
             StreamGame tile = tiles.FirstOrDefault(t => t.Name == name);
+
+            openIsTool = name == "Desktop" || tile?.IsTool == true;
+            openHost = Json.Str(now, "host");
+            changed &= streaming || !idle;   // connecting again uses the new quality anyway
 
             if (nowArtFor != (tile?.Id ?? 0))
             {
@@ -431,27 +435,23 @@ namespace SteamGridDB.Xbox
             return minutes < 1 ? string.Empty : minutes < 60 ? $"  •  {(int)minutes} min" : $"  •  {(int)minutes / 60} h {(int)minutes % 60} min";
         }
 
-        private string starting, openName;
+        private string starting, openName, openHost;
+        private bool openIsTool;
 
-        private void Play(string name)
+        private void Play(string name, string on = "")
         {
             starting = name;
-            HelperLink.Streaming.Send("play", name);
+            HelperLink.Streaming.Send("play", name, on);
         }
 
-        private void Resume_Click(object sender, RoutedEventArgs e) => Play(openName);
+        private void Resume_Click(object sender, RoutedEventArgs e) => Play(openName, openHost ?? string.Empty);
 
-        private void End_Click(object sender, RoutedEventArgs e) => HelperLink.Streaming.Send("end");
+        private void Disconnect_Click(object sender, RoutedEventArgs e) => HelperLink.Streaming.Send("disconnect");
 
-        private void Apply_Click(object sender, RoutedEventArgs e)
+        private void End_Click(object sender, RoutedEventArgs e)
         {
-            changed = false;
-            HelperLink.Streaming.Send("again");
-        }
-
-        private void Quit_Click(object sender, RoutedEventArgs e)
-        {
-            if (QuitButton.Tag == null)
+            // Nothing to lose on the desktop: what is open there stays open
+            if (EndButton.Tag == null && !openIsTool)
             {
                 AskSure(true);
 
@@ -459,19 +459,25 @@ namespace SteamGridDB.Xbox
             }
 
             AskSure(false);
-            HelperLink.Streaming.Send("quit");
+            HelperLink.Streaming.Send("end");
         }
 
-        /// <summary>Quitting can lose progress, so the button asks once more.</summary>
+        private void Apply_Click(object sender, RoutedEventArgs e)
+        {
+            changed = false;
+            HelperLink.Streaming.Send("again");
+        }
+
+        /// <summary>Ending closes the game, which can lose progress, so the button asks once more.</summary>
         private void AskSure(bool ask)
         {
-            if (ask == (QuitButton.Tag != null))
+            if (ask == (EndButton.Tag != null))
             {
                 return;
             }
 
-            QuitButton.Tag = ask ? "sure" : null;
-            QuitButton.Content = ask ? "Saved? Quit" : "Quit game";
+            EndButton.Tag = ask ? "sure" : null;
+            EndButton.Content = ask ? "Saved? End" : "End stream";
             sureUntil = DateTime.UtcNow.AddSeconds(5);
         }
 
@@ -921,7 +927,7 @@ namespace SteamGridDB.Xbox
                 HelperLink.Streaming.Send("refresh");
                 e.Handled = true;
             }
-            else if (e.Key == VirtualKey.GamepadB && QuitButton.Tag != null)
+            else if (e.Key == VirtualKey.GamepadB && EndButton.Tag != null)
             {
                 AskSure(false);
                 e.Handled = true;

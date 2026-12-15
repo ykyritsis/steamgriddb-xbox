@@ -65,7 +65,10 @@ namespace LibraryManager.Stream
         // Reinstalling Sunshine gives the PC a new identity; a cover made before that still finds it by its name
         private static Host[] Known(string id, string pc, Settings settings)
         {
-            var all = Moonlight.Hosts().Where(h => h.Paired && (h.Id == id || pc != null && string.Equals(h.Name, pc, StringComparison.OrdinalIgnoreCase))).ToArray();
+            // Another port is another streaming program on the same PC, not this one reinstalled
+            var hosts = Moonlight.Hosts();
+            var exact = hosts.FirstOrDefault(h => h.Id == id);
+            var all = hosts.Where(h => h.Paired && (h.Id == id || pc != null && string.Equals(h.Name, pc, StringComparison.OrdinalIgnoreCase) && (exact == null || h.Port == exact.Port))).ToArray();
             string mac;
             foreach (var h in all) if (settings.Macs.TryGetValue(h.Id, out mac)) h.Mac = Pc.Parse(mac) ?? h.Mac;
             return all;

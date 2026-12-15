@@ -52,7 +52,7 @@ Your gaming PC's games on your handheld, next to the ones installed on it.
 - **Nothing extra to install:** [Moonlight](https://moonlight-stream.org/) here, and [Sunshine](https://github.com/LizardByte/Sunshine), Vibeshine or Apollo on the PC, as you use them already.
 - **Add to the Xbox app:** streamed games get their cover with a small cloud on it. Press one and it plays. The PC's desktop can be added too, for games that aren't in the list.
 - **Clear status:** whether the PC is on, what is streaming and for how long. Wake a sleeping PC with one press.
-- **End the stream** and keep the game open on the PC, or **quit the game** there, without leaving full screen.
+- **Disconnect** to change settings and **reconnect** where you were, or **end the stream**: the game closes and the PC gets its screen back.
 - **Picture settings** in one row: resolution, frame rate, bitrate, HDR, VRR and the stats overlay. The bitrate can follow the other two by itself, by Moonlight's own rule.
 
 <br clear="right">
@@ -145,7 +145,7 @@ The full list, with the reasons, is in the [changelog](CHANGELOG.md).
 - The Xbox app may need **Refresh Xbox app** before it shows a new cover.
 - The built-in launcher tiles (Steam, Battle.net, EA app and so on) are part of the Xbox app and can't be changed.
 - The Xbox app's custom game list has no official documentation, so an update to the app could break adding games until this widget catches up.
-- Streaming needs a PC that is already paired in Moonlight. **Quit game** depends on the PC: while a game is still loading, Vibeshine has taken up to three minutes to close it, and it can lose track of slow starting games and leave them open.
+- Streaming needs a PC that is already paired in Moonlight. **End stream** depends on the PC: while a game is still loading, Vibeshine has taken up to three minutes to close it, and it can lose track of slow starting games and leave them open.
 - SteamGridDB results show the first 50 square covers and 50 icons. Demos need a manual search.
 - 3x and 4x XeSS frame generation need an Intel Arc GPU.
 
