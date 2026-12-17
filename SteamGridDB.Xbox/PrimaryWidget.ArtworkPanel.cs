@@ -281,13 +281,21 @@ namespace SteamGridDB.Xbox
 
         private void ShowFound(int gridCount, int iconCount, int storeCount, int appIconCount, bool searchedStores)
         {
+            string problem = AppSettings.SteamGridDbApiKey == null ? "No SteamGridDB key is saved - add one in Settings for many more covers"
+                : gridCount + iconCount == 0 ? SteamGridDbClient.Problem : null;
+
+            if (problem != null)
+            {
+                GridPanelStatus.Text = problem;
+
+                return;
+            }
+
             string appIconText = appIconCount > 0 ? $"{appIconCount} made from the app's icon, " : string.Empty;
 
             if (gridCount + iconCount + storeCount + appIconCount == 0)
             {
-                GridPanelStatus.Text = string.IsNullOrEmpty(AppSettings.SteamGridDbApiKey)
-                    ? "No artworks found for this game (add a SteamGridDB API key in Settings to search SteamGridDB)"
-                    : "No artworks found for this game";
+                GridPanelStatus.Text = "No artworks found for this game";
 
                 return;
             }

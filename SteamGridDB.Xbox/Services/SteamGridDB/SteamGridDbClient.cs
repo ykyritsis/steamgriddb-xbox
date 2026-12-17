@@ -385,6 +385,60 @@ namespace SteamGridDB.Xbox.Services.SteamGridDB
         }
 
         /// <summary>
+        /// Why SteamGridDB did not answer the last request, in words for the user, or null when it did. A game it does not
+        /// know is an answer. Without this, a refused key looks the same as a game without covers.
+        /// </summary>
+        public static string Problem { get; private set; }
+
+        private static readonly SemaphoreSlim logGate = new SemaphoreSlim(1);
+        private static string loggedProblem;
+
+        /// <param name="detail">For the log: the status or the kind of error. Never the key.</param>
+        private static async void Report(string problem, string detail)
+        {
+            Problem = problem;
+
+            if (loggedProblem == detail)
+            {
+                return;
+            }
+
+            loggedProblem = detail;
+            await logGate.WaitAsync();
+
+            try
+            {
+                var file = await Windows.Storage.ApplicationData.Current.LocalFolder.CreateFileAsync("steamgriddb-log.txt", Windows.Storage.CreationCollisionOption.OpenIfExists);
+
+                // Only changes are written, so this stays small
+                if ((await file.GetBasicPropertiesAsync()).Size > 20000)
+                {
+                    await Windows.Storage.FileIO.WriteTextAsync(file, string.Empty);
+                }
+
+                await Windows.Storage.FileIO.AppendTextAsync(file, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {detail}\r\n");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Could not write the SteamGridDB log: {ex.Message}");
+            }
+            finally
+            {
+                logGate.Release();
+            }
+        }
+
+        private static void ReportStatus(int status)
+        {
+            string problem = status == 401 || status == 403 ? "SteamGridDB does not accept your key - paste a new one in Settings"
+                : status == 429 ? "SteamGridDB is getting too many requests - try again in a few minutes"
+                : status >= 500 ? "SteamGridDB has a problem right now - try again later"
+                : null;
+
+            Report(problem, problem == null ? "ok" : $"refused: {status}");
+        }
+
+        /// <summary>
         /// Generic GET request helper.
         /// </summary>
         private async Task<T> GetAsync<T>(string url, CancellationToken cancellationToken) where T : class
@@ -407,6 +461,8 @@ namespace SteamGridDB.Xbox.Services.SteamGridDB
                         response = await httpClient.GetAsync(uri).AsTask(linkedCts.Token);
                     }
 
+                    ReportStatus((int)response.StatusCode);
+
                     if (response.IsSuccessStatusCode)
                     {
                         var content = await response.Content.ReadAsStringAsync().AsTask(linkedCts.Token);
@@ -427,12 +483,14 @@ namespace SteamGridDB.Xbox.Services.SteamGridDB
                 else
                 {
                     System.Diagnostics.Debug.WriteLine($"SteamGridDB API request timed out after {timeout.TotalSeconds} seconds");
+                    Report("SteamGridDB does not answer - try again later", "no answer in time");
                 }
                 throw;
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"SteamGridDB API exception: {ex.Message}");
+                Report("SteamGridDB cannot be reached - check your connection", $"failed: {ex.GetType().Name} 0x{ex.HResult:X8}");
             }
 
             return null;
