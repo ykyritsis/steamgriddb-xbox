@@ -142,6 +142,8 @@ namespace SteamGridDB.Xbox
 
             if (alive)
             {
+                RepeatEnd();
+
                 // The helper writes every second to say it is there. Only news is drawn, and now and then the minutes
                 string news = ReferenceEquals(before, state) ? shownNews : System.Text.RegularExpressions.Regex.Replace(state.Stringify(), "\"beat\":\\d+", string.Empty);
 
@@ -445,6 +447,7 @@ namespace SteamGridDB.Xbox
         private void Play(string name, string on = "")
         {
             starting = name;
+            endAsked = DateTime.MinValue;
             HelperLink.Streaming.Send("play", name, on);
         }
 
@@ -463,7 +466,36 @@ namespace SteamGridDB.Xbox
             }
 
             AskSure(false);
+            AskEnd();
+        }
+
+        private DateTime endAsked = DateTime.MinValue, endSent;
+        private double endNote;
+
+        private void AskEnd()
+        {
+            endAsked = endSent = DateTime.UtcNow;
+            endNote = Json.Num(state, "noteId");
             HelperLink.Streaming.Send("end");
+        }
+
+        /// <summary>A helper that is just starting throws away what was asked before, so this is asked again until it is seen to happen.</summary>
+        private void RepeatEnd()
+        {
+            if (endAsked == DateTime.MinValue)
+            {
+                return;
+            }
+
+            if (Json.Str(state, "busy") == "ending" || Json.Num(state, "noteId") > endNote || DateTime.UtcNow - endAsked > TimeSpan.FromSeconds(45))
+            {
+                endAsked = DateTime.MinValue;
+            }
+            else if (DateTime.UtcNow - endSent > TimeSpan.FromSeconds(3))
+            {
+                endSent = DateTime.UtcNow;
+                HelperLink.Streaming.Send("end");
+            }
         }
 
         private DateTime endAnyUntil;
@@ -479,7 +511,7 @@ namespace SteamGridDB.Xbox
             }
 
             endAnyUntil = DateTime.MinValue;
-            HelperLink.Streaming.Send("end");
+            AskEnd();
         }
 
         private void Apply_Click(object sender, RoutedEventArgs e)

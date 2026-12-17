@@ -22,10 +22,10 @@ Set-ItemProperty $K width 1920 -Type DWord; Set-ItemProperty $K height 1080 -Typ
 if($Setup){ 'ready'; return }
 
 $a="stream --dir `"$W`" --root `"$R`" --registry Software\XlmStreamTest --client `"$F\Moonlight.exe`""
-$bad=0
+$bad=0; $last=0
 function Ping { [IO.File]::WriteAllText("$W\ping",'') }
 function State { for($t=0;$t -lt 10;$t++){ try { return [IO.File]::ReadAllText("$W\state.json") | ConvertFrom-Json } catch { Start-Sleep -Milliseconds 40 } } }
-function Send($cmd,$key='',$value=''){ $id=[DateTime]::UtcNow.Ticks; [IO.File]::WriteAllText("$W\r.tmp",(@{id=1;cmd=$cmd;key=$key;value=$value}|ConvertTo-Json),(New-Object Text.UTF8Encoding $false)); Move-Item "$W\r.tmp" "$W\req-$id.json" }
+function Send($cmd,$key='',$value=''){ $script:last=[Math]::Max([DateTime]::UtcNow.Ticks,$script:last+1); $id=$script:last; [IO.File]::WriteAllText("$W\r.tmp",(@{id=1;cmd=$cmd;key=$key;value=$value}|ConvertTo-Json),(New-Object Text.UTF8Encoding $false)); Move-Item "$W\r.tmp" "$W\req-$id.json" }
 function Wait($what,$test,$sec=12){ $c=[Diagnostics.Stopwatch]::StartNew(); while($c.Elapsed.TotalSeconds -lt $sec){ Ping; $s=State; if($s -and (& $test $s)){ "ok    $what ($([math]::Round($c.Elapsed.TotalSeconds,1)) s)"; return }; Start-Sleep -Milliseconds 120 }; $script:bad++; "FAIL  $what : $($s|ConvertTo-Json -Compress -Depth 4)" }
 
 function Current { [IO.File]::ReadAllText("$F\current.txt") }
