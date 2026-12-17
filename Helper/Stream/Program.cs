@@ -76,12 +76,13 @@ namespace LibraryManager.Stream
                 var last = File.GetLastWriteTimeUtc(ping);
                 var quiet = DateTime.UtcNow - (last < started ? started : last);
                 _watched = quiet < TimeSpan.FromSeconds(5);
-                if (quiet > TimeSpan.FromSeconds(15) && _busy == null) return;
+                if (quiet > TimeSpan.FromSeconds(15) && _busy == null && !Waiting()) return;
                 try
                 {
                     var acted = false;
                     foreach (var r in Work.Requests<Request>(_work)) { if (r.Cmd == "exit") return; Do(r); acted = true; }
                     if (DateTime.UtcNow >= look) { look = DateTime.UtcNow.AddSeconds(5); LookAround(); }
+                    MaybeEndLater();
                     MaybeList();
                     if (_watched && (acted || DateTime.UtcNow >= due))
                     {
@@ -130,7 +131,7 @@ namespace LibraryManager.Stream
                     Act("disconnecting", () => Moonlight.End() ? "Disconnected. Everything stays open on the PC" : "The stream did not close. Try Ctrl+Alt+Shift+Q");
                     break;
                 case "end":
-                    if (host != null) Act("ending", () => End(host));
+                    if (host != null) ActEnd(host);
                     break;
                 case "again":
                     if (host != null) Act("reconnecting", () => Again(host));
@@ -163,13 +164,42 @@ namespace LibraryManager.Stream
         {
             Moonlight.StopListing();
             for (var i = 0; i < 40 && _busy == "stats"; i++) Thread.Sleep(50);   // over in a second, and the buttons stay usable meanwhile
-            lock (Gate) { if (_busy != null) return; _busy = what; }
+            lock (Gate) { if (_busy != null || _ending) return; _busy = what; }
             Task.Run(() =>
             {
                 string note;
                 try { note = work(); } catch (Exception ex) { Log.Write(what + ": " + ex); note = "That did not work: " + ex.Message; }
                 Log.Write(what + ": " + (note ?? "ok"));
-                lock (Gate) { if (note != null) { _note = note; _noteId = Json.Now(); } _busy = null; }
+                lock (Gate) { if (note != null && !_ending) { _note = note; _noteId = Json.Now(); } if (_busy == what) _busy = null; }
+            });
+        }
+
+        private static volatile bool _ending;
+
+        /// <summary>Ending goes before everything else: what is starting or reconnecting is broken off.</summary>
+        private static void ActEnd(Host host)
+        {
+            if (_ending) return;
+            _ending = true;
+            Moonlight.StopListing();
+            Task.Run(() =>
+            {
+                string note;
+                try
+                {
+                    var interrupted = _busy == "starting" || _busy == "reconnecting" ? _busy : null;
+                    if (interrupted != null) { File.Delete(Places.AgainFile); Moonlight.ForceEnd(Places.Player); }
+                    for (var i = 0; i < 200; i++)
+                    {
+                        lock (Gate) if (_busy == null || i == 199) { _busy = "ending"; break; }
+                        Thread.Sleep(50);
+                    }
+                    note = End(host, interrupted);
+                }
+                catch (Exception ex) { Log.Write("ending: " + ex); Places.EndLater = host.Id; note = "It did not end yet. Trying again by itself"; }
+                Log.Write("ending: " + note);
+                lock (Gate) { _note = note; _noteId = Json.Now(); _busy = null; }
+                _ending = false;
             });
         }
 
@@ -200,6 +230,7 @@ namespace LibraryManager.Stream
                 }
                 if (window)
                 {
+                    if (!_ending && Places.EndLater != null) Places.EndLater = null;   // something new is being played
                     var own = Places.ReadSession();
                     stream = own ?? new Session { Id = running == null ? 0 : running.Id, Name = running == null ? null : running.Name, Since = new DateTimeOffset(_streamSeen).ToUnixTimeMilliseconds() };
                     // Started in Moonlight itself: from here it can still be ended, also after a disconnect
@@ -291,7 +322,7 @@ namespace LibraryManager.Stream
             {
                 try
                 {
-                    if (_watched || _busy != null)
+                    if (_watched || _busy != null || Waiting())
                     {
                         var chosen = Chosen();
                         Host[] ask;
@@ -372,6 +403,7 @@ namespace LibraryManager.Stream
                 for (var i = 0; i < 450; i++)
                 {
                     if (Moonlight.StreamWindow() != IntPtr.Zero) return null;
+                    if (_ending) return null;
                     if (p == null || p.HasExited) return NotStarted(h, started);
                     Thread.Sleep(200);
                 }
@@ -385,35 +417,79 @@ namespace LibraryManager.Stream
         }
 
         /// <summary>
-        /// Ends it for good: closes the game, then tells the PC to close what it streamed, which is when it takes its own screen
-        /// back. Only closing Moonlight's window leaves the PC waiting with its screen off, ready to connect again.
+        /// Ends it for good, whatever state things are in: closes the game, then tells the PC to close what it streamed, which is when
+        /// it takes its own screen back. Only closing Moonlight's window leaves the PC waiting with its screen off. Nothing that goes
+        /// wrong on this side may keep the PC from being told, and a PC that does not answer is told as soon as it does.
         /// </summary>
-        private static string End(Host chosen)
+        private static string End(Host chosen, string interrupted)
         {
             Session own = Places.ReadSession(), open = Places.Open;
-            string name = own == null ? null : own.Name;
-            if (name != null && !Moonlight.IsTool(name) && Moonlight.StreamWindow() != IntPtr.Zero)
+            try { File.Delete(Places.AgainFile); } catch (IOException) { }   // or the player would connect once more
+            try
             {
-                var pressed = Moonlight.CloseGame();
-                Log.Write("close game: " + (pressed ? "Alt+F4 sent" : "shortcut not taken"));
-                if (pressed) for (var i = 0; i < 25 && Moonlight.StreamWindow() != IntPtr.Zero; i++) Thread.Sleep(200);   // time to save and close
+                string name = own == null ? null : own.Name;
+                if (interrupted == null && name != null && !Moonlight.IsTool(name) && Moonlight.StreamWindow() != IntPtr.Zero)
+                {
+                    var pressed = Moonlight.CloseGame();
+                    Log.Write("close game: " + (pressed ? "Alt+F4 sent" : "shortcut not taken"));
+                    if (pressed) for (var i = 0; i < 25 && Moonlight.StreamWindow() != IntPtr.Zero; i++) Thread.Sleep(200);   // time to save and close
+                }
             }
-            if (!Moonlight.End()) return "The stream did not close. Try again";
+            catch (Exception ex) { Log.Write("close game: " + ex.Message); }
+            try { Moonlight.ForceEnd(Places.Player); } catch (Exception ex) { Log.Write("close stream: " + ex.Message); }
 
             // Another streaming program on the same PC can hold the screen too
             Host[] hosts;
-            lock (Gate) hosts = _hosts.Where(h => h.Paired && (h.Id == (own ?? open ?? new Session { Host = chosen.Id }).Host || h.Current != 0 && SamePc(h, chosen))).ToArray();
+            string holder = own != null ? own.Host : open != null ? open.Host : null;
+            lock (Gate) hosts = _hosts.Where(h => h.Paired && (h.Id == chosen.Id || h.Id == holder || h.Current != 0 && SamePc(h, chosen))).ToArray();
             string error = null;
             foreach (var h in hosts)
             {
+                // Nothing of ours is there when it is another one than the stream's: not worth waiting for
+                var needed = holder == null ? h.Id == chosen.Id : h.Id == holder;
+                var there = false;
+                for (var i = 0; i < (needed ? 4 : 1) && !there; i++) there = Pc.Ask(h, 2000);
+                if (!there)
+                {
+                    if (!needed) continue;
+                    Log.Write("end on " + h.Name + ":" + h.Port + ": no answer, later");
+                    Places.EndLater = h.Id;
+                    error = h.Name + " does not answer. The stream is ended as soon as it does";
+                    continue;
+                }
                 // Always, whatever the PC says about itself: only Moonlight gets a true answer, and it checks that nothing is open any more
                 var problem = Moonlight.Quit(_client.Path, h.Id);
+                if (problem == null && interrupted != null && needed)
+                {
+                    // What was still being opened when it was interrupted can come up just after the first answer
+                    Thread.Sleep(3000);
+                    problem = Moonlight.Quit(_client.Path, h.Id, 60);
+                }
                 Log.Write("end on " + h.Name + ":" + h.Port + ": " + (problem ?? "confirmed"));
+                if (problem != null && needed) Places.EndLater = h.Id;
                 error = problem ?? error;
                 Pc.Ask(h, 3000);
             }
-            if (error == null) Places.Open = null;
+            if (error == null) { Places.Open = null; Places.EndLater = null; }
             return error ?? "Stream ended on " + chosen.Name;
+        }
+
+        /// <summary>A PC that did not answer is waited for, for ten minutes after the tab is left; after that, until the tab is opened again.</summary>
+        private static bool Waiting() { return Places.EndLater != null && DateTime.UtcNow - Places.EndAsked < TimeSpan.FromMinutes(10); }
+
+        private static DateTime _laterTried = DateTime.MinValue;
+
+        /// <summary>Ends what could not be ended before, once that PC answers again.</summary>
+        private static void MaybeEndLater()
+        {
+            if (_busy != null || DateTime.UtcNow - _laterTried < TimeSpan.FromSeconds(15)) return;
+            var id = Places.EndLater;
+            if (id == null) return;
+            Host h;
+            lock (Gate) h = _hosts.FirstOrDefault(x => x.Id == id);
+            if (h == null || !h.Online || Moonlight.StreamWindow() != IntPtr.Zero) return;
+            _laterTried = DateTime.UtcNow;
+            ActEnd(h);
         }
 
         /// <summary>Connects again so new quality settings take effect. The game stays open meanwhile.</summary>
@@ -431,6 +507,7 @@ namespace LibraryManager.Stream
             {
                 Thread.Sleep(200);
                 if (Moonlight.StreamWindow() != IntPtr.Zero) return null;
+                if (_ending) return null;
                 if (i > 15 && Places.ReadSession() == null) return NotStarted(h, started);   // the player gave up
             }
             return "The stream did not come back. The game is still open on " + h.Name;

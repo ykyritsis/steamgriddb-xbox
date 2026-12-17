@@ -87,6 +87,7 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <TextBlock x:Name="GamesTitle" Style="{StaticResource Title}" Text="On your PC" />
@@ -101,6 +102,9 @@
             </Button>
             <Button x:Name="RefreshButton" Grid.Column="2" AutomationProperties.Name="Read the games again" Click="Refresh_Click" Style="{StaticResource BoxedIconButton}" ToolTipService.ToolTip="Read the games again">
                 <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="14" Glyph="&#xE72C;" />
+            </Button>
+            <Button x:Name="EndAnyButton" Grid.Column="3" AutomationProperties.Name="End stream on the PC" Click="EndAny_Click" Style="{StaticResource BoxedIconButton}" ToolTipService.ToolTip="End stream on the PC" Visibility="Collapsed">
+                <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="14" Glyph="&#xE71A;" />
             </Button>
         </Grid>
 

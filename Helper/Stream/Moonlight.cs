@@ -388,6 +388,39 @@ namespace LibraryManager.Stream
             return false;
         }
 
+        /// <summary>
+        /// Makes sure nothing streams here any more: politely first, then by force. Also while it is still connecting, when there is
+        /// no stream window to close yet. True when something had to be stopped.
+        /// </summary>
+        public static bool ForceEnd(string player)
+        {
+            var window = StreamWindow() != IntPtr.Zero;
+            var hung = window && !End();
+            // The player goes by itself once its stream is over
+            for (var i = 0; window && !hung && i < 15 && Players(player).Count > 0; i++) Thread.Sleep(100);
+            var stopped = window;
+            foreach (var p in Players(player)) using (p) { Stop(p); stopped = true; }
+            int owner = 0;
+            if (hung) Native.GetWindowThreadProcessId(StreamWindow(), out owner);
+            foreach (var p in Process.GetProcessesByName("Moonlight"))
+                using (p)
+                    if (p.Id == owner || System.Text.RegularExpressions.Regex.IsMatch(CommandLine(p.Id) ?? "", @"\bstream [0-9A-Za-z-]+ "))
+                    {
+                        Stop(p);
+                        stopped = true;
+                        Log.Write("Moonlight closed by force");
+                    }
+            return stopped;
+        }
+
+        private static List<Process> Players(string path)
+        {
+            var found = new List<Process>();
+            foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(path)))
+                if (string.Equals(PathOf(p.Id), path, StringComparison.OrdinalIgnoreCase)) found.Add(p); else p.Dispose();
+            return found;
+        }
+
         // ------------------------------------------------------------------ Moonlight's own shortcuts
 
         private const int Control = 0x1D0011, Alt = 0x380012, Shift = 0x2A0010, S = 0x1F0053, K = 0x25004B, F4 = 0x3E0073;   // scan code and key

@@ -84,6 +84,7 @@ namespace LibraryManager.Stream
         private static int Play(string exe, Host host, string name)
         {
             FileStream session = null;
+            Places.EndLater = null;
             try
             {
                 try

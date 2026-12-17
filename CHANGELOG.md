@@ -3,7 +3,8 @@
 ## 2.5.3
 
 **New**
-- The PC's menu on the Streaming tab has **End what is open there**, for when something was started elsewhere.
+- **End stream works in every situation:** while a stream is starting or reconnecting, when its window hangs, and after it failed. If the PC does not answer, it is ended as soon as it does.
+- A stop button next to the games ends whatever is open on the PC, also when it was started elsewhere.
 
 **Fixed**
 - When a stream could not start, the PC had already opened it and kept its own screen off, with no way to end it from the widget. What was just opened is now closed again, and what was open before stays on the tab with End stream.

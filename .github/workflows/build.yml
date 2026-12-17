@@ -112,8 +112,25 @@ jobs:
           name: installer-${{ matrix.platform }}
           path: release/
 
+  # Starting, leaving and above all ending a stream, against stand-ins for Moonlight and the PC
+  streaming:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test streaming
+        shell: powershell
+        run: |
+          $w = Join-Path $env:RUNNER_TEMP 'streaming'
+          New-Item -ItemType Directory -Force "$w\fake\bin" | Out-Null
+          dotnet build Helper\Helper.csproj -c Release -o "$w\helper"
+          if ($LASTEXITCODE) { exit 1 }
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" -nologo -target:exe "-out:$w\fake\bin\Moonlight.exe" tests\streaming\Moonlight.cs
+          & tests\streaming\test.ps1 -Work $w
+
   release:
-    needs: build
+    needs: [build, streaming]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:

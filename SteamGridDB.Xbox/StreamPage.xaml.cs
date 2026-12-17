@@ -372,15 +372,6 @@ namespace SteamGridDB.Xbox
                 menu.Items.Add(wake);
             }
 
-            // Also without a card: something started elsewhere, or a PC that does not tell what it has open
-            if (link == "online" && Json.Str(state, "busy") == null)
-            {
-                var end = new MenuFlyoutItem { Text = "End what is open there" };
-
-                end.Click += (s, a) => HelperLink.Streaming.Send("end");
-                menu.Items.Add(end);
-            }
-
             var other = new MenuFlyoutItem { Text = "Add another PC in Moonlight", IsEnabled = Json.Bool(Json.Obj(state, "client"), "found") };
 
             other.Click += (s, a) => HelperLink.Streaming.Send("open");
@@ -393,6 +384,9 @@ namespace SteamGridDB.Xbox
         private void ShowNow(JsonObject stream, JsonObject running, string busy)
         {
             JsonObject now = stream ?? running;
+
+            // Without a card too: something started elsewhere, or a PC that does not tell what it has open
+            EndAnyButton.Visibility = now == null && busy == null && link == "online" ? Visibility.Visible : Visibility.Collapsed;
 
             // "starting" has a card too, so the press is seen to do something
             if (now == null && (busy == null || busy == "stats"))
@@ -422,7 +416,8 @@ namespace SteamGridDB.Xbox
             ResumeButton.Visibility = !streaming && idle && name != null ? Visibility.Visible : Visibility.Collapsed;
             DisconnectButton.Visibility = streaming && idle ? Visibility.Visible : Visibility.Collapsed;
             ApplyButton.Visibility = streaming && idle && changed ? Visibility.Visible : Visibility.Collapsed;
-            EndButton.Visibility = idle ? Visibility.Visible : Visibility.Collapsed;
+            EndButton.Visibility = busy != "ending" ? Visibility.Visible : Visibility.Collapsed;
+            nothingToLose = busy == "starting" || busy == "reconnecting";
 
             StreamGame tile = tiles.FirstOrDefault(t => t.Name == name);
 
@@ -445,7 +440,7 @@ namespace SteamGridDB.Xbox
         }
 
         private string starting, openName, openHost;
-        private bool openIsTool;
+        private bool openIsTool, nothingToLose;
 
         private void Play(string name, string on = "")
         {
@@ -460,7 +455,7 @@ namespace SteamGridDB.Xbox
         private void End_Click(object sender, RoutedEventArgs e)
         {
             // Nothing to lose on the desktop: what is open there stays open
-            if (EndButton.Tag == null && !openIsTool)
+            if (EndButton.Tag == null && !openIsTool && !nothingToLose)
             {
                 AskSure(true);
 
@@ -468,6 +463,22 @@ namespace SteamGridDB.Xbox
             }
 
             AskSure(false);
+            HelperLink.Streaming.Send("end");
+        }
+
+        private DateTime endAnyUntil;
+
+        private void EndAny_Click(object sender, RoutedEventArgs e)
+        {
+            if (DateTime.UtcNow > endAnyUntil)
+            {
+                endAnyUntil = DateTime.UtcNow.AddSeconds(6);
+                Note("Ends whatever is open on " + TopCard.RightName.Text + " and gives it its screen back. Press again to do it");
+
+                return;
+            }
+
+            endAnyUntil = DateTime.MinValue;
             HelperLink.Streaming.Send("end");
         }
 

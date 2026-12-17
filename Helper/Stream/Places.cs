@@ -40,6 +40,21 @@ namespace LibraryManager.Stream
             }
         }
 
+        private static string EndFile { get { return Path.Combine(Root, "end"); } }
+
+        /// <summary>The PC that still has to be told to end its stream, because it did not answer when the player asked. Kept until it has, or something new is started.</summary>
+        public static string EndLater
+        {
+            get { try { return File.Exists(EndFile) && DateTime.UtcNow - File.GetLastWriteTimeUtc(EndFile) < TimeSpan.FromHours(12) ? File.ReadAllText(EndFile) : null; } catch (IOException) { return null; } }
+            set
+            {
+                try { if (value == null) File.Delete(EndFile); else File.WriteAllText(EndFile, value); }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Log.Write("end: " + ex.Message); }
+            }
+        }
+
+        public static DateTime EndAsked { get { return File.GetLastWriteTimeUtc(EndFile); } }
+
         /// <summary>Puts the current version of the player in place. Left alone while a stream is using the old one.</summary>
         public static void InstallPlayer()
         {
