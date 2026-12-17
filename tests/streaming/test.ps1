@@ -2,9 +2,9 @@
 # It opens windows and takes the focus, so it is meant for the build server:  test.ps1 -Work <folder with helper\ and fake\bin\>
 param([Parameter(Mandatory)][string]$Work, [switch]$Setup, [switch]$Clean)
 $ErrorActionPreference='Continue'
-$S=$Work; $F="$S\fake\bin"; $W="$S\fake\state"; $R="$S\fake\root"
+$Base=$Work; $F="$Base\fake\bin"; $W="$Base\fake\state"; $R="$Base\fake\root"
 $K='HKCU:\Software\XlmStreamTest'
-function Kill-Mine { Get-Process Moonlight,LibraryManagerHelper,StreamPlay -ea 0 | ? { $_.Path -like "$S\*" } | Stop-Process -Force }
+function Kill-Mine { Get-Process Moonlight,LibraryManagerHelper,StreamPlay -ea 0 | ? { $_.Path -like "$Base\*" } | Stop-Process -Force }
 if($Clean){ Kill-Mine; Remove-Item $K -Recurse -ea 0; 'clean'; return }
 Kill-Mine; Start-Sleep -Milliseconds 400
 Remove-Item $W,$R -Recurse -Force -ea 0; Remove-Item $K -Recurse -ea 0
@@ -30,19 +30,19 @@ function Wait($what,$test,$sec=12){ $c=[Diagnostics.Stopwatch]::StartNew(); whil
 
 function Current { [IO.File]::ReadAllText("$F\current.txt") }
 function Check($what,$ok){ if($ok){ "ok    $what" } else { $script:bad++; "FAIL  $what" } }
-function Lists { @(Get-CimInstance Win32_Process -Filter "Name='Moonlight.exe'" | ? { $_.CommandLine -match ' list ' -and $_.ExecutablePath -like "$S\*" }).Count }
+function Lists { @(Get-CimInstance Win32_Process -Filter "Name='Moonlight.exe'" | ? { $_.CommandLine -match ' list ' -and $_.ExecutablePath -like "$Base\*" }).Count }
 # closes the full-screen message at once, so it does not stay on this PC's screen
-function Dismiss { for($i=0;$i -lt 150;$i++){ Ping; $p=Get-Process StreamPlay -ea 0 | ? { $_.Path -like "$S\*" -and $_.MainWindowHandle -ne 0 }; if($p){ [void]$p.CloseMainWindow(); return }; Start-Sleep -Milliseconds 100 } }
+function Dismiss { for($i=0;$i -lt 150;$i++){ Ping; $p=Get-Process StreamPlay -ea 0 | ? { $_.Path -like "$Base\*" -and $_.MainWindowHandle -ne 0 }; if($p){ [void]$p.CloseMainWindow(); return }; Start-Sleep -Milliseconds 100 } }
 function Note($l){ (Get-Content "$R\player.log" -Raw) -match $l }
 
 # a list an earlier version left behind
 [IO.File]::WriteAllText("$F\hanglist",''); $old=Start-Process "$F\Moonlight.exe" 'list AAAA1111-0000-4000-8000-000000000002 --csv' -WindowStyle Hidden -PassThru; Start-Sleep 1
-Ping; $h=Start-Process "$S\helper\LibraryManagerHelper.exe" $a -PassThru
+Ping; $h=Start-Process "$Base\helper\LibraryManagerHelper.exe" $a -PassThru
 Wait 'online' { param($s) $s.link -eq 'online' }
 Check 'left-behind list ended' $old.HasExited
 Wait 'list being read' { param($s) $s.listing -and (Lists) -eq 1 }
 Stop-Process -Id $h.Id -Force; Start-Sleep 1; Check 'list gone together with the helper' ((Lists) -eq 0)
-Remove-Item "$F\hanglist"; Ping; $h=Start-Process "$S\helper\LibraryManagerHelper.exe" $a -PassThru
+Remove-Item "$F\hanglist"; Ping; $h=Start-Process "$Base\helper\LibraryManagerHelper.exe" $a -PassThru
 Wait 'games read' { param($s) @($s.games).Count -eq 5 -and -not $s.listing } 15
 
 # today: video blocked, nothing open before
@@ -68,7 +68,7 @@ Send 'end'; Wait 'ended' { param($s) -not $s.stream -and -not $s.running -and -n
 # something this device knows nothing about
 [IO.File]::WriteAllText("$F\current.txt",'103'); Send 'end'; Wait 'end without a card' { param($s) -not $s.busy -and $s.note -eq 'Stream ended on TestPC' -and (Current) -eq '0' }
 # End stream, whatever is going on
-function Streams { @(Get-CimInstance Win32_Process -Filter "Name='Moonlight.exe' or Name='StreamPlay.exe'" | ? { $_.ExecutablePath -like "$S\*" -and $_.CommandLine -match ' stream | play ' }).Count }
+function Streams { @(Get-CimInstance Win32_Process -Filter "Name='Moonlight.exe' or Name='StreamPlay.exe'" | ? { $_.ExecutablePath -like "$Base\*" -and $_.CommandLine -match ' stream | play ' }).Count }
 function Over($what,$sec=30){ Wait $what { param($s) -not $s.stream -and -not $s.running -and -not $s.busy -and $s.note -eq 'Stream ended on TestPC' -and (Current) -eq '0' -and (Streams) -eq 0 } $sec; Start-Sleep 4; Check "  and stays ended" ((Current) -eq '0' -and (Streams) -eq 0) }
 [IO.File]::WriteAllText("$F\hang",''); Send 'play' 'Alpha Run'; Wait 'stream that will hang' { param($s) $s.stream.id -eq 101 -and -not $s.busy }
 Send 'end'; Over 'ended although its window hangs'; Remove-Item "$F\hang"
