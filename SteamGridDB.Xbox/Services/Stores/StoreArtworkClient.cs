@@ -60,7 +60,8 @@ namespace SteamGridDB.Xbox.Services.Stores
         /// </summary>
         /// <param name="gameName">Game name to search for.</param>
         /// <param name="maxPerSource">Maximum number of artworks returned from each store.</param>
-        public static async Task<List<StoreArtwork>> SearchAllAsync(string gameName, int maxPerSource = 4)
+        /// <param name="arrived">Gets what each store has as soon as it answers.</param>
+        public static async Task<List<StoreArtwork>> SearchAllAsync(string gameName, int maxPerSource = 4, Func<List<StoreArtwork>, Task> arrived = null)
         {
             if (string.IsNullOrWhiteSpace(gameName))
             {
@@ -72,6 +73,8 @@ namespace SteamGridDB.Xbox.Services.Stores
 
             if (searchCache.TryGetValue(cacheKey, out List<StoreArtwork> cached))
             {
+                await (arrived?.Invoke(cached.ToList()) ?? Task.CompletedTask);
+
                 return cached.ToList();
             }
 
@@ -92,6 +95,7 @@ namespace SteamGridDB.Xbox.Services.Stores
             if (stored != null && stored.Count > 0)
             {
                 searchCache[cacheKey] = stored;
+                await (arrived?.Invoke(stored.ToList()) ?? Task.CompletedTask);
 
                 return stored.ToList();
             }
@@ -103,6 +107,13 @@ namespace SteamGridDB.Xbox.Services.Stores
                 SafeSearchAsync(SearchIgnAsync, gameName, maxPerSource),
                 SafeSearchAsync(SearchNintendoAsync, gameName, maxPerSource)
             };
+
+            if (arrived != null)
+            {
+                async Task TellAsync(Task<List<StoreArtwork>> store) => await arrived(await store);
+
+                await Task.WhenAll(tasks.Select(TellAsync));
+            }
 
             List<StoreArtwork>[] results = await Task.WhenAll(tasks);
             List<StoreArtwork> all = results.SelectMany(r => r).ToList();
@@ -146,7 +157,10 @@ namespace SteamGridDB.Xbox.Services.Stores
         {
             try
             {
-                return await search(gameName, maxPerSource);
+                Task<List<StoreArtwork>> answer = search(gameName, maxPerSource);
+
+                // One store that hangs must not keep the others waiting
+                return await Task.WhenAny(answer, Task.Delay(8000)) == answer ? await answer : new List<StoreArtwork>();
             }
             catch (Exception ex)
             {

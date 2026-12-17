@@ -63,103 +63,174 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private async Task LoadGridSelectionPanelAsync(GameEntry game)
         {
+            GridPanelHeaderText = $"Select artwork for {game.Name} (platform: {game.Platform}, ID: {game.XboxPlatformId})";
+
+            await FindArtworkAsync(
+                game.Name ?? $"{game.Platform} / {game.XboxPlatformId}",
+                client => FindSteamGridDbArtworkAsync(client, game),
+                // Game stores only return unrelated games for app names
+                game.Platform == GamePlatform.App ? null : game.Name,
+                GamePlatformHelper.IsCustomLibrary(game.Platform) ? game : null);
+        }
+
+        private sealed class FoundArtwork
+        {
+            public List<SteamGridDbGrid> Grids = new List<SteamGridDbGrid>(), Icons = new List<SteamGridDbGrid>();
+            public DateTime At = DateTime.UtcNow;
+        }
+
+        // What SteamGridDB had for a game: opening the panel again should not ask again
+        private static readonly Dictionary<string, FoundArtwork> foundArtwork = new Dictionary<string, FoundArtwork>();
+
+        private async Task<FoundArtwork> FindSteamGridDbArtworkAsync(SteamGridDbClient client, GameEntry game)
+        {
+            if (!GamePlatformHelper.IsCustomLibrary(game.Platform) || game.SteamGridDbGameId.HasValue)
+            {
+                return await BothAsync(CoverKey(game) + game.SteamGridDbGameId, () => GetSquareGridsAsync(client, game), () => GetSquareIconsAsync(client, game));
+            }
+
+            // An added Steam game is known by its number, which is exact and saves looking up its name first
+            if (game.Platform == GamePlatform.Custom && (await CustomLibraryWriter.GetEntriesAsync()).FirstOrDefault(e => e.Id == game.XboxPlatformId) is CustomGameEntry entry && SteamIdOf(entry) is string id)
+            {
+                string platform = GamePlatformHelper.GamePlatformToSGDBApiString(GamePlatform.Steam);
+                FoundArtwork found = await BothAsync("steam:" + id, () => client.GetSquareGridsByPlatformIdAsync(platform, id), () => client.GetSquareIconsByPlatformIdAsync(platform, id));
+
+                if (found.Grids.Count + found.Icons.Count > 0)
+                {
+                    return found;
+                }
+            }
+
+            if (game.Name == unknownName || string.IsNullOrWhiteSpace(game.Name) || !((await client.SearchGameByNameAsync(game.Name)).FirstOrDefault() is SteamGridDbGame closest))
+            {
+                return new FoundArtwork();
+            }
+
+            if (CurrentSelectedGame == game)
+            {
+                GridPanelHeaderText = $"Select artwork for {game.Name} (closest SteamGridDB match: {closest.Name})";
+            }
+
+            return await ArtworkOfAsync(client, closest.Id);
+        }
+
+        private static Task<FoundArtwork> ArtworkOfAsync(SteamGridDbClient client, int id) => BothAsync("sgdb:" + id, () => client.GetSquareGridsByGameIdAsync(id), () => client.GetSquareIconsByGameIdAsync(id));
+
+        private static async Task<FoundArtwork> BothAsync(string key, Func<Task<List<SteamGridDbGrid>>> findGrids, Func<Task<List<SteamGridDbGrid>>> findIcons)
+        {
+            if (foundArtwork.TryGetValue(key, out FoundArtwork known) && DateTime.UtcNow - known.At < TimeSpan.FromMinutes(30))
+            {
+                return known;
+            }
+
+            Task<List<SteamGridDbGrid>> grids = findGrids(), icons = findIcons();
+            await Task.WhenAll(grids, icons);
+            var found = new FoundArtwork { Grids = grids.Result, Icons = icons.Result };
+
+            // Nothing at all can also be a connection that failed
+            if (found.Grids.Count + found.Icons.Count > 0)
+            {
+                foundArtwork[key] = found;
+            }
+
+            return found;
+        }
+
+        /// <summary>
+        /// Opens the panel and asks every site at the same time. What has arrived is shown at once and stays where it is, so a
+        /// cover never moves while somebody is about to press it: later ones go below.
+        /// </summary>
+        /// <param name="search">Asks SteamGridDB; null when it is not to be asked.</param>
+        /// <param name="storeTitle">The title to look for in the stores, or null.</param>
+        /// <param name="custom">The added game or app whose own icon is offered as well, or null.</param>
+        private async Task FindArtworkAsync(string title, Func<SteamGridDbClient, Task<FoundArtwork>> search, string storeTitle, GameEntry custom)
+        {
             int requestId = ++gridPanelRequestId;
 
             try
             {
-                // Update panel header with game info
-                GridPanelHeaderText = $"Select artwork for {game.Name} (platform: {game.Platform}, ID: {game.XboxPlatformId})";
-
-                // Show panel with animation
-                await ShowGridPanelAsync();
-
-                // Show loading indicator
                 GridLoadingRing.IsActive = true;
                 GridImagesView.Items.Clear();
-                GridPanelStatus.Text = $"Loading artworks for {game.Name ?? $"{game.Platform} / {game.XboxPlatformId}"}...";
+                GridPanelStatus.Text = $"Looking for covers of {title}...";
+                var opening = ShowGridPanelAsync();
 
-                List<SteamGridDbGrid> grids = new List<SteamGridDbGrid>();
-                List<SteamGridDbGrid> icons = new List<SteamGridDbGrid>();
+                bool searchStores = AppSettings.UseStoreSources && !string.IsNullOrEmpty(storeTitle) && storeTitle != unknownName;
+                int gridCount = 0, iconCount = 0, storeCount = 0, appIconCount = 0;
+                var steamGridDbShown = new TaskCompletionSource<bool>();
 
-                using (SteamGridDbClient client = CreateSteamGridDbClient())
+                // The best ones are usually there, so the stores let it go first, but not for long
+                Task first = Task.WhenAny(steamGridDbShown.Task, Task.Delay(1500));
+
+                async Task SteamGridDbAsync()
                 {
-                    if (client != null)
+                    try
                     {
-                        if (!game.SteamGridDbGameId.HasValue && GamePlatformHelper.IsCustomLibrary(game.Platform) && game.Name != unknownName)
+                        using (SteamGridDbClient client = search == null ? null : CreateSteamGridDbClient())
                         {
-                            // Custom games have no platform ID: use the closest SteamGridDB result for their name
-                            SteamGridDbGame closest = (await client.SearchGameByNameAsync(game.Name)).FirstOrDefault();
+                            FoundArtwork found = client == null ? new FoundArtwork() : await search(client);
 
-                            if (closest != null)
+                            if (requestId == gridPanelRequestId)
                             {
-                                GridPanelHeaderText = $"Select artwork for {game.Name} (closest SteamGridDB match: {closest.Name})";
-                                grids = await client.GetSquareGridsByGameIdAsync(closest.Id);
-                                icons = await client.GetSquareIconsByGameIdAsync(closest.Id);
+                                gridCount = found.Grids.Count;
+                                iconCount = found.Icons.Count;
+                                AddSteamGridDbArtwork(found.Grids, found.Icons);
                             }
                         }
-                        else
-                        {
-                            grids = await GetSquareGridsAsync(client, game);
-                            icons = await GetSquareIconsAsync(client, game);
-                        }
+                    }
+                    finally
+                    {
+                        steamGridDbShown.TrySetResult(true);
                     }
                 }
 
-                if (requestId != gridPanelRequestId)
-                {
-                    return;
-                }
-
-                AddSteamGridDbArtwork(grids, icons);
-
-                int appIconCount = 0;
-
-                if (GamePlatformHelper.IsCustomLibrary(game.Platform))
+                async Task AppIconsAsync()
                 {
                     // Covers built from the program's own icon - always available, even when no site knows the app
-                    List<AppIconTile> tiles = await AppIconTiles.CreateTilesAsync(game.XboxPlatformId, game.ExternalPlatformId);
+                    List<AppIconTile> tiles = await AppIconTiles.CreateTilesAsync(custom.XboxPlatformId, custom.ExternalPlatformId);
 
-                    if (requestId != gridPanelRequestId)
+                    // For apps the icon tile is usually the best choice, so it is shown first
+                    if (custom.Platform != GamePlatform.App)
                     {
-                        return;
+                        await first;
                     }
 
-                    for (int i = 0; i < tiles.Count; i++)
+                    if (requestId == gridPanelRequestId)
                     {
-                        GridImageItem item = new GridImageItem
-                        {
-                            Url = tiles[i].Uri,
-                            ThumbUrl = tiles[i].Uri,
-                            Author = $"{tiles[i].Style} background",
-                            Style = tiles[i].Style,
-                            Source = AppIconTiles.SourceName
-                        };
-
-                        // For apps the icon tile is usually the best choice, so show it first
-                        if (game.Platform == GamePlatform.App)
-                        {
-                            GridImagesView.Items.Insert(i, item);
-                        }
-                        else
-                        {
-                            GridImagesView.Items.Add(item);
-                        }
-                    }
-
-                    appIconCount = tiles.Count;
-
-                    if (tiles.Count > 0)
-                    {
-                        FocusFirstArtwork();
+                        appIconCount = tiles.Count;
+                        AddArtwork(tiles.Select(t => new GridImageItem { Url = t.Uri, ThumbUrl = t.Uri, Author = $"{t.Style} background", Style = t.Style, Source = AppIconTiles.SourceName }));
                     }
                 }
 
-                // Game stores only return unrelated games for app names
-                await AddStoreArtworkAsync(game.Platform == GamePlatform.App ? null : game.Name, requestId, grids.Count, icons.Count, appIconCount);
+                async Task StoreArrivedAsync(List<StoreArtwork> artworks)
+                {
+                    await first;
+
+                    if (requestId == gridPanelRequestId)
+                    {
+                        storeCount += artworks.Count;
+                        AddArtwork(artworks.OrderByDescending(a => a.MatchScore).Select(a => new GridImageItem { Url = a.Url, ThumbUrl = a.ThumbUrl, Author = a.Title, Style = "store", Source = a.Source }));
+                    }
+                }
+
+                Task steamGridDb = SteamGridDbAsync();
+
+                await Task.WhenAll(
+                    steamGridDb,
+                    custom == null ? Task.CompletedTask : AppIconsAsync(),
+                    searchStores ? StoreArtworkClient.SearchAllAsync(storeTitle, arrived: StoreArrivedAsync) : Task.CompletedTask,
+                    opening);
+
+                if (requestId == gridPanelRequestId)
+                {
+                    ShowFound(gridCount, iconCount, storeCount, appIconCount, searchStores);
+                }
             }
             catch (Exception ex)
             {
-                GridPanelStatus.Text = $"Error: {ex.Message}";
+                if (requestId == gridPanelRequestId)
+                {
+                    GridPanelStatus.Text = $"Error: {ex.Message}";
+                }
 
                 System.Diagnostics.Debug.WriteLine($"Error loading artworks: {ex.Message}");
             }
@@ -172,6 +243,21 @@ namespace SteamGridDB.Xbox
             }
         }
 
+        private void AddArtwork(IEnumerable<GridImageItem> items)
+        {
+            bool wasEmpty = GridImagesView.Items.Count == 0;
+
+            foreach (GridImageItem item in items)
+            {
+                GridImagesView.Items.Add(item);
+            }
+
+            if (wasEmpty && GridImagesView.Items.Count > 0)
+            {
+                FocusFirstArtwork();
+            }
+        }
+
         /// <summary>
         /// Adds SteamGridDB grids and icons to the selection panel, highest score first.
         /// </summary>
@@ -181,64 +267,20 @@ namespace SteamGridDB.Xbox
                 .Concat(icons ?? new List<SteamGridDbGrid>())
                 .OrderByDescending(g => g.Score);
 
-            foreach (SteamGridDbGrid artwork in sortedArtworks)
+            AddArtwork(sortedArtworks.Select(artwork => new GridImageItem
             {
-                GridImagesView.Items.Add(new GridImageItem
-                {
-                    Id = artwork.Id,
-                    Url = artwork.Url,
-                    ThumbUrl = artwork.Thumb ?? artwork.Url,
-                    Author = artwork.Author?.Name ?? unknownName,
-                    Style = artwork.Style ?? "default",
-                    Score = artwork.Score,
-                    Source = steamGridDbSource
-                });
-            }
-
-            FocusFirstArtwork();
+                Id = artwork.Id,
+                Url = artwork.Url,
+                ThumbUrl = artwork.Thumb ?? artwork.Url,
+                Author = artwork.Author?.Name ?? unknownName,
+                Style = artwork.Style ?? "default",
+                Score = artwork.Score,
+                Source = steamGridDbSource
+            }));
         }
 
-        /// <summary>
-        /// Appends Xbox Store, PlayStation Store and IGN artwork for the game name, then updates the panel status.
-        /// </summary>
-        private async Task AddStoreArtworkAsync(string gameName, int requestId, int gridCount, int iconCount, int appIconCount = 0)
+        private void ShowFound(int gridCount, int iconCount, int storeCount, int appIconCount, bool searchedStores)
         {
-            int storeCount = 0;
-            bool searchStores = AppSettings.UseStoreSources && !string.IsNullOrEmpty(gameName) && gameName != unknownName;
-
-            if (searchStores)
-            {
-                GridPanelStatus.Text = $"Found {gridCount} grid{(gridCount == 1 ? "" : "s")} and {iconCount} icon{(iconCount == 1 ? "" : "s")} on SteamGridDB, searching Xbox Store, PlayStation Store and IGN...";
-
-                List<StoreArtwork> storeArtworks = await StoreArtworkClient.SearchAllAsync(gameName);
-
-                if (requestId != gridPanelRequestId)
-                {
-                    return;
-                }
-
-                bool wasEmpty = GridImagesView.Items.Count == 0;
-
-                foreach (StoreArtwork artwork in storeArtworks.OrderByDescending(a => a.MatchScore))
-                {
-                    GridImagesView.Items.Add(new GridImageItem
-                    {
-                        Url = artwork.Url,
-                        ThumbUrl = artwork.ThumbUrl,
-                        Author = artwork.Title,
-                        Style = "store",
-                        Source = artwork.Source
-                    });
-
-                    storeCount++;
-                }
-
-                if (wasEmpty)
-                {
-                    FocusFirstArtwork();
-                }
-            }
-
             string appIconText = appIconCount > 0 ? $"{appIconCount} made from the app's icon, " : string.Empty;
 
             if (gridCount + iconCount + storeCount + appIconCount == 0)
@@ -251,7 +293,7 @@ namespace SteamGridDB.Xbox
             }
 
             string summary = $"{appIconText}found {gridCount} grid{(gridCount == 1 ? "" : "s")} and {iconCount} icon{(iconCount == 1 ? "" : "s")} on SteamGridDB" +
-                (searchStores ? $", {storeCount} from stores" : string.Empty);
+                (searchedStores ? $", {storeCount} from stores" : string.Empty);
 
             GridPanelStatus.Text = char.ToUpper(summary[0]) + summary.Substring(1);
         }
@@ -516,59 +558,11 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private async Task LoadGridSelectionByGameIdAsync(SteamGridDbGame game)
         {
-            int requestId = ++gridPanelRequestId;
+            GridPanelHeaderText = game.IsStoreSearchOnly
+                ? $"Select store artwork for {game.Name}"
+                : $"Select artwork for {game.Name} (SteamGridDB ID: {game.Id})";
 
-            try
-            {
-                // Update panel header
-                GridPanelHeaderText = game.IsStoreSearchOnly
-                    ? $"Select store artwork for {game.Name}"
-                    : $"Select artwork for {game.Name} (SteamGridDB ID: {game.Id})";
-
-                // Show panel with animation
-                await ShowGridPanelAsync();
-
-                // Show loading indicator
-                GridLoadingRing.IsActive = true;
-                GridImagesView.Items.Clear();
-                GridPanelStatus.Text = $"Loading artworks for {game.Name}...";
-
-                List<SteamGridDbGrid> grids = new List<SteamGridDbGrid>();
-                List<SteamGridDbGrid> icons = new List<SteamGridDbGrid>();
-
-                if (!game.IsStoreSearchOnly)
-                {
-                    using (SteamGridDbClient client = CreateSteamGridDbClient())
-                    {
-                        if (client != null)
-                        {
-                            grids = await client.GetSquareGridsByGameIdAsync(game.Id);
-                            icons = await client.GetSquareIconsByGameIdAsync(game.Id);
-                        }
-                    }
-                }
-
-                if (requestId != gridPanelRequestId)
-                {
-                    return;
-                }
-
-                AddSteamGridDbArtwork(grids, icons);
-
-                await AddStoreArtworkAsync(game.Name, requestId, grids.Count, icons.Count);
-            }
-            catch (Exception ex)
-            {
-                GridPanelStatus.Text = $"Error: {ex.Message}";
-                System.Diagnostics.Debug.WriteLine($"Error loading artworks: {ex.Message}");
-            }
-            finally
-            {
-                if (requestId == gridPanelRequestId)
-                {
-                    GridLoadingRing.IsActive = false;
-                }
-            }
+            await FindArtworkAsync(game.Name, game.IsStoreSearchOnly ? (Func<SteamGridDbClient, Task<FoundArtwork>>)null : client => ArtworkOfAsync(client, game.Id), game.Name, null);
         }
     }
 }

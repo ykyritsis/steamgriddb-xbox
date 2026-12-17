@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.6.1
+## 2.6.2
 
 **New**
 - **Show each game once:** when a Steam game you added was found by the Xbox app as well, it is there twice. The Library tab says so and removes the second copy for you, and your cover stays. Nothing is uninstalled. When the Xbox app only shows the one you added, the widget lists only that one too.
@@ -10,6 +10,7 @@
 
 **Changed**
 - The Streaming tab shows your games the moment it opens, and you can press Play straight away. The list updates quietly, and a new game shows up without waiting for all the pictures.
+- Choosing a cover is faster: every site is asked at the same time, covers show up as they arrive, and opening the same game again is instant.
 - The Library tab keeps only the covers of the rows on screen in memory, and none while you use another tab or play.
 - Add games no longer ticks Steam games right after the Xbox app was reset: it finds those itself a few minutes later.
 
