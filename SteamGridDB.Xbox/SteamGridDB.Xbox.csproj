@@ -212,6 +212,7 @@
     <Compile Include="Services\LocalCaches.cs" />
     <Compile Include="Services\Steam\SteamLibraryScanner.cs" />
     <Compile Include="Services\Xbox\CustomLibraryWriter.cs" />
+    <Compile Include="Services\Xbox\WaitingRemovals.cs" />
     <Compile Include="AddGamesPanel.xaml.cs">
       <DependentUpon>AddGamesPanel.xaml</DependentUpon>
     </Compile>

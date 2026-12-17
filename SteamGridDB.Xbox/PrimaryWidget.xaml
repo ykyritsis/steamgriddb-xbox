@@ -141,7 +141,30 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
+                <Grid
+                    x:Name="MissingNote"
+                    Grid.Row="3"
+                    Grid.ColumnSpan="3"
+                    Margin="0,8,0,0"
+                    Visibility="Collapsed">
+                    <TextBlock
+                        x:Name="MissingText"
+                        Margin="0,0,120,0"
+                        VerticalAlignment="Center"
+                        FontSize="13"
+                        Foreground="{StaticResource Amber}"
+                        TextTrimming="CharacterEllipsis" />
+                    <Button
+                        Height="28"
+                        HorizontalAlignment="Right"
+                        AutomationProperties.Name="Remove games that are not installed"
+                        Click="Missing_Click"
+                        Content="Remove..."
+                        FontSize="13"
+                        Style="{StaticResource SecondaryButton}" />
+                </Grid>
                 <Grid
                     x:Name="DoublesNote"
                     Grid.Row="2"
@@ -332,6 +355,7 @@
                                 <!--  Game image - Modern rounded  -->
                                 <Grid
                                     Grid.Column="0"
+                                    Opacity="{x:Bind CoverOpacity, Mode=OneWay}"
                                     Width="40"
                                     Height="40"
                                     CornerRadius="6">
@@ -377,7 +401,7 @@
                                         TextWrapping="NoWrap">
                                         <Run Text="{x:Bind PlatformLabel, Mode=OneWay}" />
                                         <Run Text="•" />
-                                        <Run Text="{x:Bind ArtworkStatus, Mode=OneWay}" /><Run Foreground="{StaticResource Accent}" Text="{x:Bind OptiLabel, Mode=OneWay}" />
+                                        <Run Foreground="{StaticResource Amber}" Text="{x:Bind MissingLabel, Mode=OneWay}" /><Run Text="{x:Bind ArtworkStatus, Mode=OneWay}" /><Run Foreground="{StaticResource Accent}" Text="{x:Bind OptiLabel, Mode=OneWay}" />
                                     </TextBlock>
                                 </StackPanel>
 

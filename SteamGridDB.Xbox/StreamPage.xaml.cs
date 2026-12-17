@@ -963,7 +963,7 @@ namespace SteamGridDB.Xbox
             {
                 await CustomLibraryWriter.RemoveEntriesAsync(EntriesOf(tile).Select(e => e.Id));
                 await ReadAddedAsync();
-                Finish(tile.Title + " is no longer in the Xbox app", false);
+                Finish(tile.Title + (CustomLibraryWriter.LastRemovalWaits ? " is removed. The Xbox app still shows it until it restarts" : " is no longer in the Xbox app"), false);
             }
             catch (Exception ex)
             {

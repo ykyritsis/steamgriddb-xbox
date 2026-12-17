@@ -246,6 +246,11 @@ namespace SteamGridDB.Xbox.Models
         {
             get
             {
+                if (IsMissing)
+                {
+                    return string.Empty;   // MissingLabel says what matters
+                }
+
                 if (IsPendingInXboxApp)
                 {
                     // Installed in Steam, but the Xbox app has not listed it yet (it scans Steam when it starts)
@@ -295,6 +300,29 @@ namespace SteamGridDB.Xbox.Models
         {
             get; set;
         }
+
+        private bool isMissing;
+
+        /// <summary>The game was uninstalled, or its program is gone: the Xbox app cannot start it any more.</summary>
+        public bool IsMissing
+        {
+            get => isMissing;
+            set
+            {
+                if (isMissing != value)
+                {
+                    isMissing = value;
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(ArtworkStatus));
+                    OnPropertyChanged(nameof(MissingLabel));
+                    OnPropertyChanged(nameof(CoverOpacity));
+                }
+            }
+        }
+
+        public string MissingLabel => IsMissing ? "Not installed" : string.Empty;
+
+        public double CoverOpacity => IsMissing ? 0.35 : 1;
 
         private string optiLabel = string.Empty;
 

@@ -65,7 +65,10 @@ namespace SteamGridDB.Xbox
             {
                 StatusText.Text = "Refreshing the Xbox app...";
 
-                bool? restarted = await CustomLibraryWriter.RestartXboxAppAsync();
+                // Games removed while it was open go at the same time
+                bool? restarted = await CustomLibraryWriter.ApplyWaitingRemovalsAsync() && CustomLibraryWriter.LastCommitReopenedXboxApp
+                    ? true
+                    : await CustomLibraryWriter.RestartXboxAppAsync();
                 bool closed = restarted.HasValue;
 
                 // Without the helper Windows is asked to do it
@@ -104,7 +107,7 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private void UpdateForceRestartButton()
         {
-            ForceRestartButton.Style = Palette.Style(artworkChangedSinceXboxRestart ? "AttentionButton" : "SecondaryButton");
+            ForceRestartButton.Style = Palette.Style(artworkChangedSinceXboxRestart || WaitingRemovals.Count > 0 ? "AttentionButton" : "SecondaryButton");
             ShowCard();
         }
 

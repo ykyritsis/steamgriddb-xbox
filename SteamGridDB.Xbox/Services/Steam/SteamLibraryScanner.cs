@@ -146,6 +146,68 @@ namespace SteamGridDB.Xbox.Services.Steam
             return games.Values.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         }
 
+        /// <summary>
+        /// App IDs Steam has, for telling which games are gone. Also counts the ones it is downloading or updating, and those
+        /// in a library that cannot be reached now: a drive that is unplugged does not mean its games were uninstalled.
+        /// </summary>
+        /// <returns>Null when Steam's own list cannot be read, so nothing can be said.</returns>
+        public static async Task<HashSet<string>> GetKnownIdsAsync(StorageFolder steamFolder)
+        {
+            var ids = new HashSet<string>();
+            string vdf;
+
+            try
+            {
+                StorageFolder main = await steamFolder.GetFolderAsync("steamapps");
+                vdf = await FileIO.ReadTextAsync(await main.GetFileAsync("libraryfolders.vdf"));
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Could not read Steam's list of libraries: {ex.Message}");
+
+                return null;
+            }
+
+            MatchCollection libraries = Regex.Matches(vdf, "\"path\"\\s+\"([^\"]+)\"");
+
+            if (libraries.Count == 0)
+            {
+                return null;
+            }
+
+            for (int i = 0; i < libraries.Count; i++)
+            {
+                try
+                {
+                    StorageFolder steamApps = await StorageFolder.GetFolderFromPathAsync(Path.Combine(libraries[i].Groups[1].Value.Replace(@"\\", @"\"), "steamapps"));
+
+                    foreach (StorageFile file in await StorageSnapshot.GetAsync(async () => await steamApps.GetFilesAsync()))
+                    {
+                        Match manifest = Regex.Match(file.Name, @"^appmanifest_(\d+)\.acf$", RegexOptions.IgnoreCase);
+
+                        if (manifest.Success)
+                        {
+                            ids.Add(manifest.Groups[1].Value);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Steam library {i} cannot be reached: {ex.Message}");
+
+                    // Steam's list says which games are in each library
+                    int from = libraries[i].Index, to = i + 1 < libraries.Count ? libraries[i + 1].Index : vdf.Length;
+
+                    foreach (Match app in Regex.Matches(vdf.Substring(from, to - from), "\"(\\d+)\"\\s+\"\\d+\""))
+                    {
+                        ids.Add(app.Groups[1].Value);
+                    }
+                }
+            }
+
+            return ids;
+        }
+
         private static InstalledSteamGame ParseAppManifest(string acf, string libraryPath)
         {
             string appId = GetVdfValue(acf, "appid");

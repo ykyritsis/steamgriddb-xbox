@@ -103,6 +103,21 @@ namespace SteamGridDB.Xbox
                     return;
                 }
 
+                await WaitingRemovals.EnsureLoadedAsync();
+
+                // The Xbox app is closed now, so what was removed while it was open can go without anyone noticing
+                if (WaitingRemovals.Count > 0 && await CustomLibraryWriter.GetRunningProcessCountAsync() == 0)
+                {
+                    try
+                    {
+                        await CustomLibraryWriter.ApplyWaitingRemovalsAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"Could not finish the removals: {ex.Message}");
+                    }
+                }
+
                 // Get all subdirectories (as a copy - the live listing changes when the Xbox app writes files)
                 List<StorageFolder> folders = await StorageSnapshot.GetAsync(async () => await thirdPartyFolder.GetFoldersAsync());
 
@@ -127,7 +142,7 @@ namespace SteamGridDB.Xbox
                             continue;
                         }
 
-                        gameCacheEntries = StorageSnapshot.Copy(gameCache);
+                        gameCacheEntries = StorageSnapshot.Copy(gameCache).Where(e => platform != GamePlatform.Custom || !WaitingRemovals.Contains(e.Key, false)).ToList();
                     }
                     catch (Exception ex)
                     {
@@ -184,6 +199,7 @@ namespace SteamGridDB.Xbox
                 List<GameEntry> apps = await LoadCustomAppsAsync();
 
                 await SortOutDoublesAsync(tmpGameList);
+                await MarkMissingAsync(tmpGameList);
 
                 // Sort games alphabetically by name, with "Unknown" at the end, then apps
                 List<GameEntry> sortedGames = tmpGameList
@@ -209,6 +225,11 @@ namespace SteamGridDB.Xbox
                 if (pendingSteamGames > 0)
                 {
                     status += $", {pendingSteamGames} new Steam game{(pendingSteamGames == 1 ? " is" : "s are")} not in the Xbox app yet (it adds them when it restarts)";
+                }
+
+                if (WaitingRemovals.Count > 0)
+                {
+                    status += $". The Xbox app still shows {WaitingRemovals.Count} you removed, until you press Refresh Xbox app";
                 }
 
                 if (unreadableEntries > 0)
@@ -710,7 +731,7 @@ namespace SteamGridDB.Xbox
 
                 foreach (KeyValuePair<string, IJsonValue> entry in StorageSnapshot.Copy(appCache))
                 {
-                    if (entry.Key == "version" || entry.Value.ValueType != JsonValueType.Object)
+                    if (entry.Key == "version" || entry.Value.ValueType != JsonValueType.Object || WaitingRemovals.Contains(entry.Key, true))
                     {
                         continue;
                     }

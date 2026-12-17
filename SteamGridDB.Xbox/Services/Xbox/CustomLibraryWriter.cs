@@ -276,6 +276,17 @@ namespace SteamGridDB.Xbox.Services.Xbox
                 return 0;
             }
 
+            LastRemovalWaits = false;
+
+            // -1 means it cannot be told: then it may be open
+            if (IsHelperAvailable && await GetRunningProcessCountAsync() != 0)
+            {
+                await WaitingRemovals.AddAsync(doomed.Select(e => new KeyValuePair<string, string>(e.Key, e.Value.GetNamedString("imagePath", string.Empty))), apps);
+                LastRemovalWaits = true;
+
+                return doomed.Count;
+            }
+
             await BackupManifestAsync(folder, apps);
 
             foreach (KeyValuePair<string, JsonObject> entry in doomed)
@@ -285,34 +296,71 @@ namespace SteamGridDB.Xbox.Services.Xbox
 
             await CommitAsync(folder, root, apps);
 
-            // Only delete covers this widget created; the Xbox app's own files are not ours to remove
             foreach (KeyValuePair<string, JsonObject> entry in doomed)
             {
-                string imagePath = entry.Value.GetNamedString("imagePath", string.Empty);
+                await DeleteCoverAsync(entry.Value.GetNamedString("imagePath", string.Empty));
+            }
 
-                if (string.IsNullOrEmpty(imagePath) || !System.IO.Path.GetFileName(imagePath).StartsWith("sgdbx-", StringComparison.OrdinalIgnoreCase))
+            return doomed.Count;
+        }
+
+        /// <summary>Whether the last removal is still to be done in the Xbox app itself, because that was open.</summary>
+        public static bool LastRemovalWaits { get; private set; }
+
+        /// <summary>
+        /// Takes the games removed earlier out of the Xbox app's own lists. Restarts the Xbox app when it is open, so only
+        /// call this when the player asked for that or when it is closed.
+        /// </summary>
+        /// <returns>True when that happened, false when there was nothing to do or it did not work.</returns>
+        public static Task<bool> ApplyWaitingRemovalsAsync() => RunExclusiveAsync(async () =>
+        {
+            await WaitingRemovals.EnsureLoadedAsync();
+            bool done = false;
+
+            foreach (bool apps in new[] { false, true })
+            {
+                if (WaitingRemovals.CountOf(apps) == 0)
                 {
                     continue;
                 }
 
-                foreach (string extension in new[] { System.IO.Path.GetExtension(imagePath), ".new", ".bak" })
-                {
-                    string path = System.IO.Path.ChangeExtension(imagePath, extension);
+                StorageFolder folder = await GetManifestFolderAsync(apps);
+                JsonObject root = await ReadManifestAsync(apps);
 
-                    try
-                    {
-                        Artwork.ArtworkFileLock.Unlock(path);
-                        StorageFile file = await StorageFile.GetFileFromPathAsync(path);
-                        await file.DeleteAsync();
-                    }
-                    catch (Exception)
-                    {
-                        // Already gone
-                    }
+                if (root != null)
+                {
+                    await BackupManifestAsync(folder, apps);
+                    await CommitAsync(folder, root, apps);
+                    done |= LastCommitUsedHelper;
                 }
             }
 
-            return doomed.Count;
+            return done;
+        });
+
+        /// <summary>Only covers this widget made: the Xbox app's own files are not ours to remove.</summary>
+        private static async Task DeleteCoverAsync(string imagePath)
+        {
+            if (string.IsNullOrEmpty(imagePath) || !System.IO.Path.GetFileName(imagePath).StartsWith("sgdbx-", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            foreach (string extension in new[] { System.IO.Path.GetExtension(imagePath), ".new", ".bak" })
+            {
+                string path = System.IO.Path.ChangeExtension(imagePath, extension);
+
+                try
+                {
+                    Artwork.ArtworkFileLock.Unlock(path);
+                    StorageFile file = await StorageFile.GetFileFromPathAsync(path);
+                    await file.DeleteAsync();
+                }
+                catch (Exception)
+                {
+                    // Already gone
+                }
+            }
         }
 
         /// <summary>
@@ -504,6 +552,11 @@ namespace SteamGridDB.Xbox.Services.Xbox
                         {
                             LastCommitUsedHelper = true;
                             LastCommitReopenedXboxApp = text.Contains("reopened=1");
+
+                            foreach (string cover in await WaitingRemovals.DoneAsync(apps))
+                            {
+                                await DeleteCoverAsync(cover);
+                            }
 
                             return;
                         }
@@ -705,6 +758,15 @@ namespace SteamGridDB.Xbox.Services.Xbox
 
                 if (JsonObject.TryParse(json, out JsonObject root))
                 {
+                    // What the player removed is gone for the widget, and every change writes the list without it
+                    await WaitingRemovals.EnsureLoadedAsync();
+                    JsonObject games = GetGameCache(root);
+
+                    foreach (string key in games.Keys.Where(k => WaitingRemovals.Contains(k, apps)).ToList())
+                    {
+                        games.Remove(key);
+                    }
+
                     return root;
                 }
 

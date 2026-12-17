@@ -1,15 +1,17 @@
 # Changelog
 
-## 2.6.4
+## 2.6.5
 
 **New**
 - **Show each game once:** when a Steam game you added was found by the Xbox app as well, it is there twice. The Library tab says so and removes the second copy for you, and your cover stays. Nothing is uninstalled. When the Xbox app only shows the one you added, the widget lists only that one too.
+- **Uninstalled games are marked:** their cover is dimmed and the row says "Not installed". Remove them all at once with the button above the list. Games that are updating, or on a drive that is unplugged, are not marked.
 - **Real covers for added Steam games:** when no site has one, the widget uses the cover from your Steam library, then the icon of the game itself. Games that had the Steam icon get a better cover by themselves.
 - **End stream works in every situation:** while a stream is starting or reconnecting, when its window hangs, and after it failed. If the PC does not answer, it is ended as soon as it does.
 - A stop button next to the games ends whatever is open on the PC, also when it was started elsewhere.
 
 **Changed**
 - The Streaming tab shows your games the moment it opens, and you can press Play straight away. The list updates quietly, and a new game shows up without waiting for all the pictures.
+- Removing games no longer restarts the Xbox app while it is open. They go from the widget right away, and from the Xbox app when you press Refresh Xbox app or after you close it.
 - Choosing a cover is faster: every site is asked at the same time, covers show up as they arrive, and opening the same game again is instant.
 - The Library tab keeps only the covers of the rows on screen in memory, and none while you use another tab or play.
 - Add games no longer ticks Steam games right after the Xbox app was reset: it finds those itself a few minutes later.

@@ -57,10 +57,67 @@ namespace SteamGridDB.Xbox
                 return;
             }
 
-            ContentDialog dialog = CreateDialog("Remove games", null, "Remove");
-            dialog.Content = BuildRemovalList(rows, dialog);
+            await ChooseAndRemoveAsync("Remove games", rows, null, false);
+        }
 
-            if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        private List<RemovalRow> missingGames = new List<RemovalRow>();
+
+        /// <summary>
+        /// Marks the games that are not installed any more, and offers to remove the ones the player added. The Xbox app takes
+        /// those it found itself off its list on its own.
+        /// </summary>
+        private async Task MarkMissingAsync(List<GameEntry> games)
+        {
+            var missing = new List<RemovalRow>();
+
+            try
+            {
+                HashSet<string> steam = await GetKnownSteamIdsAsync();
+
+                foreach (RemovalRow row in (await CheckAddedGamesAsync(steam)).Where(r => r.IsMissing))
+                {
+                    GameEntry game = games.FirstOrDefault(g => g.Platform == GamePlatform.Custom && string.Equals(g.XboxPlatformId?.Trim('{', '}'), row.Id.Trim('{', '}'), StringComparison.OrdinalIgnoreCase));
+
+                    if (game != null)
+                    {
+                        game.IsMissing = true;
+                        missing.Add(row);
+                    }
+                }
+
+                foreach (GameEntry game in games.Where(g => steam != null && g.Platform == GamePlatform.Steam && !g.IsPendingInXboxApp && !string.IsNullOrEmpty(g.ExternalPlatformId) && !steam.Contains(g.ExternalPlatformId)))
+                {
+                    game.IsMissing = true;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Could not look for uninstalled games: {ex.Message}");
+            }
+
+            missingGames = missing.OrderBy(r => r.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
+            MissingNote.Visibility = missing.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            MissingText.Text = missing.Count == 1 ? $"{missing[0].Title} is not installed any more" : $"{missing.Count} games are not installed any more";
+        }
+
+        private async void Missing_Click(object sender, RoutedEventArgs e)
+        {
+            if (IsBusy)
+            {
+                StatusText.Text = "Please wait for the current operation to finish";
+            }
+            else if (missingGames.Count > 0)
+            {
+                await ChooseAndRemoveAsync("Not installed any more", missingGames, "These games cannot start from the Xbox app any more. Untick a game to keep it.", true);
+            }
+        }
+
+        private async Task ChooseAndRemoveAsync(string title, List<RemovalRow> rows, string explanation, bool ticked)
+        {
+            ContentDialog dialog = CreateDialog(title, null, "Remove");
+            dialog.Content = BuildRemovalList(rows, dialog, explanation, ticked);
+
+            if (!await ConfirmAsync(dialog))
             {
                 return;
             }
@@ -90,17 +147,36 @@ namespace SteamGridDB.Xbox
 
         private async Task<List<RemovalRow>> GetRemovableAsync()
         {
-            List<AddedGame> games = AddedGameChecker.Check(await CustomLibraryWriter.GetEntriesAsync(), null);
-            HashSet<string> steam = await GetInstalledSteamIdsAsync();
+            List<RemovalRow> rows = await CheckAddedGamesAsync(await GetKnownSteamIdsAsync());
+
+            rows.AddRange(GameEntries.Where(g => g.Platform == GamePlatform.App).Select(a => new RemovalRow { Id = a.XboxPlatformId, Title = a.Name, Detail = "App", IsApp = true }));
+
+            return rows.OrderBy(r => r.IsMissing ? 0 : r.IsApp ? 2 : 1).ThenBy(r => r.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+
+        private static async Task<List<RemovalRow>> CheckAddedGamesAsync(HashSet<string> steam)
+        {
+            List<ScannedGame> recomps = await Task.Run(() =>
+            {
+                try
+                {
+                    return RecompLauncherLibrary.IsInstalled ? RecompLauncherLibrary.Read(out List<string> _) : null;
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+            });
+
+            // No games at all is more likely a list that could not be read
+            List<AddedGame> games = AddedGameChecker.Check(await CustomLibraryWriter.GetEntriesAsync(), recomps?.Count > 0 ? recomps : null);
             var rows = new List<RemovalRow>();
 
             foreach (AddedGame game in games)
             {
-                string args = game.Entry.ExecutableCommandArgs ?? string.Empty;
                 string problem = game.Problem;
 
-                if (problem == null && steam != null && args.StartsWith(CustomLibraryWriter.SteamLaunchPrefix, StringComparison.OrdinalIgnoreCase) &&
-                    !steam.Contains(args.Substring(CustomLibraryWriter.SteamLaunchPrefix.Length).Trim().TrimEnd('/')))
+                if (problem == null && steam != null && SteamIdOf(game.Entry) is string id && !steam.Contains(id))
                 {
                     problem = "no longer installed in Steam";
                 }
@@ -115,20 +191,17 @@ namespace SteamGridDB.Xbox
                 });
             }
 
-            rows.AddRange(GameEntries.Where(g => g.Platform == GamePlatform.App).Select(a => new RemovalRow { Id = a.XboxPlatformId, Title = a.Name, Detail = "App", IsApp = true }));
-
-            return rows.OrderBy(r => r.IsMissing ? 0 : r.IsApp ? 2 : 1).ThenBy(r => r.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
+            return rows;
         }
 
-        /// <summary>App IDs installed in Steam, or null when Steam's list could not be read (then nothing is called missing).</summary>
-        private static async Task<HashSet<string>> GetInstalledSteamIdsAsync()
+        /// <summary>App IDs Steam has, or null when Steam's list could not be read (then nothing is called missing).</summary>
+        private static async Task<HashSet<string>> GetKnownSteamIdsAsync()
         {
             try
             {
                 StorageFolder folder = await SteamLibraryScanner.FindSteamFolderAsync(AppSettings.SteamPath);
-                List<InstalledSteamGame> installed = folder == null ? null : await SteamLibraryScanner.GetInstalledGamesAsync(folder);
 
-                return installed == null || installed.Count == 0 ? null : new HashSet<string>(installed.Select(g => g.AppId));
+                return folder == null ? null : await SteamLibraryScanner.GetKnownIdsAsync(folder);
             }
             catch (Exception)
             {

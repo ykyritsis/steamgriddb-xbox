@@ -56,6 +56,13 @@ namespace SteamGridDB.Xbox
                 {
                     StatusText.Text = "Nothing to remove - it may already be gone from the Xbox app";
                 }
+                else if (CustomLibraryWriter.LastRemovalWaits)
+                {
+                    StatusText.Text = $"Removed {what}. The Xbox app still shows it until you press Refresh Xbox app";
+
+                    // Its files are the same as before, so the list would not be read again by itself
+                    loadedManifestSignature = null;
+                }
                 else if (!CustomLibraryWriter.LastCommitUsedHelper && CustomLibraryWriter.IsHelperAvailable)
                 {
                     StatusText.Text = $"Removed {what}, but the widget's helper did not respond, so the Xbox app may put it back. Restart the PC and try again if it reappears.";
