@@ -21,6 +21,7 @@ namespace SteamGridDB.Xbox.Models
         private string imageFileName;
         private string imageFilePath;
         private BitmapImage image;
+        private bool hasImage;
         private bool hasBackup;
         private bool hasSteamGridDBMatch;
 
@@ -202,11 +203,35 @@ namespace SteamGridDB.Xbox.Models
             get => image;
             set
             {
-                if (image != value)
+                ShowPicture(value);
+                HasImage = value != null;
+            }
+        }
+
+        /// <summary>
+        /// Puts the unpacked cover in memory or, with null, takes it out again. The game keeps its cover either way.
+        /// </summary>
+        public void ShowPicture(BitmapImage picture)
+        {
+            if (image != picture)
+            {
+                image = picture;
+                OnPropertyChanged(nameof(Image));
+            }
+        }
+
+        /// <summary>
+        /// Whether the game has a cover. Its picture is only in memory (Image) while the row is on screen.
+        /// </summary>
+        public bool HasImage
+        {
+            get => hasImage;
+            set
+            {
+                if (hasImage != value)
                 {
-                    image = value;
+                    hasImage = value;
                     OnPropertyChanged();
-                    OnPropertyChanged(nameof(HasImage));
                     OnPropertyChanged(nameof(ImageVisibility));
                     OnPropertyChanged(nameof(PlaceholderVisibility));
                     OnPropertyChanged(nameof(ArtworkStatus));
@@ -224,10 +249,10 @@ namespace SteamGridDB.Xbox.Models
                 if (IsPendingInXboxApp)
                 {
                     // Installed in Steam, but the Xbox app has not listed it yet (it scans Steam when it starts)
-                    return Image == null ? "Not in the Xbox app yet" : "Not in the Xbox app yet - cover ready";
+                    return !HasImage ? "Not in the Xbox app yet" : "Not in the Xbox app yet - cover ready";
                 }
 
-                if (Image == null)
+                if (!HasImage)
                 {
                     return "No cover yet";
                 }
@@ -310,9 +335,8 @@ namespace SteamGridDB.Xbox.Models
             }
         }
 
-        public bool HasImage => Image != null;
-        public Visibility ImageVisibility => Image != null ? Visibility.Visible : Visibility.Collapsed;
-        public Visibility PlaceholderVisibility => Image == null ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility ImageVisibility => HasImage ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility PlaceholderVisibility => HasImage ? Visibility.Collapsed : Visibility.Visible;
 
         public event PropertyChangedEventHandler PropertyChanged;
 

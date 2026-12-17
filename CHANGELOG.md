@@ -1,12 +1,19 @@
 # Changelog
 
-## 2.5.3
+## 2.6
 
 **New**
+- **Show each game once:** when a Steam game you added was found by the Xbox app as well, it is there twice. The Library tab says so and removes the second copy for you, and your cover stays. Nothing is uninstalled, and games the Xbox app hides are left alone.
 - **End stream works in every situation:** while a stream is starting or reconnecting, when its window hangs, and after it failed. If the PC does not answer, it is ended as soon as it does.
 - A stop button next to the games ends whatever is open on the PC, also when it was started elsewhere.
 
+**Changed**
+- The Streaming tab shows your games the moment it opens, and you can press Play straight away. The list updates quietly, and a new game shows up without waiting for all the pictures.
+- The Library tab keeps only the covers of the rows on screen in memory, and none while you use another tab or play.
+- Add games no longer ticks Steam games right after the Xbox app was reset: it finds those itself a few minutes later.
+
 **Fixed**
+- Updating or shutting down took longer than needed, because Windows could not ask the widget's helper to close.
 - When a stream could not start, the PC had already opened it and kept its own screen off, with no way to end it from the widget. What was just opened is now closed again, and what was open before stays on the tab with End stream.
 - A stream that fails because the picture cannot get through says so, and what to check on the PC: a mobile hotspot, VPN or firewall.
 - Leaving the Streaming tab while it read the games could leave a hidden Moonlight running, which used battery. That cannot happen any more, and ones left behind are ended.

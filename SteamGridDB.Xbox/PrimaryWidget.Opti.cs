@@ -23,6 +23,11 @@ namespace SteamGridDB.Xbox
             if (active)
             {
                 ShowOptiScalerGames();
+                LibraryShown();
+            }
+            else
+            {
+                LibraryHidden();
             }
         }
 

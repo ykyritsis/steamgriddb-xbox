@@ -197,6 +197,12 @@
     <Compile Include="Services\StorageSnapshot.cs" />
     <Compile Include="Services\Artwork\AppIconTiles.cs" />
     <Compile Include="Services\Artwork\CoverVault.cs" />
+    <Compile Include="PrimaryWidget.Pictures.cs">
+      <DependentUpon>PrimaryWidget.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="PrimaryWidget.Doubles.cs">
+      <DependentUpon>PrimaryWidget.xaml</DependentUpon>
+    </Compile>
     <Compile Include="PrimaryWidget.Covers.cs">
       <DependentUpon>PrimaryWidget.xaml</DependentUpon>
     </Compile>

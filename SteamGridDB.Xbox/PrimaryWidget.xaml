@@ -140,7 +140,29 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
+                <Grid
+                    x:Name="DoublesNote"
+                    Grid.Row="2"
+                    Grid.ColumnSpan="3"
+                    Margin="0,8,0,0"
+                    Visibility="Collapsed">
+                    <TextBlock
+                        x:Name="DoublesText"
+                        Margin="0,0,120,0"
+                        VerticalAlignment="Center"
+                        FontSize="13"
+                        Foreground="{StaticResource Amber}"
+                        TextTrimming="CharacterEllipsis" />
+                    <Button
+                        Height="28"
+                        HorizontalAlignment="Right"
+                        Click="Doubles_Click"
+                        Content="Show once"
+                        FontSize="13"
+                        Style="{StaticResource SecondaryButton}" />
+                </Grid>
                 <TextBox
                     x:Name="SearchGamesBox"
                     Height="34"
@@ -247,8 +269,15 @@
                     Padding="14,0,14,8"
                     Background="Transparent"
                     IsItemClickEnabled="False"
+                    ContainerContentChanging="GameEntriesListView_ContainerContentChanging"
                     ItemsSource="{x:Bind DisplayedEntries}"
                     SelectionMode="None">
+                    <!--  Half a screen of rows is kept ready on each side; the default is two whole screens  -->
+                    <ListView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsStackPanel CacheLength="1" />
+                        </ItemsPanelTemplate>
+                    </ListView.ItemsPanel>
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem">
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />

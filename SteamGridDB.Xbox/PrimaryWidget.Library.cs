@@ -17,7 +17,6 @@ using Windows.UI.ViewManagement.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media.Animation;
-using Windows.UI.Xaml.Media.Imaging;
 using Windows.Web.Http;
 
 using SteamGridDB.Xbox.Models;
@@ -73,6 +72,8 @@ namespace SteamGridDB.Xbox
             try
             {
                 GameEntries.Clear();
+                onScreen.Clear();
+                offScreen.Clear();
                 coverFileNames.Clear();
                 RefreshDisplayedEntries();
                 StatusText.Text = "Attempting to access ThirdPartyLibraries...";
@@ -234,6 +235,7 @@ namespace SteamGridDB.Xbox
                     StatusText.Text = looked == null ? status : $"{status}. {looked}";
                 }
 
+                await FindDoublesAsync();
                 await WatchManifestsAsync(thirdPartyFolder);
             }
             catch (Exception ex)
@@ -484,13 +486,13 @@ namespace SteamGridDB.Xbox
                     }
 
                     string imageFileName = await ResolveCoverFileNameAsync(steamImages, $"steam_{game.AppId}");
-                    BitmapImage image = null;
+                    bool hasImage = false;
 
                     if (await steamImages.TryGetItemAsync(imageFileName) is StorageFile imageFile)
                     {
                         try
                         {
-                            image = await LoadBitmapAsync(imageFile);
+                            hasImage = await HasPictureAsync(imageFile);
                         }
                         catch (Exception ex)
                         {
@@ -503,12 +505,12 @@ namespace SteamGridDB.Xbox
                         Name = game.Name,
                         XboxPlatformId = game.AppId,
                         ExternalPlatformId = game.AppId,
-                        ImageFileName = image == null ? "Not found" : imageFileName,
+                        ImageFileName = !hasImage ? "Not found" : imageFileName,
                         ImageFilePath = Path.Combine(steamImages.Path, imageFileName),
                         ImageFolder = steamImages,
                         Platform = GamePlatform.Steam,
                         AddedDate = DateTime.Now,
-                        Image = image,
+                        HasImage = hasImage,
                         HasBackup = await steamImages.TryGetItemAsync(GetSiblingFileName(imageFileName, backupImageExtension)) != null,
                         IsCustomised = await steamImages.TryGetItemAsync(GetSiblingFileName(imageFileName, newImageExtension)) != null,
                         IsPendingInXboxApp = true
@@ -825,7 +827,7 @@ namespace SteamGridDB.Xbox
             }
 
             string imageFileName = string.IsNullOrEmpty(imageFilePath) ? "No image path" : Path.GetFileName(imageFilePath);
-            BitmapImage image = null;
+            bool hasImage = false;
             bool hasBackup = false;
             bool isCustomised = false;
 
@@ -838,7 +840,7 @@ namespace SteamGridDB.Xbox
                 {
                     try
                     {
-                        image = await LoadBitmapAsync(imageFile);
+                        hasImage = await HasPictureAsync(imageFile);
                     }
                     catch (Exception ex)
                     {
@@ -889,7 +891,7 @@ namespace SteamGridDB.Xbox
                 ImageFolder = imageFolder,
                 Platform = platform,
                 AddedDate = DateTimeOffset.FromUnixTimeMilliseconds(timestamp).LocalDateTime,
-                Image = image,
+                HasImage = hasImage,
                 HasBackup = hasBackup,
                 IsCustomised = isCustomised
             };

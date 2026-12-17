@@ -48,10 +48,13 @@ namespace LibraryManager
             return null;
         }
 
-        /// <summary>Throws away what was asked in an earlier session: nobody expects that press to do something now.</summary>
+        /// <summary>
+        /// Throws away what was asked in an earlier session: nobody expects that press to do something now. A press of the
+        /// last seconds was made while the helper was starting, and counts.
+        /// </summary>
         public static void Forget(string folder)
         {
-            foreach (var f in Directory.GetFiles(folder, "req-*")) Remove(f);
+            foreach (var f in Directory.GetFiles(folder, "req-*")) if (DateTime.UtcNow - File.GetLastWriteTimeUtc(f) > TimeSpan.FromSeconds(20)) Remove(f);
         }
 
         /// <summary>What was asked since the last time, oldest first. A damaged request is dropped.</summary>

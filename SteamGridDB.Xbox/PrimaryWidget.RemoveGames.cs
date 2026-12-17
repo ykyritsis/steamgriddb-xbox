@@ -136,16 +136,16 @@ namespace SteamGridDB.Xbox
             }
         }
 
-        private static UIElement BuildRemovalList(List<RemovalRow> rows, ContentDialog dialog)
+        private static UIElement BuildRemovalList(List<RemovalRow> rows, ContentDialog dialog, string explanation = null, bool ticked = false)
         {
             int missing = rows.Count(r => r.IsMissing);
             var list = new StackPanel { Spacing = 4 };
 
             void Count()
             {
-                int ticked = rows.Count(r => r.Box.IsChecked == true);
-                dialog.PrimaryButtonText = ticked == 0 ? "Remove" : $"Remove {ticked}";
-                dialog.IsPrimaryButtonEnabled = ticked > 0;
+                int chosen = rows.Count(r => r.Box.IsChecked == true);
+                dialog.PrimaryButtonText = chosen == 0 ? "Remove" : $"Remove {chosen}";
+                dialog.IsPrimaryButtonEnabled = chosen > 0;
             }
 
             foreach (RemovalRow row in rows)
@@ -154,7 +154,7 @@ namespace SteamGridDB.Xbox
                 text.Children.Add(new TextBlock { Text = row.Title, FontSize = 14, FontWeight = Windows.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
                 text.Children.Add(new TextBlock { Text = row.Detail, FontSize = 12, Foreground = Palette.Get(row.IsMissing ? "Amber" : "Muted"), TextTrimming = TextTrimming.CharacterEllipsis });
 
-                row.Box = new CheckBox { Content = text, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(8, 0, 0, 0) };
+                row.Box = new CheckBox { IsChecked = ticked, Content = text, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(8, 0, 0, 0) };
                 Windows.UI.Xaml.Automation.AutomationProperties.SetName(row.Box, $"{row.Title}, {row.Detail}");
                 row.Box.Click += (s, e) => Count();
                 list.Children.Add(new Border { Background = Palette.Get("Row"), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 7, 10, 7), Child = row.Box });
@@ -188,7 +188,7 @@ namespace SteamGridDB.Xbox
 
             var note = new TextBlock
             {
-                Text = "Nothing gets uninstalled. Games the Xbox app finds by itself are not listed: it adds them again while they are installed.",
+                Text = explanation ?? "Nothing gets uninstalled. Games the Xbox app finds by itself are not listed: it adds them again while they are installed.",
                 FontSize = 12,
                 Foreground = Palette.Get("Muted"),
                 TextWrapping = TextWrapping.Wrap,

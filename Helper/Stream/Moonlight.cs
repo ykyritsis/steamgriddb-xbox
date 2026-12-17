@@ -234,8 +234,11 @@ namespace LibraryManager.Stream
 
         public static string NameOf(string host, long id) { string name; return Names(host).TryGetValue(id, out name) ? name : null; }
 
-        /// <summary>Asks Moonlight for the PC's games. Takes a few seconds; nothing is shown on screen.</summary>
-        public static List<Game> List(string exe, string host, string artFolder, out string error)
+        /// <summary>
+        /// Asks Moonlight for the PC's games; nothing is shown on screen. Moonlight writes down the games at once and then
+        /// waits for every picture, so what it has written is passed on meanwhile.
+        /// </summary>
+        public static List<Game> List(string exe, string host, string artFolder, Action<List<Game>> known, out string error)
         {
             error = null;
             var start = new ProcessStartInfo(exe, "list " + host + " --csv") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.Default };
@@ -245,12 +248,23 @@ namespace LibraryManager.Stream
                 DieWithUs(p);
                 var output = p.StandardOutput.ReadToEndAsync();
                 p.StandardError.ReadToEndAsync();
-                for (var i = 0; i < 300 && !_listStop && !p.WaitForExit(100); i++) { }
+                string last = Key(Saved(host, artFolder)), before = last;
+                for (var i = 1; i <= 300 && !_listStop && !p.WaitForExit(100); i++)
+                {
+                    if (i % 10 != 0) continue;
+                    var now = Saved(host, artFolder);
+                    string key = Key(now), seen = before;
+                    before = key;
+                    // Twice the same: it can be in the middle of writing them down
+                    if (now.Count == 0 || key == last || key != seen) continue;
+                    last = key;
+                    known(now);
+                }
                 if (!p.HasExited)
                 {
                     // It waits for every cover picture, and the PC can take very long over one. What it got so far is kept
                     try { p.Kill(); } catch (InvalidOperationException) { }
-                    Log.Write("list not finished, using the saved one");
+                    Log.Write(_listStop ? "list stopped for something else" : "list not finished after 30 s, using the saved one");
                     var saved = Saved(host, artFolder);
                     if (saved.Count == 0) error = "Moonlight did not answer";
                     return saved.Count == 0 ? null : saved;
@@ -274,6 +288,8 @@ namespace LibraryManager.Stream
             }
             return Sorted(games);
         }
+
+        private static string Key(List<Game> games) { return string.Join("|", games.Select(g => g.Id + g.Name)); }
 
         private static List<Game> Sorted(List<Game> games)
         {

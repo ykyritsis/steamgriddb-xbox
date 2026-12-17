@@ -27,7 +27,7 @@ namespace LibraryManager.Stream
         private static GameList _games = new GameList();
         private static string _auto;                             // the PC picked while the player has not chosen one
         private static string _gamesOf;                           // the PC the list belongs to
-        private static bool _listing, _listWanted;
+        private static bool _listing, _listWanted, _listShown;
         private static DateTime _listTried = DateTime.MinValue, _wakeUntil = DateTime.MinValue, _streamSeen = DateTime.MinValue;
         private static Client _client = new Client();
         private static volatile bool _stop, _watched = true;
@@ -114,7 +114,7 @@ namespace LibraryManager.Stream
                     if (_client.Found) Process.Start(new ProcessStartInfo(_client.Path) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(_client.Path) }).Dispose();
                     break;
                 case "refresh":
-                    _listWanted = true;
+                    if (_listing) _listShown = true; else _listWanted = true;
                     break;
                 case "set":
                     var stats = Stats();
@@ -240,7 +240,7 @@ namespace LibraryManager.Stream
                 return new State
                 {
                     Beat = Json.Now(), XboxLogo = _xboxLogo, Client = _client, Hosts = Shown(), Host = host == null ? null : host.Id, Link = LinkTo(host), Games = games,
-                    Listing = _listing, ListError = _listError, Stream = stream, Running = running, Busy = _busy, Quality = _settings.Quality, Own = Moonlight.Own(), Screen = Screen(), AutoKbps = _settings.Quality.Fitting(),
+                    Listing = _listing && _listShown, ListError = _listError, Stream = stream, Running = running, Busy = _busy, Quality = _settings.Quality, Own = Moonlight.Own(), Screen = Screen(), AutoKbps = _settings.Quality.Fitting(),
                     Player = Places.Player, Note = _note, NoteId = _noteId
                 };
             }
@@ -367,6 +367,8 @@ namespace LibraryManager.Stream
             if (_listing || !_watched || h == null || !h.Online || !_client.Found || _busy != null || _gamesOf != h.Id) return;
             var old = Json.Now() - _games.At > ListAge.TotalMilliseconds && DateTime.UtcNow - _listTried > TimeSpan.FromMinutes(1);
             if (!_listWanted && !old || Moonlight.StreamWindow() != IntPtr.Zero) return;
+            // Only said when somebody asked or there is nothing to show yet. Otherwise the games on screen change by themselves
+            _listShown = _listWanted || _games.Games.Count == 0;
             _listWanted = false;
             _listing = true;
             Moonlight.AllowListing();
@@ -376,7 +378,7 @@ namespace LibraryManager.Stream
                 try
                 {
                     string error;
-                    var games = Moonlight.List(_client.Path, h.Id, _art, out error);
+                    var games = Moonlight.List(_client.Path, h.Id, _art, now => { lock (Gate) if (_gamesOf == h.Id) _games = new GameList { At = _games.At, Games = now }; }, out error);
                     lock (Gate)
                     {
                         _listError = error;

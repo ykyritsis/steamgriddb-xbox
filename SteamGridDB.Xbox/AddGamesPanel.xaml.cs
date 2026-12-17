@@ -460,6 +460,8 @@ namespace SteamGridDB.Xbox
                 : game.TitleIsKnown ? game.RawName : TitleMatcher.CleanName(game.RawName);
         }
 
+        internal IEnumerable<GameEntry> AddedGames => AddedRows.Select(r => r.Cover).Where(c => c != null);
+
         private void ShowAddedGames()
         {
             AddedRows.Clear();
@@ -474,6 +476,11 @@ namespace SteamGridDB.Xbox
             AddedText.Text = $"Added games ({AddedRows.Count})";
             RepairButton.Visibility = repairable > 0 ? Visibility.Visible : Visibility.Collapsed;
             RepairButton.Content = $"Fix {repairable} moved game{(repairable == 1 ? string.Empty : "s")}";
+
+            if (Visibility == Visibility.Visible)
+            {
+                var _ = host.ShowPicturesAsync(AddedGames);
+            }
         }
 
         /// <summary>

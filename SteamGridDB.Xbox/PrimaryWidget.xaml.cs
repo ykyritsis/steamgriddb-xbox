@@ -205,6 +205,7 @@ namespace SteamGridDB.Xbox
                 if (currentSelectedGame != value)
                 {
                     currentSelectedGame = value;
+                    var _ = ShowPictureAsync(value);
                     OnPropertyChanged(nameof(CurrentSelectedGame));
                 }
             }
@@ -391,6 +392,11 @@ namespace SteamGridDB.Xbox
             FixLibraryButton.Visibility = LibraryListPanel.Visibility;
             AddGamesButton.Visibility = AddGames.Visibility;
             HubPage.Current?.ShowHints();
+
+            if (adding)
+            {
+                var _ = ShowPicturesAsync(AddGames.AddedGames);
+            }
 
             RefreshDisplayedEntries();
         }

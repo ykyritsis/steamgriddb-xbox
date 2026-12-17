@@ -88,6 +88,12 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
         {
             string prefix = game.StoreIds.FirstOrDefault()?.Split(':')[0];
 
+            // After it was reset or newly installed it has read nothing yet, and will list all of Steam a few minutes later
+            if (prefix == "steam" && !storeIds.Any(i => i.StartsWith("steam:", StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+
             // Only launchers it has listed something from; the others it evidently does not read
             return prefix != null && game.InstallFolder != null && storeIds.Any(i => i.StartsWith(prefix + ":", StringComparison.OrdinalIgnoreCase)) &&
                    NativeFiles.Find(game.InstallFolder)?.Created > lastUpdate;

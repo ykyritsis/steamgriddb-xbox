@@ -196,7 +196,7 @@ namespace SteamGridDB.Xbox
             double now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
             List<GameEntry> games = GameEntries
-                .Where(g => g.Image == null && g.ImageFolder != null && !string.IsNullOrEmpty(g.ImageFilePath) && !GamePlatformHelper.IsCustomLibrary(g.Platform)
+                .Where(g => !g.HasImage && g.ImageFolder != null && !string.IsNullOrEmpty(g.ImageFilePath) && !GamePlatformHelper.IsCustomLibrary(g.Platform)
                     && (g.HasSteamGridDBMatch || (useStores && g.Name != unknownName)) && now - tries.GetNamedNumber(CoverKey(g), 0) > 24 * 3600)
                 .Take(maxCoversToFill)
                 .ToList();
@@ -271,11 +271,11 @@ namespace SteamGridDB.Xbox
             switch (filter)
             {
                 case "nocover":
-                    return game.Image == null;
+                    return !game.HasImage;
                 case "mine":
-                    return game.Image != null && (game.IsCustomised || game.HasBackup);
+                    return game.HasImage && (game.IsCustomised || game.HasBackup);
                 case "xbox":
-                    return game.Image != null && !game.IsCustomised && !game.HasBackup;
+                    return game.HasImage && !game.IsCustomised && !game.HasBackup;
                 case "added":
                     return game.Platform == GamePlatform.Custom || game.Platform == GamePlatform.App;
                 case "opti":

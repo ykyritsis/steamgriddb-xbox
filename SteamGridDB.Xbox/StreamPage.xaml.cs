@@ -142,6 +142,7 @@ namespace SteamGridDB.Xbox
 
             if (alive)
             {
+                lastTime = null;
                 RepeatEnd();
 
                 // The helper writes every second to say it is there. Only news is drawn, and now and then the minutes
@@ -156,6 +157,13 @@ namespace SteamGridDB.Xbox
             }
             else
             {
+                if (shownNews == null && state != null)
+                {
+                    ShowLast();
+                }
+
+                state = lastTime ?? state;
+
                 await HelperLink.Streaming.StartAsync();
 
                 if (DateTime.UtcNow - since > TimeSpan.FromSeconds(12))
@@ -176,6 +184,31 @@ namespace SteamGridDB.Xbox
         }
 
         // ------------------------------------------------------------------ what the helper sees
+
+        private JsonObject lastTime;
+
+        /// <summary>
+        /// The games as they were last time, while the helper starts. Whether the PC is there and what is open on it can have
+        /// changed, so nothing is said about that. A press already counts: the helper reads it when it is there.
+        /// </summary>
+        private void ShowLast()
+        {
+            lastTime = state = JsonObject.Parse(state.Stringify());
+
+            foreach (string name in new[] { "stream", "running", "busy", "note", "noteId", "listError", "listing" })
+            {
+                state.Remove(name);
+            }
+
+            if (Json.Str(state, "host") != null)
+            {
+                state["link"] = JsonValue.CreateStringValue("checking");
+            }
+
+            Show();
+            shownNews = string.Empty;
+            lastNote = -1;
+        }
 
         private void Show()
         {

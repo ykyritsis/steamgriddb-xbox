@@ -40,9 +40,19 @@ function Note($l){ (Get-Content "$R\player.log" -Raw) -match $l }
 Ping; $h=Start-Process "$Base\helper\LibraryManagerHelper.exe" $a -PassThru
 Wait 'online' { param($s) $s.link -eq 'online' }
 Check 'left-behind list ended' $old.HasExited
-Wait 'list being read' { param($s) $s.listing -and (Lists) -eq 1 }
+Wait 'saved games shown, nothing said about the update' { param($s) -not $s.listing -and @($s.games).Count -eq 5 -and (Lists) -eq 1 }
+# a game the PC got new: Moonlight writes it down long before it has all pictures
+$n="$K\hosts\2\apps\6"; [void](New-Item $n -Force); Set-ItemProperty $n name 'Brand New'; Set-ItemProperty $n id 106 -Type DWord
+Wait 'new game shown while the list hangs' { param($s) @($s.games).Count -eq 6 -and (Lists) -eq 1 }
+Remove-Item $n; Wait 'and a removed one goes' { param($s) @($s.games).Count -eq 5 -and (Lists) -eq 1 }
+Send 'refresh'; Wait 'a pressed refresh is shown' { param($s) $s.listing }
 Stop-Process -Id $h.Id -Force; Start-Sleep 1; Check 'list gone together with the helper' ((Lists) -eq 0)
-Remove-Item "$F\hanglist"; Ping; $h=Start-Process "$Base\helper\LibraryManagerHelper.exe" $a -PassThru
+# a press while the helper starts counts, one of an earlier session does not
+Remove-Item "$F\hanglist"; Send 'set' 'fps' '30'; $old=(Get-ChildItem "$W\req-*.json")[0]; $old.LastWriteTimeUtc=[DateTime]::UtcNow.AddMinutes(-1); Send 'set' 'stats' 'on'
+Ping; $h=Start-Process "$Base\helper\LibraryManagerHelper.exe" $a -PassThru
+Wait 'press during the start counts' { param($s) $s.quality.stats -eq 'on' }
+Check 'old press forgotten' ((State).quality.fps -ne 30)
+Send 'set' 'stats' ''; Send 'refresh'; Wait 'reading' { param($s) $s.listing }
 Wait 'games read' { param($s) @($s.games).Count -eq 5 -and -not $s.listing } 15
 
 # today: video blocked, nothing open before

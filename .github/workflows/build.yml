@@ -127,6 +127,8 @@ jobs:
           dotnet build Helper\Helper.csproj -c Release -o "$w\helper"
           if ($LASTEXITCODE) { exit 1 }
           & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" -nologo -target:exe "-out:$w\fake\bin\Moonlight.exe" tests\streaming\Moonlight.cs
+          & tests\streaming\closing.ps1 -Helper "$w\helper\LibraryManagerHelper.exe" -Work "$w\closing"
+          if ($LASTEXITCODE) { exit 1 }
           & tests\streaming\test.ps1 -Work $w
 
   release:
