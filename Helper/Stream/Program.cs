@@ -240,7 +240,7 @@ namespace LibraryManager.Stream
                 return new State
                 {
                     Beat = Json.Now(), XboxLogo = _xboxLogo, Client = _client, Hosts = Shown(), Host = host == null ? null : host.Id, Link = LinkTo(host), Games = games,
-                    Listing = _listing && _listShown, ListError = _listError, Stream = stream, Running = running, Busy = _busy, Quality = _settings.Quality, Own = Moonlight.Own(), Screen = Screen(), AutoKbps = _settings.Quality.Fitting(),
+                    Listing = _listing && _listShown, ListError = _listError, Stream = stream, Running = running, Busy = _busy ?? (_ending ? "ending" : null), Quality = _settings.Quality, Own = Moonlight.Own(), Screen = Screen(), AutoKbps = _settings.Quality.Fitting(),
                     Player = Places.Player, Note = _note, NoteId = _noteId
                 };
             }
