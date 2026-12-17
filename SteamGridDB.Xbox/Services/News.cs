@@ -3,15 +3,14 @@ namespace SteamGridDB.Xbox.Services
     /// <summary>What the "What's new" window lists: the things a player would want to know, newest release only.</summary>
     public static class News
     {
-        public const string Version = "2.5.2";
+        public const string Version = "2.5.3";
 
         // Icon, title, one sentence
         public static readonly (string, string, string)[] Items =
         {
-            ("\uE71A", "End stream ends it", "The game closes and your PC gets its own screen back."),
-            ("\uE769", "Disconnect and Reconnect", "Leave everything open on the PC, change your settings, and go back where you were."),
-            ("\uE9D9", "Stats", "Turning them on or off during a stream works again."),
-            ("\uE72C", "New Xbox app", "Works with the rebuilt Xbox app from the preview.")
+            ("\uE71A", "End stream always ends it", "Also while it starts, when it hangs, or when the PC does not answer at first."),
+            ("\uE7BA", "When a stream cannot start", "Your PC gets its screen back, and the widget says what to check."),
+            ("\uE83F", "Less battery used", "No hidden Moonlight stays behind any more.")
         };
     }
 }
