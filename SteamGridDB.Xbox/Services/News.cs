@@ -3,7 +3,7 @@ namespace SteamGridDB.Xbox.Services
     /// <summary>What the "What's new" window lists: the things a player would want to know, newest release only.</summary>
     public static class News
     {
-        public const string Version = "2.6.0";
+        public const string Version = "2.6.1";
 
         // Icon, title, one sentence
         public static readonly (string, string, string)[] Items =

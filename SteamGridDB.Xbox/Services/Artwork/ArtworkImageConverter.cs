@@ -77,8 +77,9 @@ namespace SteamGridDB.Xbox.Services.Artwork
         /// <param name="source">Raw downloaded image bytes.</param>
         /// <param name="asJpeg">Encode as JPEG instead of PNG (for target files with a .jpg extension).</param>
         /// <param name="maxSize">Maximum width/height of the output.</param>
+        /// <param name="fromTop">How much of what a tall picture has too much goes off the top: half of it, unless the title is there.</param>
         /// <returns>Encoded square image.</returns>
-        public static async Task<IBuffer> ToSquareImageAsync(IBuffer source, bool asJpeg, uint maxSize = DefaultMaxSize)
+        public static async Task<IBuffer> ToSquareImageAsync(IBuffer source, bool asJpeg, uint maxSize = DefaultMaxSize, double fromTop = 0.5)
         {
             using (var input = new InMemoryRandomAccessStream())
             {
@@ -117,7 +118,7 @@ namespace SteamGridDB.Xbox.Services.Artwork
                     Bounds = new BitmapBounds
                     {
                         X = (scaledWidth - target) / 2,
-                        Y = (scaledHeight - target) / 2,
+                        Y = (uint)((scaledHeight - target) * fromTop),
                         Width = target,
                         Height = target
                     }

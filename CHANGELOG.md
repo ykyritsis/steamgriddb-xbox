@@ -1,9 +1,10 @@
 # Changelog
 
-## 2.6
+## 2.6.1
 
 **New**
-- **Show each game once:** when a Steam game you added was found by the Xbox app as well, it is there twice. The Library tab says so and removes the second copy for you, and your cover stays. Nothing is uninstalled, and games the Xbox app hides are left alone.
+- **Show each game once:** when a Steam game you added was found by the Xbox app as well, it is there twice. The Library tab says so and removes the second copy for you, and your cover stays. Nothing is uninstalled. When the Xbox app only shows the one you added, the widget lists only that one too.
+- **Real covers for added Steam games:** when no site has one, the widget uses the cover from your Steam library, then the icon of the game itself. Games that had the Steam icon get a better cover by themselves.
 - **End stream works in every situation:** while a stream is starting or reconnecting, when its window hangs, and after it failed. If the PC does not answer, it is ended as soon as it does.
 - A stop button next to the games ends whatever is open on the PC, also when it was started elsewhere.
 

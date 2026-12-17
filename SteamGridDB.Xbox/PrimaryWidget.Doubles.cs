@@ -28,10 +28,11 @@ namespace SteamGridDB.Xbox
         private List<DoubleGame> doubles = new List<DoubleGame>();
 
         /// <summary>
-        /// Finds them. The Xbox app hides some Steam games it did find, and then the added one is the only one there is to
-        /// see. So both have to be in the list the Xbox app keeps of what it shows; without that list nothing is offered.
+        /// Finds them. The Xbox app hides Steam games it did find, some or at times all of them, and then the added one is the
+        /// only one there is to see: the other is left out here as well. Only when it shows both is there a second one to
+        /// remove. What it shows is in a list it keeps; without that list everything stays as it is.
         /// </summary>
-        private async Task FindDoublesAsync()
+        private async Task SortOutDoublesAsync(List<GameEntry> games)
         {
             var found = new List<DoubleGame>();
 
@@ -42,22 +43,29 @@ namespace SteamGridDB.Xbox
 
                 if (shown.Count > 0)
                 {
-                    var steam = new Dictionary<string, GameEntry>();
-
-                    foreach (GameEntry game in GameEntries.Where(g => g.Platform == GamePlatform.Steam && !g.IsPendingInXboxApp && shown.Contains("steam:" + g.ExternalPlatformId)))
-                    {
-                        steam[game.ExternalPlatformId] = game;
-                    }
-
                     foreach (CustomGameEntry entry in await CustomLibraryWriter.GetEntriesAsync())
                     {
-                        string link = (entry.ExecutableCommandArgs ?? string.Empty).Trim().Trim('"').TrimEnd('/');
-
                         // Only an added game that does nothing but start this very Steam game
-                        if (link.StartsWith(CustomLibraryWriter.SteamLaunchPrefix, StringComparison.OrdinalIgnoreCase) && shown.Contains(entry.Id) &&
-                            steam.TryGetValue(link.Substring(CustomLibraryWriter.SteamLaunchPrefix.Length), out GameEntry twin) && FindCustomGame(entry.Id) is GameEntry added)
+                        if (!(SteamIdOf(entry) is string id) || !shown.Contains(entry.Id))
                         {
-                            found.Add(new DoubleGame { Added = added, Steam = twin });
+                            continue;
+                        }
+
+                        GameEntry added = games.FirstOrDefault(g => g.Platform == GamePlatform.Custom && string.Equals(g.XboxPlatformId, entry.Id, StringComparison.OrdinalIgnoreCase));
+                        GameEntry steam = games.FirstOrDefault(g => g.Platform == GamePlatform.Steam && g.ExternalPlatformId == id);
+
+                        if (added == null || steam == null)
+                        {
+                            continue;
+                        }
+
+                        if (shown.Contains("steam:" + id))
+                        {
+                            found.Add(new DoubleGame { Added = added, Steam = steam });
+                        }
+                        else
+                        {
+                            games.Remove(steam);
                         }
                     }
                 }
@@ -70,6 +78,14 @@ namespace SteamGridDB.Xbox
             doubles = found;
             DoublesNote.Visibility = found.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             DoublesText.Text = found.Count == 1 ? $"{found[0].Added.Name} is in the Xbox app twice" : $"{found.Count} games are in the Xbox app twice";
+        }
+
+        /// <summary>The Steam game an added entry starts; null when it starts something else.</summary>
+        private static string SteamIdOf(CustomGameEntry entry)
+        {
+            string link = (entry.ExecutableCommandArgs ?? string.Empty).Trim().Trim('"').TrimEnd('/');
+
+            return link.StartsWith(CustomLibraryWriter.SteamLaunchPrefix, StringComparison.OrdinalIgnoreCase) ? link.Substring(CustomLibraryWriter.SteamLaunchPrefix.Length) : null;
         }
 
         private static HashSet<string> ReadShownGames(string json)

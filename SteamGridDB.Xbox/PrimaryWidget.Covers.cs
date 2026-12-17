@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 
 using Windows.Data.Json;
+using Windows.Graphics.Imaging;
 using Windows.Storage;
 using Windows.Storage.Streams;
 using Windows.UI.Xaml;
@@ -13,6 +14,9 @@ using Windows.UI.Xaml.Controls;
 using SteamGridDB.Xbox.Models;
 using SteamGridDB.Xbox.Services;
 using SteamGridDB.Xbox.Services.Artwork;
+using SteamGridDB.Xbox.Services.LibraryManager;
+using SteamGridDB.Xbox.Services.Steam;
+using SteamGridDB.Xbox.Services.Xbox;
 using SteamGridDB.Xbox.Services.SteamGridDB;
 
 namespace SteamGridDB.Xbox
@@ -105,7 +109,7 @@ namespace SteamGridDB.Xbox
 
                 if (AppSettings.LookAfterCovers)
                 {
-                    filled = await FillMissingCoversAsync();
+                    filled = await FillMissingCoversAsync() + await ReplaceLauncherIconsAsync();
                 }
             }
             catch (Exception ex)
@@ -122,7 +126,7 @@ namespace SteamGridDB.Xbox
 
             if (filled > 0)
             {
-                done.Add($"{(putBack > 0 ? "found" : "Found")} covers for {filled} game{(filled == 1 ? string.Empty : "s")} without one");
+                done.Add($"{(putBack > 0 ? "found" : "Found")} covers for {filled} game{(filled == 1 ? string.Empty : "s")} without a good one");
             }
 
             return done.Count == 0 ? null : $"{string.Join(" and ", done)} - {restartHint}";
@@ -234,6 +238,102 @@ namespace SteamGridDB.Xbox
             await LocalJson.WriteAsync(coverTriesFile, tries.Stringify());
 
             return filled;
+        }
+
+        /// <summary>
+        /// Added Steam games no site had a cover for used to get Steam's icon, all the same one. Gives them a cover of their
+        /// own. One the player chose is never touched, and a game without a better one is tried again after a day.
+        /// </summary>
+        private async Task<int> ReplaceLauncherIconsAsync()
+        {
+            const ulong biggestTile = 200000;   // real covers are many times this
+
+            var suspects = new List<KeyValuePair<GameEntry, string>>();
+
+            foreach (CustomGameEntry entry in await CustomLibraryWriter.GetEntriesAsync())
+            {
+                GameEntry game = SteamIdOf(entry) == null ? null : FindCustomGame(entry.Id);
+
+                if (game?.ImageFolder != null && game.HasImage && !game.IsCustomised && !game.HasBackup &&
+                    await game.ImageFolder.TryGetItemAsync(Path.GetFileName(game.ImageFilePath ?? string.Empty)) is StorageFile file && (await file.GetBasicPropertiesAsync()).Size < biggestTile)
+                {
+                    suspects.Add(new KeyValuePair<GameEntry, string>(game, SteamIdOf(entry)));
+                }
+            }
+
+            if (suspects.Count == 0 || !(await SteamLibraryScanner.FindSteamFolderAsync(AppSettings.SteamPath) is StorageFolder steam))
+            {
+                return 0;
+            }
+
+            string launcher = Path.Combine(steam.Path, "steam.exe");
+            IBuffer icon = await LibraryCoverProvider.MakeTileAsync("launcher-steam", launcher);
+
+            if (icon == null)
+            {
+                return 0;
+            }
+
+            JsonObject tries = await LocalJson.ReadObjectAsync(coverTriesFile);
+            double now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            Dictionary<string, string> folders = (await SteamLibraryScanner.GetInstalledGamesAsync(steam)).ToDictionary(g => g.AppId, g => g.InstallFolder);
+            int replaced = 0;
+
+            using (SteamGridDbClient client = CreateSteamGridDbClient())
+            {
+                foreach (KeyValuePair<GameEntry, string> suspect in suspects)
+                {
+                    GameEntry game = suspect.Key;
+
+                    try
+                    {
+                        IBuffer cover = await FileIO.ReadBufferAsync(await game.ImageFolder.GetFileAsync(Path.GetFileName(game.ImageFilePath)));
+
+                        if (now - tries.GetNamedNumber(CoverKey(game), 0) < 24 * 3600 || !(await SamePictureAsync(cover, icon)))
+                        {
+                            continue;
+                        }
+
+                        StatusText.Text = $"Finding a cover for {game.Name}...";
+                        tries[CoverKey(game)] = JsonValue.CreateNumberValue(now);
+                        folders.TryGetValue(suspect.Value, out string folder);
+
+                        var scanned = new ScannedGame { RawName = game.Name, StoreIds = { "steam:" + suspect.Value }, LauncherPath = launcher, InstallFolder = folder };
+
+                        if (await LibraryCoverProvider.FindCoverAsync(scanned, game.Name, true, client) is IBuffer better && await ReplaceImageCoreAsync(game, better, false))
+                        {
+                            replaced++;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"Could not replace the icon of {game.Name}: {ex.Message}");
+                    }
+                }
+            }
+
+            await LocalJson.WriteAsync(coverTriesFile, tries.Stringify());
+
+            return replaced;
+        }
+
+        /// <summary>Compared by what is on them: the same picture can be written to a file in more than one way.</summary>
+        private static async Task<bool> SamePictureAsync(IBuffer one, IBuffer other)
+        {
+            byte[] a = await SmallPixelsAsync(one), b = await SmallPixelsAsync(other);
+
+            return a.Zip(b, (x, y) => Math.Abs(x - y)).Average() < 2;
+        }
+
+        private static async Task<byte[]> SmallPixelsAsync(IBuffer picture)
+        {
+            using (InMemoryRandomAccessStream stream = await ToStreamAsync(picture))
+            {
+                BitmapDecoder decoder = await BitmapDecoder.CreateAsync(stream);
+                var small = new BitmapTransform { ScaledWidth = 32, ScaledHeight = 32, InterpolationMode = BitmapInterpolationMode.Fant };
+
+                return (await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Straight, small, ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage)).DetachPixelData();
+            }
         }
 
         /// <summary>

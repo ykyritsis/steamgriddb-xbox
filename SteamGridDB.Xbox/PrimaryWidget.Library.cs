@@ -183,6 +183,8 @@ namespace SteamGridDB.Xbox
                 // Custom apps from the Xbox app's "Apps" tab: their names are already known, so no lookups
                 List<GameEntry> apps = await LoadCustomAppsAsync();
 
+                await SortOutDoublesAsync(tmpGameList);
+
                 // Sort games alphabetically by name, with "Unknown" at the end, then apps
                 List<GameEntry> sortedGames = tmpGameList
                     .OrderBy(g => g.Name == unknownName ? 1 : 0)
@@ -235,7 +237,6 @@ namespace SteamGridDB.Xbox
                     StatusText.Text = looked == null ? status : $"{status}. {looked}";
                 }
 
-                await FindDoublesAsync();
                 await WatchManifestsAsync(thirdPartyFolder);
             }
             catch (Exception ex)
