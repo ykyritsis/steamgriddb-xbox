@@ -65,18 +65,23 @@ namespace SteamGridDB.Xbox
             {
                 StatusText.Text = "Refreshing the Xbox app...";
 
-                if (await CustomLibraryWriter.GetRunningProcessCountAsync() > 0)
-                {
-                    await CustomLibraryWriter.TryCloseXboxAppAsync();
+                bool? restarted = await CustomLibraryWriter.RestartXboxAppAsync();
+                bool closed = restarted.HasValue;
 
-                    // Windows can start the Xbox app again straight away in full screen mode, so close it once more if it did
-                    if (await CustomLibraryWriter.GetRunningProcessCountAsync() > 0)
-                    {
-                        await CustomLibraryWriter.TryCloseXboxAppAsync();
-                    }
+                // Without the helper Windows is asked to do it
+                if (!closed)
+                {
+                    closed = await CustomLibraryWriter.TryCloseXboxAppAsync() || await CustomLibraryWriter.TryCloseXboxAppAsync();
                 }
 
-                bool launched = await CustomLibraryWriter.TryLaunchXboxAppAsync();
+                bool launched = restarted ?? await CustomLibraryWriter.TryLaunchXboxAppAsync();
+
+                if (!closed)
+                {
+                    StatusText.Text = "The Xbox app did not close, so it may still show the old covers. Restart the device to be sure";
+
+                    return;
+                }
 
                 artworkChangedSinceXboxRestart = false;
                 StatusText.Text = launched

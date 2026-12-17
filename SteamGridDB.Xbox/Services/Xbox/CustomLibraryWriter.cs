@@ -386,6 +386,68 @@ namespace SteamGridDB.Xbox.Services.Xbox
         public static bool LastCommitReopenedXboxApp { get; private set; }
 
         /// <summary>
+        /// Ends the Xbox app and opens it again. True when it is open again, false when it did not open, null when the
+        /// companion could not be used and nothing has happened.
+        /// </summary>
+        public static Task<bool?> RestartXboxAppAsync() => RunExclusiveAsync(RestartXboxAppCoreAsync);
+
+        private static async Task<bool?> RestartXboxAppCoreAsync()
+        {
+            if (!IsHelperAvailable)
+            {
+                return null;
+            }
+
+            try
+            {
+                StorageFolder work = await ApplicationData.Current.LocalFolder.CreateFolderAsync(helperFolderName, CreationCollisionOption.OpenIfExists);
+
+                if (await work.TryGetItemAsync(helperResultFileName) is StorageFile oldResult)
+                {
+                    await oldResult.DeleteAsync();
+                }
+
+                StorageFile request = await work.CreateFileAsync("refresh", CreationCollisionOption.ReplaceExisting);
+                await Windows.ApplicationModel.FullTrustProcessLauncher.LaunchFullTrustProcessForCurrentAppAsync("Library");
+
+                for (int attempt = 0; attempt < 80; attempt++)
+                {
+                    await Task.Delay(250);
+
+                    if (await work.TryGetItemAsync(helperResultFileName) is StorageFile result)
+                    {
+                        string text;
+
+                        try
+                        {
+                            text = await FileIO.ReadTextAsync(result);
+                        }
+                        catch (Exception)
+                        {
+                            continue;   // still being written
+                        }
+
+                        if (text.Length > 0)
+                        {
+                            return text.StartsWith("ok", StringComparison.Ordinal) ? text.Contains("reopened=1") : (bool?)null;
+                        }
+                    }
+                }
+
+                if (await work.TryGetItemAsync(request.Name) is StorageFile unread)
+                {
+                    await unread.DeleteAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Could not restart the Xbox app: {ex.Message}");
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// Saves a custom library manifest. The Xbox app keeps the library in memory in a background process
         /// (XboxPcAppFT) and saves that copy over the file, so the change only survives if the app and that process are
         /// restarted around it. The sandboxed widget cannot end them; the full-trust XboxLibraryHelper companion does,

@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.6.2
+## 2.6.3
 
 **New**
 - **Show each game once:** when a Steam game you added was found by the Xbox app as well, it is there twice. The Library tab says so and removes the second copy for you, and your cover stays. Nothing is uninstalled. When the Xbox app only shows the one you added, the widget lists only that one too.
@@ -15,6 +15,7 @@
 - Add games no longer ticks Steam games right after the Xbox app was reset: it finds those itself a few minutes later.
 
 **Fixed**
+- **Refresh Xbox app** now really restarts it. The new Xbox app can keep running in the background after it is closed, and then went on showing the old covers.
 - Updating or shutting down took longer than needed, because Windows could not ask the widget's helper to close.
 - When a stream could not start, the PC had already opened it and kept its own screen off, with no way to end it from the widget. What was just opened is now closed again, and what was open before stays on the tab with End stream.
 - A stream that fails because the picture cannot get through says so, and what to check on the PC: a mobile hotspot, VPN or firewall.

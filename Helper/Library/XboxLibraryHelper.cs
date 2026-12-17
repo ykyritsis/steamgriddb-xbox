@@ -68,6 +68,33 @@ internal static class XboxLibraryHelper
             AddPending(pending, Path.Combine(workFolder, "apps.manifest"),
                 Path.Combine(xboxLocalState, "CustomLibraryManagement", "CustomLibraryManagement.manifest"));
 
+            // "Refresh Xbox app": closing its window leaves it running with the old covers in memory, so it has to be ended
+            string refresh = Path.Combine(workFolder, "refresh");
+            bool refreshing = File.Exists(refresh);
+
+            if (pending.Count == 0 && refreshing)
+            {
+                File.Delete(refresh);
+                StopProcesses(MustRestart);
+                Thread.Sleep(400);
+
+                // In the Xbox full screen experience Windows has opened it again by now
+                if (!IsRunning(IsApp))
+                {
+                    Process.Start("explorer.exe", "shell:AppsFolder\\" + XboxAppUserModelId);
+                }
+
+                bool back = false;
+
+                for (int i = 0; i < 40 && !(back = IsRunning(IsApp)); i++)
+                {
+                    Thread.Sleep(250);
+                }
+
+                WriteResult(workFolder, "ok;reopened=" + (back ? "1" : "0"));
+                return 0;
+            }
+
             if (pending.Count == 0)
             {
                 WriteResult(workFolder, "error: nothing to apply");
