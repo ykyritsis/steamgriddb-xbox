@@ -101,14 +101,20 @@ namespace LibraryManager.Stream
                 {
                     var clock = Stopwatch.StartNew();
                     var started = DateTime.UtcNow;
+                    var shown = false;
                     Log.Write("stream " + name + Places.Load().Quality.Arguments());
                     using (var p = Process.Start(new ProcessStartInfo(exe, "stream " + host.Id + " \"" + name + "\"" + Places.Load().Quality.Arguments()) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) }))
                     {
-                        Task.Run(() => { for (var i = 0; i < 100; i++) { Thread.Sleep(200); if (Moonlight.StreamWindow() != IntPtr.Zero) { Places.Open = new Session { Name = name, Host = host.Id, Since = Json.Now() }; Thread.Sleep(300); Moonlight.BringForward(); return; } } });
+                        Task.Run(() => { for (var i = 0; i < 100; i++) { Thread.Sleep(200); if (Moonlight.StreamWindow() != IntPtr.Zero) { shown = true; Places.Open = new Session { Name = name, Host = host.Id, Since = Json.Now() }; Thread.Sleep(300); Moonlight.BringForward(); return; } } });
                         p.WaitForExit();
                         Log.Write("over after " + (int)clock.Elapsed.TotalSeconds + " s, code " + p.ExitCode);
                     }
                     if (Moonlight.EndedByPc(started)) Places.Open = null;
+                    if (!shown)
+                    {
+                        File.Delete(Places.AgainFile);
+                        return Failed(exe, host, name, started);
+                    }
                     // The widget closes the stream to apply other settings, and asks for it back with this file
                     if (!File.Exists(Places.AgainFile)) return 0;
                     File.Delete(Places.AgainFile);
@@ -116,6 +122,30 @@ namespace LibraryManager.Stream
                 }
             }
             finally { if (session != null) session.Dispose(); }
+        }
+
+        /// <summary>
+        /// No picture came. The PC may have opened it all the same, with its own screen off: what it opened just now is closed
+        /// again, and what was open before stays on the tab, where it can be ended.
+        /// </summary>
+        private static int Failed(string exe, Host host, string name, DateTime started)
+        {
+            bool opened = Moonlight.OpenedNew(started), blocked = Moonlight.Blocked(started);
+            Log.Write("no picture" + (opened ? ", opened on the PC" : Moonlight.WentBack(started) ? ", was open on the PC" : "") + (blocked ? ", video blocked" : ""));
+            if (opened || Moonlight.WentBack(started))
+            {
+                var before = Places.Open;
+                Places.Open = new Session { Name = name, Host = host.Id, Since = before != null && before.Host == host.Id ? before.Since : Json.Now() };
+            }
+            if (opened)
+            {
+                var problem = Moonlight.Quit(exe, host.Id, 30);
+                Log.Write("closed again: " + (problem ?? "confirmed"));
+                if (problem == null) Places.Open = null;
+            }
+            // Left by the player before the PC answered
+            if (!opened && !blocked) return 1;
+            return blocked ? Splash.Tell(name, host.Name + " answers, but the picture does not get through", "Check it for a mobile hotspot, VPN or firewall") : Splash.Tell(name, "The stream did not start", null);
         }
 
         private static string Quote(string s) { return new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(s); }

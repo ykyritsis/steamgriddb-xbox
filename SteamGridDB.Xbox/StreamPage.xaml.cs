@@ -372,6 +372,15 @@ namespace SteamGridDB.Xbox
                 menu.Items.Add(wake);
             }
 
+            // Also without a card: something started elsewhere, or a PC that does not tell what it has open
+            if (link == "online" && Json.Str(state, "busy") == null)
+            {
+                var end = new MenuFlyoutItem { Text = "End what is open there" };
+
+                end.Click += (s, a) => HelperLink.Streaming.Send("end");
+                menu.Items.Add(end);
+            }
+
             var other = new MenuFlyoutItem { Text = "Add another PC in Moonlight", IsEnabled = Json.Bool(Json.Obj(state, "client"), "found") };
 
             other.Click += (s, a) => HelperLink.Streaming.Send("open");

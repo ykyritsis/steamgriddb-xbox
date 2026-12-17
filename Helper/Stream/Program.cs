@@ -53,6 +53,7 @@ namespace LibraryManager.Stream
                 _settings = Places.Load();
                 Places.InstallPlayer();
                 Work.Forget(_work);
+                Moonlight.ClearLeftLists();
                 _xboxLogo = Logos.OfXboxApp(_art);
                 LookAround();
                 new Thread(Watch) { IsBackground = true }.Start();
@@ -337,6 +338,7 @@ namespace LibraryManager.Stream
             if (!_listWanted && !old || Moonlight.StreamWindow() != IntPtr.Zero) return;
             _listWanted = false;
             _listing = true;
+            Moonlight.AllowListing();
             _listTried = DateTime.UtcNow;
             Task.Run(() =>
             {
@@ -361,6 +363,7 @@ namespace LibraryManager.Stream
 
         private static string Play(Host h, string name)
         {
+            var started = DateTime.UtcNow;
             if (!_client.Found) return "Moonlight is not on this device";
             if (string.IsNullOrEmpty(name) || name.Contains("\"")) return "This game's name cannot be passed on";
             using (var p = Process.Start(new ProcessStartInfo(Places.Player, Player.Arguments(h.Id, h.Name, name) + _testArguments) { UseShellExecute = true, WorkingDirectory = Places.Root }))
@@ -369,11 +372,16 @@ namespace LibraryManager.Stream
                 for (var i = 0; i < 450; i++)
                 {
                     if (Moonlight.StreamWindow() != IntPtr.Zero) return null;
-                    if (p == null || p.HasExited) return "The stream did not start";
+                    if (p == null || p.HasExited) return NotStarted(h, started);
                     Thread.Sleep(200);
                 }
             }
             return "The stream did not start";
+        }
+
+        private static string NotStarted(Host h, DateTime started)
+        {
+            return Moonlight.Blocked(started) ? h.Name + " answers, but the picture does not get through. Check it for a mobile hotspot, VPN or firewall" : "The stream did not start";
         }
 
         /// <summary>
@@ -418,7 +426,13 @@ namespace LibraryManager.Stream
             if (name == null) return "Start the game from here to change its quality";
             if (!Moonlight.End()) { File.Delete(Places.AgainFile); return "The stream did not close"; }
             if (own == null) return Play(h, name);
-            for (var i = 0; i < 200; i++) { Thread.Sleep(200); if (Moonlight.StreamWindow() != IntPtr.Zero) return null; }
+            var started = DateTime.UtcNow;
+            for (var i = 0; i < 200; i++)
+            {
+                Thread.Sleep(200);
+                if (Moonlight.StreamWindow() != IntPtr.Zero) return null;
+                if (i > 15 && Places.ReadSession() == null) return NotStarted(h, started);   // the player gave up
+            }
             return "The stream did not come back. The game is still open on " + h.Name;
         }
     }

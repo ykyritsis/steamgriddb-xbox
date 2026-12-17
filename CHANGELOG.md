@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.5.3
+
+**New**
+- The PC's menu on the Streaming tab has **End what is open there**, for when something was started elsewhere.
+
+**Fixed**
+- When a stream could not start, the PC had already opened it and kept its own screen off, with no way to end it from the widget. What was just opened is now closed again, and what was open before stays on the tab with End stream.
+- A stream that fails because the picture cannot get through says so, and what to check on the PC: a mobile hotspot, VPN or firewall.
+- Leaving the Streaming tab while it read the games could leave a hidden Moonlight running, which used battery. That cannot happen any more, and ones left behind are ended.
+
 ## 2.5.2
 
 **Changed**

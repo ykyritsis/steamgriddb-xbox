@@ -35,6 +35,63 @@ namespace LibraryManager.Stream
         /// <summary>Ends a list that is being read, so it is not in the way of a stream.</summary>
         public static void StopListing() { _listStop = true; }
 
+        /// <summary>Call before starting a list, not inside it: a stop asked for while the program starts has to count.</summary>
+        public static void AllowListing() { _listStop = false; }
+
+        private static IntPtr _job;
+
+        /// <summary>
+        /// Windows closes this program when ours is gone, however that happens. The tab can be left, or the device put to sleep,
+        /// in the middle of a list, and Moonlight then stays behind without a window and never stops by itself.
+        /// </summary>
+        private static void DieWithUs(Process p)
+        {
+            try
+            {
+                if (_job == IntPtr.Zero)
+                {
+                    _job = Native.CreateJobObject(IntPtr.Zero, null);
+                    // JOBOBJECT_EXTENDED_LIMIT_INFORMATION with only "kill on close" set
+                    int size = IntPtr.Size == 8 ? 144 : 112;
+                    var info = Marshal.AllocHGlobal(size);
+                    for (var i = 0; i < size; i++) Marshal.WriteByte(info, i, 0);
+                    Marshal.WriteInt32(info, 16, 0x2000);
+                    if (!Native.SetInformationJobObject(_job, 9, info, size)) Log.Write("job: not set");
+                    Marshal.FreeHGlobal(info);
+                }
+                if (!Native.AssignProcessToJobObject(_job, p.Handle)) Log.Write("job: not joined");
+            }
+            catch (InvalidOperationException) { }   // over already
+        }
+
+        /// <summary>Ends lists that earlier versions left behind. Only ours look like this; nobody else asks Moonlight for a list in this form.</summary>
+        public static void ClearLeftLists()
+        {
+            foreach (var p in Process.GetProcessesByName("Moonlight"))
+                using (p)
+                {
+                    var line = CommandLine(p.Id);
+                    if (line == null || !System.Text.RegularExpressions.Regex.IsMatch(line, @"\blist [0-9A-Za-z-]+ --csv\s*$")) continue;
+                    Stop(p);
+                    Log.Write("ended a list that was left behind");
+                }
+        }
+
+        private static string CommandLine(int pid)
+        {
+            var h = Native.OpenProcess(Native.QueryLimited, false, pid);
+            if (h == IntPtr.Zero) return null;
+            const int size = 70000;
+            var buffer = Marshal.AllocHGlobal(size);
+            try
+            {
+                int needed;
+                if (Native.NtQueryInformationProcess(h, 60, buffer, size, out needed) != 0) return null;
+                return Marshal.PtrToStringUni(Marshal.ReadIntPtr(buffer, IntPtr.Size), Marshal.ReadInt16(buffer) / 2);
+            }
+            finally { Marshal.FreeHGlobal(buffer); Native.CloseHandle(h); }
+        }
+
         // ------------------------------------------------------------------ the program
 
         public static string Find(string last)
@@ -185,9 +242,9 @@ namespace LibraryManager.Stream
             string text;
             using (var p = Process.Start(start))
             {
+                DieWithUs(p);
                 var output = p.StandardOutput.ReadToEndAsync();
                 p.StandardError.ReadToEndAsync();
-                _listStop = false;
                 for (var i = 0; i < 300 && !_listStop && !p.WaitForExit(100); i++) { }
                 if (!p.HasExited)
                 {
@@ -348,20 +405,28 @@ namespace LibraryManager.Stream
         {
             try
             {
-                var log = new DirectoryInfo(Path.GetTempPath()).GetFiles("Moonlight-*.log").OrderByDescending(f => f.CreationTimeUtc).FirstOrDefault();
-                if (log == null || since != default(DateTime) && log.CreationTimeUtc < since) return 0;
-                using (var reader = new StreamReader(new FileStream(log.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)))
-                {
-                    var n = 0;
-                    for (var line = reader.ReadLine(); line != null; line = reader.ReadLine()) if (line.Contains(text)) n++;
-                    return n;
-                }
+                // Since a moment: every log from then on, because the stream's own is followed by that of the command that ends it
+                var logs = new DirectoryInfo(Path.GetTempPath()).GetFiles("Moonlight-*.log").OrderByDescending(f => f.CreationTimeUtc);
+                var n = 0;
+                foreach (var log in since == default(DateTime) ? logs.Take(1) : logs.TakeWhile(f => f.CreationTimeUtc >= since))
+                    using (var reader = new StreamReader(new FileStream(log.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)))
+                        for (var line = reader.ReadLine(); line != null; line = reader.ReadLine()) if (line.Contains(text)) n++;
+                return n;
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return 0; }
         }
 
         /// <summary>Whether the PC closed the stream since then because what it streamed is over, rather than this side leaving it open.</summary>
         public static bool EndedByPc(DateTime since) { return Logged("termination reason: 0x80030023", since) > 0; }
+
+        /// <summary>Whether the PC opened something new for the stream started then, rather than going back to what was open.</summary>
+        public static bool OpenedNew(DateTime since) { return Logged("<gamesession>", since) > 0; }
+
+        /// <summary>Whether the PC went back to what was open already.</summary>
+        public static bool WentBack(DateTime since) { return Logged("<resume>", since) > 0; }
+
+        /// <summary>The PC answered and opened it, but picture, sound and buttons could not get through: they travel another way (UDP).</summary>
+        public static bool Blocked(DateTime since) { return Logged("Failed to establish ENet connection", since) > 0; }
 
         private static bool Shortcut(string logged, params int[] keys)
         {
@@ -397,9 +462,9 @@ namespace LibraryManager.Stream
         /// confirmed it. While a game is still starting the PC can take minutes to get round to it, and
         /// Moonlight gives up before that, so this asks again: the PC only says yes once nothing is open any more.
         /// </summary>
-        public static string Quit(string exe, string host)
+        public static string Quit(string exe, string host, int seconds = 240)
         {
-            var until = DateTime.UtcNow.AddSeconds(240);
+            var until = DateTime.UtcNow.AddSeconds(seconds);
             for (var attempt = 1; DateTime.UtcNow < until; attempt++)
             {
                 var asked = DateTime.UtcNow;
