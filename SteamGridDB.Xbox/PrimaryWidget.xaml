@@ -280,7 +280,7 @@
                 <!--  Game entries ListView - Fluent Style  -->
                 <ListView
                     x:Name="GameEntriesListView"
-                    Padding="14,0,14,8"
+                    Padding="10,0,10,8"
                     Background="Transparent"
                     IsItemClickEnabled="False"
                     ContainerContentChanging="GameEntriesListView_ContainerContentChanging"

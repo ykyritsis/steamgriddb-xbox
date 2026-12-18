@@ -56,7 +56,8 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private async Task<IBuffer> FindChosenCoverAsync(GameEntry game, string coverFile)
         {
-            if (await game.ImageFolder.TryGetItemAsync(GetSiblingFileName(coverFile, newImageExtension)) is StorageFile newFile)
+            if (game.ImageFolder != null && !string.IsNullOrEmpty(coverFile) &&
+                await game.ImageFolder.TryGetItemAsync(GetSiblingFileName(coverFile, newImageExtension)) is StorageFile newFile)
             {
                 IBuffer image = await FileIO.ReadBufferAsync(newFile);
 
@@ -68,13 +69,25 @@ namespace SteamGridDB.Xbox
 
             CoverVault.Entry kept = CoverVault.Find(CoverKey(game));
 
-            return kept == null || IsOtherPicture(game, coverFile, kept) ? null : await CoverVault.ReadAsync(CoverKey(game));
+            return kept == null || await IsOtherPictureAsync(game, coverFile, kept) ? null : await CoverVault.ReadAsync(CoverKey(game));
         }
 
-        // A custom game names its own picture file. Another file means the player picked a new picture in the Xbox app.
-        private static bool IsOtherPicture(GameEntry game, string coverFile, CoverVault.Entry kept)
+        /// <summary>
+        /// A custom game names its own picture file. Another file can mean the player picked a new picture in the Xbox app,
+        /// but an Xbox app update also points games at an icon it made itself, or at nothing. Only a real picture counts
+        /// as the player's choice: an icon-sized file, an empty path or a missing file is the Xbox app resetting it.
+        /// </summary>
+        private static async Task<bool> IsOtherPictureAsync(GameEntry game, string coverFile, CoverVault.Entry kept)
         {
-            return GamePlatformHelper.IsCustomLibrary(game.Platform) && !string.Equals(kept.CoverFile, coverFile, StringComparison.OrdinalIgnoreCase);
+            const ulong biggestIcon = 200000;   // real covers are many times this
+
+            if (!GamePlatformHelper.IsCustomLibrary(game.Platform) || string.IsNullOrEmpty(coverFile) || game.ImageFolder == null ||
+                string.Equals(kept.CoverFile, coverFile, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return await game.ImageFolder.TryGetItemAsync(coverFile) is StorageFile shown && (await shown.GetBasicPropertiesAsync()).Size > biggestIcon;
         }
 
         /// <summary>
@@ -139,8 +152,10 @@ namespace SteamGridDB.Xbox
         private async Task<bool> PutBackCoverAsync(GameEntry game)
         {
             string coverFile = Path.GetFileName(game.ImageFilePath ?? string.Empty);
+            bool custom = GamePlatformHelper.IsCustomLibrary(game.Platform);
 
-            if (game.ImageFolder == null || string.IsNullOrEmpty(coverFile))
+            // An added game the Xbox app left without a picture can still get its cover back; a store game cannot
+            if (!custom && (game.ImageFolder == null || string.IsNullOrEmpty(coverFile)))
             {
                 return false;
             }
@@ -149,7 +164,8 @@ namespace SteamGridDB.Xbox
             CoverVault.Entry kept = CoverVault.Find(key);
 
             // Covers chosen before the widget kept its own copies, or changed by something else that keeps the copy in step
-            if (await game.ImageFolder.TryGetItemAsync(GetSiblingFileName(coverFile, newImageExtension)) is StorageFile newFile)
+            if (game.ImageFolder != null && !string.IsNullOrEmpty(coverFile) &&
+                await game.ImageFolder.TryGetItemAsync(GetSiblingFileName(coverFile, newImageExtension)) is StorageFile newFile)
             {
                 ulong size = (await newFile.GetBasicPropertiesAsync()).Size;
 
@@ -165,14 +181,14 @@ namespace SteamGridDB.Xbox
                 return false;
             }
 
-            if (IsOtherPicture(game, coverFile, kept))
+            if (await IsOtherPictureAsync(game, coverFile, kept))
             {
                 await CoverVault.RemoveAsync(key);
 
                 return false;
             }
 
-            if (await game.ImageFolder.TryGetItemAsync(coverFile) is StorageFile shown && (await shown.GetBasicPropertiesAsync()).Size == kept.Size)
+            if (game.ImageFolder != null && !string.IsNullOrEmpty(coverFile) && await game.ImageFolder.TryGetItemAsync(coverFile) is StorageFile shown && (await shown.GetBasicPropertiesAsync()).Size == kept.Size)
             {
                 game.IsCustomised = true;
 

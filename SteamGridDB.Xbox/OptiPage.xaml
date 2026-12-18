@@ -23,7 +23,7 @@
         <!--  The game and OptiScaler, or all games and the graphics card  -->
         <local:LinkCard x:Name="TopCard" Margin="10,6,10,0" />
 
-        <Grid Grid.Row="1" Padding="14,10,10,10">
+        <Grid Grid.Row="1" Padding="10,6,6,6">
             <StackPanel Orientation="Horizontal" Spacing="2">
                 <Button x:Name="GameTab" Click="GameTab_Click" Content="This game" Style="{StaticResource PillTab}" />
                 <Button x:Name="AllTab" Click="AllTab_Click" Content="All games" Style="{StaticResource PillTab}" />

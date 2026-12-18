@@ -254,11 +254,28 @@ namespace SteamGridDB.Xbox
                     {
                         StatusText.Text = $"Restoring {gameName} ({successCount + noArtworkCount + errorCount + 1}/{GameEntries.Count})...";
 
-                        if (game.ImageFolder == null || string.IsNullOrEmpty(imageFileName) ||
+                        bool custom = GamePlatformHelper.IsCustomLibrary(game.Platform);
+
+                        if ((!custom && (game.ImageFolder == null || string.IsNullOrEmpty(imageFileName))) ||
                             !(await FindChosenCoverAsync(game, imageFileName) is IBuffer imageBytes))
                         {
                             noArtworkCount++;
                             System.Diagnostics.Debug.WriteLine($"Skipping {gameName} for restoration: no saved cover found");
+
+                            continue;
+                        }
+
+                        // An added game gets its cover in a file of the widget's own, and is pointed at it
+                        if (custom)
+                        {
+                            if (await ReplaceImageCoreAsync(game, imageBytes, false))
+                            {
+                                successCount++;
+                            }
+                            else
+                            {
+                                errorCount++;
+                            }
 
                             continue;
                         }
@@ -444,8 +461,9 @@ namespace SteamGridDB.Xbox
                 // Save the new image (replaces current)
                 await WriteArtworkFileAsync(game.ImageFolder, imageFileName, imageBytes);
 
-                // Xbox app versions differ in the name they read (steam_730.png or steam_730_v2.png): both get the cover
-                if (!GamePlatformHelper.IsCustomLibrary(game.Platform))
+                // Xbox app versions differ in the name they read (steam_730.png or steam_730_v2.png): when the Xbox app has
+                // both, both get the cover. A new name is never made, or the widget would read that one next time
+                if (!GamePlatformHelper.IsCustomLibrary(game.Platform) && await game.ImageFolder.TryGetItemAsync(TwinCoverName(imageFileName)) is StorageFile)
                 {
                     await WriteArtworkFileAsync(game.ImageFolder, TwinCoverName(imageFileName), imageBytes);
                 }
