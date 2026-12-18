@@ -28,7 +28,7 @@ namespace SteamGridDB.Xbox
         /// Finds the best cover for each eligible game, shows the changes for review, then applies them after saving the
         /// current covers so the run can be undone.
         /// </summary>
-        private async Task FixLibraryAsync()
+        private async Task FixLibraryAsync(bool review = true)
         {
             IsBusy = true;
 
@@ -113,7 +113,8 @@ namespace SteamGridDB.Xbox
                     $"{preview}\n\nYour current covers are saved first, so you can undo this from the More menu.",
                     "Change covers");
 
-                if (!await ConfirmAsync(confirm))
+                // Fix my library already asked
+                if (review && !await ConfirmAsync(confirm))
                 {
                     StatusText.Text = "Nothing was changed";
 

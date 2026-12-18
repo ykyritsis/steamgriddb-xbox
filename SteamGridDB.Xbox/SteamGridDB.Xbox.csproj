@@ -200,6 +200,9 @@
     <Compile Include="PrimaryWidget.Pictures.cs">
       <DependentUpon>PrimaryWidget.xaml</DependentUpon>
     </Compile>
+    <Compile Include="PrimaryWidget.Fix.cs">
+      <DependentUpon>PrimaryWidget.xaml</DependentUpon>
+    </Compile>
     <Compile Include="PrimaryWidget.Doubles.cs">
       <DependentUpon>PrimaryWidget.xaml</DependentUpon>
     </Compile>
@@ -214,6 +217,7 @@
     <Compile Include="Services\Xbox\CustomLibraryWriter.cs" />
     <Compile Include="Services\Xbox\WaitingRemovals.cs" />
     <Compile Include="Services\Xbox\AddedGamesWatch.cs" />
+    <Compile Include="Services\Xbox\XboxCatalog.cs" />
     <Compile Include="AddGamesPanel.xaml.cs">
       <DependentUpon>AddGamesPanel.xaml</DependentUpon>
     </Compile>

@@ -97,20 +97,6 @@ namespace SteamGridDB.Xbox
             }
 
             missingGames = missing.OrderBy(r => r.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
-            MissingNote.Visibility = missing.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            MissingText.Text = missing.Count == 1 ? $"{missing[0].Title} is not installed any more" : $"{missing.Count} games are not installed any more";
-        }
-
-        private async void Missing_Click(object sender, RoutedEventArgs e)
-        {
-            if (IsBusy)
-            {
-                StatusText.Text = "Please wait for the current operation to finish";
-            }
-            else if (missingGames.Count > 0)
-            {
-                await ChooseAndRemoveAsync("Not installed any more", missingGames, "These games cannot start from the Xbox app any more. Untick a game to keep it.", true);
-            }
         }
 
         private async Task ChooseAndRemoveAsync(string title, List<RemovalRow> rows, string explanation, bool ticked)
@@ -144,98 +130,6 @@ namespace SteamGridDB.Xbox
 
                 return removed;
             });
-        }
-
-        /// <summary>
-        /// Shows what the Xbox app dropped by itself: games the player added, and Steam games it cannot see since a Steam
-        /// update changed where Steam keeps its game details.
-        /// </summary>
-        private void ShowXboxLostNotes(int unseenSteamGames)
-        {
-            int lost = lostAddedGames.Count;
-
-            LostNote.Visibility = lost > 0 ? Visibility.Visible : Visibility.Collapsed;
-            LostText.Text = lost == 1
-                ? $"The Xbox app removed {lostAddedGames[0].Value.GetNamedString("title", "a game you added")}"
-                : $"The Xbox app removed {lost} games you added";
-
-            SteamLostNote.Visibility = unseenSteamGames > 0 ? Visibility.Visible : Visibility.Collapsed;
-            SteamLostText.Text = $"The Xbox app can't see {unseenSteamGames} Steam game{(unseenSteamGames == 1 ? string.Empty : "s")} since a Steam update";
-        }
-
-        private void SteamLostNote_Click(object sender, RoutedEventArgs e)
-        {
-            AddGamesTab_Click(sender, e);
-            StatusText.Text = "Steam moved a file the Xbox app reads, so it lists no Steam games. Add them here as your own games: they stay, and start through Steam";
-        }
-
-        private async void LostNote_Click(object sender, RoutedEventArgs e) => await PutBackLostGamesAsync();
-
-        /// <summary>
-        /// Lets the player choose which dropped games go back. A game whose files are gone is offered unticked: the Xbox
-        /// app would only drop it again. Those not chosen are forgotten.
-        /// </summary>
-        private async Task PutBackLostGamesAsync()
-        {
-            if (IsBusy || lostAddedGames.Count == 0)
-            {
-                return;
-            }
-
-            var games = lostAddedGames.ToList();
-            var rows = games.Select(g =>
-            {
-                bool there = AddedGamesWatch.ProgramExists(g.Value);
-
-                return new RemovalRow
-                {
-                    Id = g.Key,
-                    Title = g.Value.GetNamedString("title", "Game"),
-                    Detail = there ? "Still installed" : "Its files are gone, so the Xbox app would remove it again",
-                    IsMissing = !there
-                };
-            }).OrderBy(r => r.IsMissing ? 1 : 0).ThenBy(r => r.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
-
-            ContentDialog dialog = CreateDialog("Put back games?", null, "Put back");
-            dialog.Content = BuildRemovalList(rows, dialog,
-                "The Xbox app removed these and said they were uninstalled. Tick the ones to put back. The others are forgotten.",
-                false, "Put back", "Forget them");
-
-            foreach (RemovalRow row in rows)
-            {
-                row.Box.IsChecked = !row.IsMissing;
-            }
-
-            dialog.PrimaryButtonText = rows.Any(r => !r.IsMissing) ? $"Put back {rows.Count(r => !r.IsMissing)}" : "Forget them";
-
-            if (!await ConfirmAsync(dialog))
-            {
-                return;
-            }
-
-            List<string> chosen = rows.Where(r => r.Box.IsChecked == true).Select(r => r.Id).ToList();
-            await AddedGamesWatch.ForgetAsync(rows.Where(r => r.Box.IsChecked != true).Select(r => r.Id));
-
-            IsBusy = true;
-
-            try
-            {
-                int restored = chosen.Count == 0 ? 0 : await CustomLibraryWriter.RestoreEntriesAsync(games.Where(g => chosen.Contains(g.Key)).ToList());
-
-                StatusText.Text = restored == 0 ? "Nothing put back" : $"Put back {restored} game{(restored == 1 ? string.Empty : "s")} in the Xbox app";
-                loadedManifestSignature = null;
-                manifestReloadPending = true;
-            }
-            catch (Exception ex)
-            {
-                StatusText.Text = $"Could not put the games back: {ex.Message}";
-            }
-            finally
-            {
-                IsBusy = false;
-            }
-
-            ReloadIfPending();
         }
 
         private async Task<List<RemovalRow>> GetRemovableAsync()

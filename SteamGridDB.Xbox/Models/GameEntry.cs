@@ -246,15 +246,9 @@ namespace SteamGridDB.Xbox.Models
         {
             get
             {
-                if (IsMissing)
+                if (IsMissing || NotShown)
                 {
                     return string.Empty;   // MissingLabel says what matters
-                }
-
-                if (IsPendingInXboxApp && XboxCannotSee)
-                {
-                    // Steam changed a file the Xbox app reads: it will not list the game until it is added as a game of your own
-                    return "The Xbox app can't see it - add it in Add games";
                 }
 
                 if (IsPendingInXboxApp)
@@ -307,10 +301,24 @@ namespace SteamGridDB.Xbox.Models
             get; set;
         }
 
-        /// <summary>True when the Xbox app cannot list Steam games at all (see SteamLibraryScanner.XboxAppCanReadAsync).</summary>
-        public bool XboxCannotSee
+        private bool notShown;
+
+        /// <summary>
+        /// Installed, but the Xbox app does not show it (its own catalog says so). Fix my library adds it back.
+        /// </summary>
+        public bool NotShown
         {
-            get; set;
+            get => notShown;
+            set
+            {
+                if (notShown != value)
+                {
+                    notShown = value;
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(ArtworkStatus));
+                    OnPropertyChanged(nameof(MissingLabel));
+                }
+            }
         }
 
         private bool isMissing;
@@ -332,7 +340,7 @@ namespace SteamGridDB.Xbox.Models
             }
         }
 
-        public string MissingLabel => IsMissing ? "Not installed" : string.Empty;
+        public string MissingLabel => IsMissing ? "Not installed" : NotShown ? "Not in the Xbox app" : string.Empty;
 
         public double CoverOpacity => IsMissing ? 0.35 : 1;
 

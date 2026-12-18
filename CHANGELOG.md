@@ -1,10 +1,12 @@
 # Changelog
 
-## 2.6.7
+## 2.6.8
 
 **New**
-- **Steam games the Xbox app says were uninstalled:** a Steam update moved a file the Xbox app reads, so after its next restart the Xbox app lists no Steam games and tells you each one was uninstalled. They are still installed. The Library tab now says how many it can't see, and Add them takes you to Add games, where they go back in as games of your own that start through Steam. Refresh Xbox app warns you before a restart would do this.
-- **Games the Xbox app removed by itself:** when the Xbox app drops games you added, the Library tab says so and Put back returns them exactly as they were, cover and play time included. A game whose files are gone is offered unticked, because the Xbox app would only remove it again.
+- **One Fix my library for everything:** it checks the whole library and lists what is wrong in one dialog: games the Xbox app removed by itself, Steam games it doesn't show, games that are in it twice, games that are not installed any more, and games without a cover. Tick what to fix and press Fix. When something is wrong, a line above your games says so, with a Fix button.
+- **Knows what the Xbox app really shows:** the widget now reads what the Xbox app puts on screen, not just the lists it was given. A game it doesn't show says "Not in the Xbox app".
+- **Steam games the Xbox app says were uninstalled:** a Steam update moved a file the Xbox app reads, so after a restart the Xbox app shows no Steam games and says each was uninstalled. They are still installed. Fix my library adds them back as games of your own that start through Steam. Refresh Xbox app warns you before a restart would do this.
+- **Games the Xbox app removed by itself** come back with Fix my library exactly as they were, cover and play time included. A game whose files are gone is left out, because the Xbox app would only remove it again.
 
 **Fixed**
 - **Covers that showed in the widget but not in the Xbox app:** after an Xbox app update reset the covers, putting them back only changed the widget. Games you added now keep their cover in a file of the widget's own, which the Xbox app does not make again, and Steam games get the cover under both names Xbox app versions use.

@@ -708,6 +708,51 @@ namespace SteamGridDB.Xbox
         /// <summary>Adds the ticked games; the button is in the main page's action bar.</summary>
         public Task AddAsync() => ChangeLibraryAsync(AddTickedGamesAsync);
 
+        /// <summary>
+        /// Adds these Steam games as games of the player's own, for Fix my library. Only they are added: the ticks the
+        /// player set for other games are put back afterwards, and nothing is saved as a choice.
+        /// </summary>
+        /// <returns>The number of games that were to be added.</returns>
+        public async Task<int> AddSteamGamesAsync(ICollection<string> appIds)
+        {
+            if (store == null)
+            {
+                return 0;
+            }
+
+            if (scannedKeys == null)
+            {
+                await RunAsync(() => ScanAsync(false));
+            }
+
+            List<LibraryGameRow> rows = Rows.Concat(ListedRows).ToList();
+            Dictionary<LibraryGameRow, bool> before = rows.ToDictionary(r => r, r => r.IsTicked);
+            int wanted = 0;
+
+            foreach (LibraryGameRow row in rows)
+            {
+                string key = row.Game.Key ?? string.Empty;
+                bool want = !row.NeedsChoice && key.StartsWith("steam:", StringComparison.OrdinalIgnoreCase) && appIds.Contains(key.Substring(6));
+
+                row.IsTicked = want;
+                wanted += want ? 1 : 0;
+            }
+
+            if (wanted > 0)
+            {
+                await ChangeLibraryAsync(AddTickedGamesAsync);
+            }
+
+            foreach (KeyValuePair<LibraryGameRow, bool> row in before)
+            {
+                row.Key.IsTicked = row.Value;
+            }
+
+            UpdateAddButton();
+
+            return wanted;
+        }
+
         private async void EditAddedButton_Click(object sender, RoutedEventArgs e)
         {
             var button = (Button)sender;

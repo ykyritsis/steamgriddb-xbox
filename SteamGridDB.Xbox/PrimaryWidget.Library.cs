@@ -206,7 +206,7 @@ namespace SteamGridDB.Xbox
 
                 await SortOutDoublesAsync(tmpGameList);
                 await MarkMissingAsync(tmpGameList);
-                ShowXboxLostNotes(steamUnreadable ? pendingSteamGames : 0);
+                await MarkShownAsync(tmpGameList);
 
                 // Sort games alphabetically by name, with "Unknown" at the end, then apps
                 List<GameEntry> sortedGames = tmpGameList
@@ -222,6 +222,7 @@ namespace SteamGridDB.Xbox
 
                 ShowOptiScalerGames();
                 RefreshDisplayedEntries();
+                ShowFixNote();
 
                 ListedTitles = tmpGameList.Where(g => !g.IsPendingInXboxApp && g.Name != unknownName).Select(g => g.Name).ToList();
 
@@ -550,7 +551,7 @@ namespace SteamGridDB.Xbox
                         HasBackup = await steamImages.TryGetItemAsync(GetSiblingFileName(imageFileName, backupImageExtension)) != null,
                         IsCustomised = await steamImages.TryGetItemAsync(GetSiblingFileName(imageFileName, newImageExtension)) != null,
                         IsPendingInXboxApp = true,
-                        XboxCannotSee = steamUnreadable
+                        NotShown = true
                     });
 
                     added++;

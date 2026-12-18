@@ -120,34 +120,8 @@ namespace SteamGridDB.Xbox
             ShowCard();
         }
 
-        /// <summary>
-        /// Handles fix library button click to automatically download artwork for all eligible games.
-        /// </summary>
-        private async void FixLibraryButton_Click(object sender, RoutedEventArgs e)
-        {
-            if (IsBusy)
-            {
-                StatusText.Text = "Please wait for the current operation to finish";
-
-                return;
-            }
-
-            ContentDialog confirmDialog = CreateDialog(
-                "Fix my library",
-                "This will automatically download the highest-scored artwork from SteamGridDB for all games that have a SteamGridDB match and have not been manually modified yet." +
-                (AppSettings.UseStoreSources ? " Games without SteamGridDB artwork will use Xbox Store, PlayStation Store, Nintendo eShop or IGN cover art when the title matches exactly." : string.Empty) + "\n\n" +
-                "Original images will be backed up and can be restored later.\n\n" +
-                "Do you want to continue?",
-                "Fix my library");
-
-            ContentDialogResult result = await confirmDialog.ShowAsync();
-
-            // Only proceed if user clicked the primary button
-            if (result == ContentDialogResult.Primary)
-            {
-                await FixLibraryAsync();
-            }
-        }
+        /// <summary>Checks the whole library and fixes what the player ticks, in one dialog.</summary>
+        private async void FixLibraryButton_Click(object sender, RoutedEventArgs e) => await StartFixAsync();
 
         private async void RestoreChangesButton_Click(object sender, RoutedEventArgs e)
         {

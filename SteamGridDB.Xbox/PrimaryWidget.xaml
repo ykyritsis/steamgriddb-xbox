@@ -39,7 +39,7 @@
                             Content="Fix my library"
                             HorizontalAlignment="Stretch"
                             Style="{StaticResource GreenButton}"
-                            ToolTipService.ToolTip="Apply the best cover to every game (Y)" />
+                            ToolTipService.ToolTip="Check the library and fix what is wrong (Y)" />
                         <Button
                             x:Name="AddGamesButton"
                             Click="AddGamesButton_Click"
@@ -141,96 +141,30 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <Grid
-                    x:Name="LostNote"
-                    Grid.Row="4"
-                    Grid.ColumnSpan="3"
-                    Margin="0,8,0,0"
-                    Visibility="Collapsed">
-                    <TextBlock
-                        x:Name="LostText"
-                        Margin="0,0,120,0"
-                        VerticalAlignment="Center"
-                        FontSize="13"
-                        Foreground="{StaticResource Amber}"
-                        TextTrimming="CharacterEllipsis" />
-                    <Button
-                        Height="28"
-                        HorizontalAlignment="Right"
-                        AutomationProperties.Name="Put back games the Xbox app removed"
-                        Click="LostNote_Click"
-                        Content="Put back..."
-                        FontSize="13"
-                        Style="{StaticResource SecondaryButton}" />
-                </Grid>
-                <Grid
-                    x:Name="SteamLostNote"
-                    Grid.Row="5"
-                    Grid.ColumnSpan="3"
-                    Margin="0,8,0,0"
-                    Visibility="Collapsed">
-                    <TextBlock
-                        x:Name="SteamLostText"
-                        Margin="0,0,120,0"
-                        VerticalAlignment="Center"
-                        FontSize="13"
-                        Foreground="{StaticResource Amber}"
-                        TextTrimming="CharacterEllipsis" />
-                    <Button
-                        Height="28"
-                        HorizontalAlignment="Right"
-                        AutomationProperties.Name="Add the Steam games the Xbox app cannot see"
-                        Click="SteamLostNote_Click"
-                        Content="Add them"
-                        FontSize="13"
-                        Style="{StaticResource SecondaryButton}" />
-                </Grid>
-                <Grid
-                    x:Name="MissingNote"
-                    Grid.Row="3"
-                    Grid.ColumnSpan="3"
-                    Margin="0,8,0,0"
-                    Visibility="Collapsed">
-                    <TextBlock
-                        x:Name="MissingText"
-                        Margin="0,0,120,0"
-                        VerticalAlignment="Center"
-                        FontSize="13"
-                        Foreground="{StaticResource Amber}"
-                        TextTrimming="CharacterEllipsis" />
-                    <Button
-                        Height="28"
-                        HorizontalAlignment="Right"
-                        AutomationProperties.Name="Remove games that are not installed"
-                        Click="Missing_Click"
-                        Content="Remove..."
-                        FontSize="13"
-                        Style="{StaticResource SecondaryButton}" />
-                </Grid>
-                <Grid
-                    x:Name="DoublesNote"
+                    x:Name="FixNote"
                     Grid.Row="2"
                     Grid.ColumnSpan="3"
                     Margin="0,8,0,0"
+                    Padding="12,6,6,6"
+                    Background="{StaticResource Row}"
+                    CornerRadius="8"
                     Visibility="Collapsed">
                     <TextBlock
-                        x:Name="DoublesText"
-                        Margin="0,0,120,0"
+                        x:Name="FixText"
+                        Margin="0,0,80,0"
                         VerticalAlignment="Center"
                         FontSize="13"
                         Foreground="{StaticResource Amber}"
                         TextTrimming="CharacterEllipsis" />
                     <Button
-                        Height="28"
+                        Height="30"
                         HorizontalAlignment="Right"
-                        Click="Doubles_Click"
-                        Content="Show once"
-                        FontSize="13"
-                        Style="{StaticResource SecondaryButton}" />
+                        AutomationProperties.Name="Fix my library"
+                        Click="FixNote_Click"
+                        Content="Fix"
+                        Style="{StaticResource GreenButton}" />
                 </Grid>
                 <TextBox
                     x:Name="SearchGamesBox"

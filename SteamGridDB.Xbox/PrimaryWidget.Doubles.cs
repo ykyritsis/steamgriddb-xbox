@@ -76,8 +76,6 @@ namespace SteamGridDB.Xbox
             }
 
             doubles = found;
-            DoublesNote.Visibility = found.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            DoublesText.Text = found.Count == 1 ? $"{found[0].Added.Name} is in the Xbox app twice" : $"{found.Count} games are in the Xbox app twice";
         }
 
         /// <summary>The Steam game an added entry starts; null when it starts something else.</summary>
@@ -104,50 +102,6 @@ namespace SteamGridDB.Xbox
             }
 
             return ids;
-        }
-
-        private async void Doubles_Click(object sender, RoutedEventArgs e)
-        {
-            if (IsBusy)
-            {
-                StatusText.Text = "Please wait for the current operation to finish";
-
-                return;
-            }
-
-            List<DoubleGame> games = doubles.OrderBy(d => d.Added.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-            List<RemovalRow> rows = games.Select(d => new RemovalRow { Id = d.Added.XboxPlatformId, Title = d.Added.Name, Detail = "Keeps the one from Steam" }).ToList();
-
-            if (rows.Count == 0)
-            {
-                return;
-            }
-
-            ContentDialog dialog = CreateDialog("Show each game once", null, "Remove");
-            dialog.Content = BuildRemovalList(rows, dialog,
-                "The copy you added goes, the one from Steam stays and gets your cover. Nothing gets uninstalled. Untick a game to keep both.", true);
-
-            if (!await ConfirmAsync(dialog))
-            {
-                return;
-            }
-
-            List<DoubleGame> chosen = games.Where((d, i) => rows[i].Box.IsChecked == true).ToList();
-
-            if (chosen.Count == 0)
-            {
-                return;
-            }
-
-            await RunRemovalAsync(chosen.Count == 1 ? "the second " + chosen[0].Added.Name : $"{chosen.Count} double games", async () =>
-            {
-                foreach (DoubleGame pair in chosen)
-                {
-                    await KeepCoverOfAddedAsync(pair);
-                }
-
-                return await CustomLibraryWriter.RemoveEntriesAsync(chosen.Select(d => d.Added.XboxPlatformId).ToList());
-            });
         }
 
         /// <summary>The cover of the copy that goes moves to the one that stays, unless that has one the player chose.</summary>
