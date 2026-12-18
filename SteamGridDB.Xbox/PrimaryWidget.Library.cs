@@ -106,7 +106,7 @@ namespace SteamGridDB.Xbox
                 await WaitingRemovals.EnsureLoadedAsync();
 
                 // The Xbox app is closed now, so what was removed while it was open can go without anyone noticing
-                if (WaitingRemovals.Count > 0 && await CustomLibraryWriter.GetRunningProcessCountAsync() == 0)
+                if (WaitingRemovals.Count + WaitingRemovals.CoverCount > 0 && await CustomLibraryWriter.GetRunningProcessCountAsync() == 0)
                 {
                     try
                     {
@@ -143,6 +143,11 @@ namespace SteamGridDB.Xbox
                         }
 
                         gameCacheEntries = StorageSnapshot.Copy(gameCache).Where(e => platform != GamePlatform.Custom || !WaitingRemovals.Contains(e.Key, false)).ToList();
+
+                        if (platform == GamePlatform.Custom)
+                        {
+                            UseWaitingCovers(gameCacheEntries, false);
+                        }
                     }
                     catch (Exception ex)
                     {
@@ -227,9 +232,9 @@ namespace SteamGridDB.Xbox
                     status += $", {pendingSteamGames} new Steam game{(pendingSteamGames == 1 ? " is" : "s are")} not in the Xbox app yet (it adds them when it restarts)";
                 }
 
-                if (WaitingRemovals.Count > 0)
+                if (WaitingRemovals.Count + WaitingRemovals.CoverCount > 0)
                 {
-                    status += $". The Xbox app still shows {WaitingRemovals.Count} you removed, until you press Refresh Xbox app";
+                    status += ". The Xbox app gets your latest changes when you press Refresh Xbox app";
                 }
 
                 if (unreadableEntries > 0)
@@ -729,7 +734,10 @@ namespace SteamGridDB.Xbox
                     return apps;
                 }
 
-                foreach (KeyValuePair<string, IJsonValue> entry in StorageSnapshot.Copy(appCache))
+                List<KeyValuePair<string, IJsonValue>> appEntries = StorageSnapshot.Copy(appCache);
+                UseWaitingCovers(appEntries, true);
+
+                foreach (KeyValuePair<string, IJsonValue> entry in appEntries)
                 {
                     if (entry.Key == "version" || entry.Value.ValueType != JsonValueType.Object || WaitingRemovals.Contains(entry.Key, true))
                     {
@@ -758,6 +766,18 @@ namespace SteamGridDB.Xbox
             }
 
             return apps;
+        }
+
+        /// <summary>Covers moved to the widget's own file while the Xbox app was open are shown already.</summary>
+        private static void UseWaitingCovers(List<KeyValuePair<string, IJsonValue>> entries, bool apps)
+        {
+            foreach (KeyValuePair<string, IJsonValue> entry in entries)
+            {
+                if (entry.Value.ValueType == JsonValueType.Object && WaitingRemovals.PathFor(entry.Key, apps) is string path)
+                {
+                    entry.Value.GetObject()["imagePath"] = JsonValue.CreateStringValue(path);
+                }
+            }
         }
 
         /// <summary>

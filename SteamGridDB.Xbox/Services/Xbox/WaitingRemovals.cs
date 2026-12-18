@@ -9,7 +9,7 @@ using Windows.Storage;
 namespace SteamGridDB.Xbox.Services.Xbox
 {
     /// <summary>
-    /// Games and apps the player removed while the Xbox app was open. The Xbox app would undo the change unless it is
+    /// Changes made while the Xbox app was open: games and apps removed, and covers moved to a file of the widget's own. The Xbox app would undo the change unless it is
     /// restarted, and nobody wants it to close in front of them. So the widget leaves them out from that moment on, and they
     /// go from the Xbox app's own list with its next restart.
     /// </summary>
@@ -20,6 +20,9 @@ namespace SteamGridDB.Xbox.Services.Xbox
         // Key in the library -> its cover file. One list for games, one for apps
         private static Dictionary<string, string>[] lists;
 
+        // Key in the library -> the cover file it is to use
+        private static Dictionary<string, string>[] paths;
+
         public static async Task EnsureLoadedAsync()
         {
             if (lists != null)
@@ -28,6 +31,7 @@ namespace SteamGridDB.Xbox.Services.Xbox
             }
 
             var loaded = new[] { Empty(), Empty() };
+            var loadedPaths = new[] { Empty(), Empty() };
 
             try
             {
@@ -39,6 +43,11 @@ namespace SteamGridDB.Xbox.Services.Xbox
                         {
                             loaded[i][entry.Key] = entry.Value.GetString();
                         }
+
+                        foreach (KeyValuePair<string, IJsonValue> entry in root.GetNamedObject(i == 1 ? "appCovers" : "gameCovers", new JsonObject()))
+                        {
+                            loadedPaths[i][entry.Key] = entry.Value.GetString();
+                        }
                     }
                 }
             }
@@ -47,6 +56,7 @@ namespace SteamGridDB.Xbox.Services.Xbox
                 System.Diagnostics.Debug.WriteLine($"Could not read the waiting removals: {ex.Message}");
             }
 
+            paths = paths ?? loadedPaths;
             lists = lists ?? loaded;
         }
 
@@ -54,9 +64,25 @@ namespace SteamGridDB.Xbox.Services.Xbox
 
         private static Dictionary<string, string> List(bool apps) => lists == null ? Empty() : lists[apps ? 1 : 0];
 
+        private static Dictionary<string, string> Paths(bool apps) => paths == null ? Empty() : paths[apps ? 1 : 0];
+
+        /// <summary>Removals the Xbox app has not had yet.</summary>
         public static int Count => List(false).Count + List(true).Count;
 
-        public static int CountOf(bool apps) => List(apps).Count;
+        /// <summary>Covers the Xbox app is not pointed at yet.</summary>
+        public static int CoverCount => Paths(false).Count + Paths(true).Count;
+
+        public static int CountOf(bool apps) => List(apps).Count + Paths(apps).Count;
+
+        /// <summary>The cover file an entry is to use, or null.</summary>
+        public static string PathFor(string key, bool apps) => Paths(apps).TryGetValue(key, out string path) ? path : null;
+
+        public static async Task SetPathAsync(string key, string path, bool apps)
+        {
+            await EnsureLoadedAsync();
+            Paths(apps)[key] = path;
+            await SaveAsync();
+        }
 
         public static bool Contains(string key, bool apps) => List(apps).ContainsKey(key);
 
@@ -77,9 +103,10 @@ namespace SteamGridDB.Xbox.Services.Xbox
         {
             List<string> covers = List(apps).Values.Where(c => c.Length > 0).ToList();
 
-            if (List(apps).Count > 0)
+            if (CountOf(apps) > 0)
             {
                 List(apps).Clear();
+                Paths(apps).Clear();
                 await SaveAsync();
             }
 
@@ -100,6 +127,15 @@ namespace SteamGridDB.Xbox.Services.Xbox
                 }
 
                 root[i == 1 ? "apps" : "games"] = list;
+
+                var covers = new JsonObject();
+
+                foreach (KeyValuePair<string, string> entry in paths[i])
+                {
+                    covers[entry.Key] = JsonValue.CreateStringValue(entry.Value);
+                }
+
+                root[i == 1 ? "appCovers" : "gameCovers"] = covers;
             }
 
             StorageFile file = await ApplicationData.Current.LocalFolder.CreateFileAsync(fileName, CreationCollisionOption.ReplaceExisting);

@@ -380,16 +380,26 @@ namespace SteamGridDB.Xbox
             RefreshDisplayedEntries();
         }
 
-        private void SortBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private int sortIndex;
+
+        private void Sort_Click(object sender, RoutedEventArgs e)
         {
-            if (!pageReady)
+            SetSort(int.Parse((string)((FrameworkElement)sender).Tag));
+        }
+
+        /// <summary>Name, store, or games without a cover first; the menu ticks the one in use.</summary>
+        private void SetSort(int sort)
+        {
+            sortIndex = Math.Max(0, Math.Min(2, sort));
+            SortName.IsChecked = sortIndex == 0;
+            SortPlatform.IsChecked = sortIndex == 1;
+            SortMissing.IsChecked = sortIndex == 2;
+
+            if (pageReady)
             {
-                return;
+                AppSettings.LibrarySort = sortIndex;
+                RefreshDisplayedEntries();
             }
-
-            AppSettings.LibrarySort = SortBox.SelectedIndex;
-
-            RefreshDisplayedEntries();
         }
 
         /// <summary>

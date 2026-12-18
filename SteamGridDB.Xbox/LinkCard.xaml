@@ -8,7 +8,7 @@
     <UserControl.Resources>
         <!--  Dots running along the line while something flows between the two  -->
         <Storyboard x:Key="Flow" RepeatBehavior="Forever">
-            <DoubleAnimation EnableDependentAnimation="False" Storyboard.TargetName="FlowShift" Storyboard.TargetProperty="X" From="28" To="-28" Duration="0:0:1.2" />
+            <DoubleAnimation EnableDependentAnimation="False" Storyboard.TargetName="FlowShift" Storyboard.TargetProperty="X" From="16" To="-16" Duration="0:0:1.2" />
             <DoubleAnimationUsingKeyFrames Storyboard.TargetName="FlowDots" Storyboard.TargetProperty="Opacity">
                 <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0" />
                 <LinearDoubleKeyFrame KeyTime="0:0:0.3" Value="1" />
@@ -25,7 +25,7 @@
                 <ImageBrush x:Name="Art" x:FieldModifier="public" Stretch="UniformToFill" />
             </Rectangle.Fill>
         </Rectangle>
-        <Grid Padding="4">
+        <Grid Padding="2">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -34,25 +34,31 @@
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="72" />
+                    <ColumnDefinition Width="44" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Button x:Name="LeftButton" x:FieldModifier="public" Height="88" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,0" Style="{StaticResource Flat}">
-                    <StackPanel Spacing="2">
-                        <Grid Height="30" Margin="0,0,0,4">
-                            <FontIcon x:Name="LeftGlyph" x:FieldModifier="public" FontFamily="Segoe MDL2 Assets" FontSize="24" Glyph="&#xE7FC;" />
-                            <Border Width="30" Height="30" CornerRadius="6">
+                <Button x:Name="LeftButton" x:FieldModifier="public" Height="48" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,0" Style="{StaticResource Flat}">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid Width="26" Height="26" VerticalAlignment="Center">
+                            <FontIcon x:Name="LeftGlyph" x:FieldModifier="public" FontFamily="Segoe MDL2 Assets" FontSize="20" Glyph="&#xE7FC;" />
+                            <Border CornerRadius="5">
                                 <Image x:Name="LeftLogo" x:FieldModifier="public" Stretch="Uniform" />
                             </Border>
                         </Grid>
-                        <TextBlock x:Name="LeftName" x:FieldModifier="public" HorizontalAlignment="Center" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="6">
-                            <Ellipse x:Name="LeftDot" x:FieldModifier="public" Width="7" Height="7" VerticalAlignment="Center" />
-                            <TextBlock x:Name="LeftState" x:FieldModifier="public" Style="{StaticResource Small}" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock x:Name="LeftName" x:FieldModifier="public" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <Ellipse x:Name="LeftDot" x:FieldModifier="public" Width="6" Height="6" VerticalAlignment="Center" />
+                                <TextBlock x:Name="LeftState" x:FieldModifier="public" Style="{StaticResource Small}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
                         </StackPanel>
-                    </StackPanel>
+                    </Grid>
                 </Button>
-                <Grid Grid.Column="1" Height="20" VerticalAlignment="Center" Margin="0,0,0,18">
+                <Grid Grid.Column="1" Height="20" VerticalAlignment="Center">
                     <Rectangle x:Name="LinkLine" Height="2" VerticalAlignment="Center" RadiusX="1" RadiusY="1" />
                     <StackPanel x:Name="FlowDots" HorizontalAlignment="Center" VerticalAlignment="Center" Orientation="Horizontal" Spacing="5" Opacity="0">
                         <StackPanel.RenderTransform>
@@ -66,22 +72,28 @@
                         <FontIcon x:Name="LinkSign" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{StaticResource Amber}" Glyph="&#xE711;" />
                     </Border>
                 </Grid>
-                <Button x:Name="RightButton" x:FieldModifier="public" Grid.Column="2" Height="88" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,0" Style="{StaticResource Flat}">
-                    <StackPanel Spacing="2">
-                        <Grid Height="30" Margin="0,0,0,4">
-                            <FontIcon x:Name="RightGlyph" x:FieldModifier="public" FontFamily="Segoe MDL2 Assets" FontSize="24" Glyph="&#xE977;" />
-                            <Image x:Name="RightLogo" x:FieldModifier="public" Width="30" Height="30" />
+                <Button x:Name="RightButton" x:FieldModifier="public" Grid.Column="2" Height="48" HorizontalAlignment="Stretch" HorizontalContentAlignment="Right" Padding="8,0" Style="{StaticResource Flat}">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid Width="26" Height="26" VerticalAlignment="Center">
+                            <FontIcon x:Name="RightGlyph" x:FieldModifier="public" FontFamily="Segoe MDL2 Assets" FontSize="20" Glyph="&#xE977;" />
+                            <Image x:Name="RightLogo" x:FieldModifier="public" Width="26" Height="26" />
                         </Grid>
-                        <TextBlock x:Name="RightName" x:FieldModifier="public" HorizontalAlignment="Center" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="6">
-                            <Ellipse x:Name="RightDot" x:FieldModifier="public" Width="7" Height="7" VerticalAlignment="Center" />
-                            <TextBlock x:Name="RightState" x:FieldModifier="public" Style="{StaticResource Small}" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock x:Name="RightName" x:FieldModifier="public" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <Ellipse x:Name="RightDot" x:FieldModifier="public" Width="6" Height="6" VerticalAlignment="Center" />
+                                <TextBlock x:Name="RightState" x:FieldModifier="public" Style="{StaticResource Small}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
                         </StackPanel>
-                    </StackPanel>
+                    </Grid>
                 </Button>
             </Grid>
             <!--  What is missing, with the one button that helps  -->
-            <Grid x:Name="Attention" x:FieldModifier="public" Grid.Row="1" Margin="4,2,4,4" Padding="12,8,8,8" Background="{StaticResource Row}" CornerRadius="8" Visibility="Collapsed">
+            <Grid x:Name="Attention" x:FieldModifier="public" Grid.Row="1" Margin="4,0,4,4" Padding="10,6,6,6" Background="{StaticResource Row}" CornerRadius="8" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -89,7 +101,7 @@
                 </Grid.ColumnDefinitions>
                 <ProgressRing x:Name="AttentionRing" x:FieldModifier="public" Width="16" Height="16" Margin="0,0,10,0" Foreground="{StaticResource Accent}" VerticalAlignment="Center" Visibility="Collapsed" />
                 <TextBlock x:Name="AttentionText" x:FieldModifier="public" Grid.Column="1" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" FontSize="13" Foreground="{StaticResource Soft}" TextWrapping="Wrap" />
-                <Button x:Name="AttentionButton" x:FieldModifier="public" Grid.Column="2" Height="34" Margin="10,0,0,0" Style="{StaticResource GreenButton}" />
+                <Button x:Name="AttentionButton" x:FieldModifier="public" Grid.Column="2" Height="32" Margin="10,0,0,0" Style="{StaticResource GreenButton}" />
             </Grid>
             <!--  The tab's own buttons  -->
             <ContentPresenter x:Name="ActionsSlot" Grid.Row="2" HorizontalContentAlignment="Stretch" />

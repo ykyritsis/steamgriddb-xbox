@@ -20,43 +20,43 @@
             <!--  Filled in the order chosen on the Settings tab (HubPage.Tabs.cs)  -->
             <Grid
                 x:Name="TabRow"
-                Margin="14,12,14,2"
+                Margin="10,8,10,0"
                 Padding="3"
                 Background="{StaticResource Row}"
                 ColumnSpacing="3"
                 CornerRadius="10"
                 XYFocusKeyboardNavigation="Enabled">
-                <Button x:Name="LibraryTab" Height="48" HorizontalAlignment="Stretch" Padding="2,0" AutomationProperties.Name="Library" Click="Tab_Click" Style="{StaticResource Flat}">
-                    <StackPanel Spacing="3">
+                <Button x:Name="LibraryTab" Height="40" HorizontalAlignment="Stretch" Padding="2,0" AutomationProperties.Name="Library" Click="Tab_Click" Style="{StaticResource Flat}">
+                    <StackPanel Spacing="1">
                         <FontIcon x:Name="LibraryGlyph" FontFamily="Segoe MDL2 Assets" FontSize="16" Glyph="&#xE8F1;" />
                         <TextBlock x:Name="LibraryLabel" HorizontalAlignment="Center" Text="Library" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="StreamTab" Height="48" HorizontalAlignment="Stretch" Padding="2,0" AutomationProperties.Name="Streaming" Click="Tab_Click" Style="{StaticResource Flat}">
-                    <StackPanel Spacing="3">
+                <Button x:Name="StreamTab" Height="40" HorizontalAlignment="Stretch" Padding="2,0" AutomationProperties.Name="Streaming" Click="Tab_Click" Style="{StaticResource Flat}">
+                    <StackPanel Spacing="1">
                         <FontIcon x:Name="StreamGlyph" FontFamily="Segoe MDL2 Assets" FontSize="16" Glyph="&#xE753;" />
                         <TextBlock x:Name="StreamLabel" HorizontalAlignment="Center" Text="Streaming" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="OptiTab" Height="48" HorizontalAlignment="Stretch" Padding="2,0" AutomationProperties.Name="OptiHelper" Click="Tab_Click" Style="{StaticResource Flat}">
-                    <StackPanel Spacing="3">
+                <Button x:Name="OptiTab" Height="40" HorizontalAlignment="Stretch" Padding="2,0" AutomationProperties.Name="OptiHelper" Click="Tab_Click" Style="{StaticResource Flat}">
+                    <StackPanel Spacing="1">
                         <FontIcon x:Name="OptiGlyph" FontFamily="Segoe MDL2 Assets" FontSize="16" Glyph="&#xEC4A;" />
                         <TextBlock x:Name="OptiLabel" HorizontalAlignment="Center" Text="OptiHelper" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="TasksTab" Height="48" HorizontalAlignment="Stretch" Padding="2,0" AutomationProperties.Name="Task Manager" Click="Tab_Click" Style="{StaticResource Flat}">
-                    <StackPanel Spacing="3">
+                <Button x:Name="TasksTab" Height="40" HorizontalAlignment="Stretch" Padding="2,0" AutomationProperties.Name="Task Manager" Click="Tab_Click" Style="{StaticResource Flat}">
+                    <StackPanel Spacing="1">
                         <FontIcon x:Name="TasksGlyph" FontFamily="Segoe MDL2 Assets" FontSize="16" Glyph="&#xE9D9;" />
                         <TextBlock x:Name="TasksLabel" HorizontalAlignment="Center" Text="Task Manager" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="PadsTab" Height="48" HorizontalAlignment="Stretch" Padding="2,0" AutomationProperties.Name="Controllers" Click="Tab_Click" Style="{StaticResource Flat}">
-                    <StackPanel Spacing="3">
+                <Button x:Name="PadsTab" Height="40" HorizontalAlignment="Stretch" Padding="2,0" AutomationProperties.Name="Controllers" Click="Tab_Click" Style="{StaticResource Flat}">
+                    <StackPanel Spacing="1">
                         <FontIcon x:Name="PadsGlyph" FontFamily="Segoe MDL2 Assets" FontSize="16" Glyph="&#xE7FC;" />
                         <TextBlock x:Name="PadsLabel" HorizontalAlignment="Center" Text="Controllers" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="SettingsTab" Width="38" Height="48" Padding="0" AutomationProperties.Name="Settings" Click="Tab_Click" Style="{StaticResource Flat}" ToolTipService.ToolTip="Settings">
+                <Button x:Name="SettingsTab" Width="36" Height="40" Padding="0" AutomationProperties.Name="Settings" Click="Tab_Click" Style="{StaticResource Flat}" ToolTipService.ToolTip="Settings">
                     <FontIcon x:Name="SettingsGlyph" FontFamily="Segoe MDL2 Assets" FontSize="16" Glyph="&#xE713;" />
                 </Button>
             </Grid>

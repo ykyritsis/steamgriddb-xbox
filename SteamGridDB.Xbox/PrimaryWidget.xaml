@@ -25,7 +25,7 @@
             </Grid.RowDefinitions>
 
             <!--  The games, the Xbox app, and whether it shows them as they are  -->
-            <local:LinkCard x:Name="TopCard" Margin="14,10,14,0">
+            <local:LinkCard x:Name="TopCard" Margin="10,6,10,0">
                 <local:LinkCard.Actions>
                     <Grid Margin="4,2,4,4" ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
@@ -65,7 +65,7 @@
             </local:LinkCard>
 
             <!--  Games / Apps / Add games  -->
-            <Grid Grid.Row="1" Padding="14,10,10,0">
+            <Grid Grid.Row="1" Padding="10,6,6,0">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -130,7 +130,7 @@
             <Grid
                 x:Name="FilterPanel"
                 Grid.Row="2"
-                Padding="14,8,14,8"
+                Padding="10,6,10,6"
                 ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -198,10 +198,10 @@
                 <Button
                     x:Name="FilterButton"
                     Grid.Column="1"
-                    AutomationProperties.Name="Filter"
+                    AutomationProperties.Name="Filter and sort"
                     Background="{StaticResource Card}"
                     Style="{StaticResource BoxedIconButton}"
-                    ToolTipService.ToolTip="Filter">
+                    ToolTipService.ToolTip="Filter and sort">
                     <FontIcon x:Name="FilterGlyph" FontFamily="Segoe MDL2 Assets" FontSize="15" Glyph="&#xE71C;" />
                     <Button.Flyout>
                         <MenuFlyout x:Name="FilterMenu">
@@ -212,6 +212,10 @@
                             <ToggleMenuFlyoutItem Click="Filter_Click" Tag="xbox" Text="Xbox app covers" />
                             <ToggleMenuFlyoutItem Click="Filter_Click" Tag="added" Text="Added by me" />
                             <ToggleMenuFlyoutItem Click="Filter_Click" Tag="opti" Text="Has OptiScaler" />
+                            <MenuFlyoutSeparator />
+                            <ToggleMenuFlyoutItem x:Name="SortName" Click="Sort_Click" Tag="0" Text="Sort by name" />
+                            <ToggleMenuFlyoutItem x:Name="SortPlatform" Click="Sort_Click" Tag="1" Text="Sort by store" />
+                            <ToggleMenuFlyoutItem x:Name="SortMissing" Click="Sort_Click" Tag="2" Text="No cover first" />
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
@@ -224,19 +228,6 @@
                     <TextBlock x:Name="FilterNoteText" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource Accent}" />
                     <Button HorizontalAlignment="Right" Height="28" Click="ClearFilter_Click" Content="Show everything" FontSize="13" Style="{StaticResource SecondaryButton}" />
                 </Grid>
-                <ComboBox
-                    x:Name="SortBox"
-                    Grid.Column="2"
-                    Width="148"
-                    Height="34"
-                    Padding="12,5,0,7"
-                    AutomationProperties.Name="Sort games"
-                    CornerRadius="8"
-                    SelectionChanged="SortBox_SelectionChanged">
-                    <ComboBoxItem Content="Name (A-Z)" IsSelected="True" />
-                    <ComboBoxItem Content="Platform" />
-                    <ComboBoxItem Content="Missing covers" />
-                </ComboBox>
             </Grid>
 
             <!--  Finds games the Xbox app does not list and adds them  -->

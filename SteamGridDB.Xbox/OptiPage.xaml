@@ -21,7 +21,7 @@
         </Grid.RowDefinitions>
 
         <!--  The game and OptiScaler, or all games and the graphics card  -->
-        <local:LinkCard x:Name="TopCard" Margin="14,10,14,0" />
+        <local:LinkCard x:Name="TopCard" Margin="10,6,10,0" />
 
         <Grid Grid.Row="1" Padding="14,10,10,10">
             <StackPanel Orientation="Horizontal" Spacing="2">

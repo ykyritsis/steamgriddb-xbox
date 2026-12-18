@@ -255,10 +255,8 @@ namespace SteamGridDB.Xbox
             InitializeComponent();
             StartNotes();
 
-            // Restore the sort choice from last time (the change handler saves it again, which is harmless)
-            SortBox.SelectedIndex = Math.Max(0, Math.Min(2, AppSettings.LibrarySort));
-
-            // The sort box fires its change event while InitializeComponent runs, before the tab controls exist
+            // The sort chosen last time
+            SetSort(AppSettings.LibrarySort);
             pageReady = true;
             AddGames.CountChanged += AddGames_CountChanged;
             Loaded += PrimaryWidget_Loaded;
@@ -420,8 +418,6 @@ namespace SteamGridDB.Xbox
             {
                 items = items.Where(g => Matches(g, listFilter));
             }
-
-            int sortIndex = SortBox?.SelectedIndex ?? 0;
 
             if (sortIndex == 1)
             {

@@ -401,7 +401,7 @@ namespace SteamGridDB.Xbox
 
             string label = null;
 
-            foreach (ToggleMenuFlyoutItem item in FilterMenu.Items.OfType<ToggleMenuFlyoutItem>())
+            foreach (ToggleMenuFlyoutItem item in FilterMenu.Items.OfType<ToggleMenuFlyoutItem>().Where(i => i != SortName && i != SortPlatform && i != SortMissing))
             {
                 item.IsChecked = (string)item.Tag == filter;
 

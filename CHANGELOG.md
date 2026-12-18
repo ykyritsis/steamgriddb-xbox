@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.6.6
+
+**Fixed**
+- **Covers that showed in the widget but not in the Xbox app:** after an Xbox app update reset the covers, putting them back only changed the widget. Games you added now keep their cover in a file of the widget's own, which the Xbox app does not make again, and Steam games get the cover under both names Xbox app versions use.
+- A cover changed while the Xbox app is open no longer closes it. It shows in the widget at once, and in the Xbox app when you press Refresh Xbox app or after you close it.
+
+**Changed**
+- Smaller top of every tab, so a handheld like the ROG Ally shows more games: the games and Xbox app card is one short row, and the tabs are lower.
+- Sorting moved into the filter menu, so the search box gets the whole width.
+
 ## 2.6.5
 
 **New**

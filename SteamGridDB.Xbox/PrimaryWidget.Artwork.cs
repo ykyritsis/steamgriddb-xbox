@@ -107,7 +107,7 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private void UpdateForceRestartButton()
         {
-            ForceRestartButton.Style = Palette.Style(artworkChangedSinceXboxRestart || WaitingRemovals.Count > 0 ? "AttentionButton" : "SecondaryButton");
+            ForceRestartButton.Style = Palette.Style(artworkChangedSinceXboxRestart || WaitingRemovals.Count + WaitingRemovals.CoverCount > 0 ? "AttentionButton" : "SecondaryButton");
             ShowCard();
         }
 
@@ -404,8 +404,9 @@ namespace SteamGridDB.Xbox
         {
             try
             {
-                // A custom game with no usable image file gets a new one in the Xbox app's custom images folder
-                if (GamePlatformHelper.IsCustomLibrary(game.Platform) && (game.ImageFolder == null || string.IsNullOrEmpty(game.ImageFilePath)))
+                // A custom game gets a file of the widget's own. The Xbox app makes a picture from the game's icon when it has
+                // none, and makes it again: a cover written into that file was shown in the widget, never in the Xbox app
+                if (GamePlatformHelper.IsCustomLibrary(game.Platform) && (game.ImageFolder == null || !IsOwnCover(game.ImageFilePath)))
                 {
                     return await CreateCustomGameImageAsync(game, sourceImage, updateStatusText);
                 }
@@ -443,6 +444,12 @@ namespace SteamGridDB.Xbox
                 // Save the new image (replaces current)
                 await WriteArtworkFileAsync(game.ImageFolder, imageFileName, imageBytes);
 
+                // Xbox app versions differ in the name they read (steam_730.png or steam_730_v2.png): both get the cover
+                if (!GamePlatformHelper.IsCustomLibrary(game.Platform))
+                {
+                    await WriteArtworkFileAsync(game.ImageFolder, TwinCoverName(imageFileName), imageBytes);
+                }
+
                 // Save a copy of the new image as .new file
                 StorageFile newFile = await game.ImageFolder.CreateFileAsync(newFileName, CreationCollisionOption.ReplaceExisting);
                 await FileIO.WriteBufferAsync(newFile, imageBytes);
@@ -467,6 +474,13 @@ namespace SteamGridDB.Xbox
                 return false;
             }
         }
+
+        /// <summary>A cover file this widget made, which the Xbox app never writes itself.</summary>
+        private static bool IsOwnCover(string path) => Path.GetFileName(path ?? string.Empty).StartsWith("sgdbx-", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>The other name the same cover goes by: steam_730.png for steam_730_v2.png and the other way round.</summary>
+        private static string TwinCoverName(string imageFileName) =>
+            GetLegacyCoverFileName(imageFileName) ?? Path.GetFileNameWithoutExtension(imageFileName) + "_v2" + Path.GetExtension(imageFileName);
 
         /// <summary>
         /// Gives a custom game that has no image its first cover: saves it to the Xbox app's custom images folder and
@@ -505,12 +519,20 @@ namespace SteamGridDB.Xbox
                     return false;
                 }
 
-                if (!CustomLibraryWriter.LastCommitUsedHelper)
+                if (CustomLibraryWriter.LastChangeWaits)
+                {
+                    // Shown in the widget at once; in the Xbox app after Refresh Xbox app
+                    loadedManifestSignature = null;
+                }
+                else if (!CustomLibraryWriter.LastCommitUsedHelper)
                 {
                     await ReopenXboxAppAsync();
                 }
 
-                await Task.Delay(3000);
+                if (!CustomLibraryWriter.LastChangeWaits)
+                {
+                    await Task.Delay(3000);
+                }
 
                 // The Xbox app's background helper can undo edits from its memory; say so rather than claim success
                 if (!string.Equals(await CustomLibraryWriter.GetImagePathAsync(game.XboxPlatformId, game.Platform == GamePlatform.App), imagePath, StringComparison.OrdinalIgnoreCase))
@@ -623,6 +645,15 @@ namespace SteamGridDB.Xbox
                 if (await game.ImageFolder.TryGetItemAsync(newFileName) is StorageFile newImageFile)
                 {
                     await newImageFile.DeleteAsync();
+                }
+
+                // The other name the Xbox app may read gets the original too
+                string twin = TwinCoverName(imageFileName);
+
+                if (!GamePlatformHelper.IsCustomLibrary(game.Platform) && await game.ImageFolder.TryGetItemAsync(twin) is StorageFile)
+                {
+                    await WriteArtworkFileAsync(game.ImageFolder, twin, await FileIO.ReadBufferAsync(backupFile));
+                    ArtworkFileLock.Unlock(Path.Combine(game.ImageFolder.Path, twin));
                 }
 
                 // Rename backup to become the main image

@@ -229,6 +229,19 @@ namespace SteamGridDB.Xbox.Services.Xbox
                 return false;
             }
 
+            LastChangeWaits = false;
+
+            // Not in front of the player: the Xbox app gets it with its next restart
+            if (IsHelperAvailable && await GetRunningProcessCountAsync() != 0)
+            {
+                string key = GetGameCache(root).FirstOrDefault(e => e.Value.ValueType == JsonValueType.Object && e.Value.GetObject() == entry).Key ?? entryId;
+
+                await WaitingRemovals.SetPathAsync(key, imagePath, apps);
+                LastChangeWaits = true;
+
+                return true;
+            }
+
             await BackupManifestAsync(folder, apps);
 
             entry["imagePath"] = JsonValue.CreateStringValue(imagePath);
@@ -303,6 +316,9 @@ namespace SteamGridDB.Xbox.Services.Xbox
 
             return doomed.Count;
         }
+
+        /// <summary>Whether the last cover change is still to reach the Xbox app, because that was open.</summary>
+        public static bool LastChangeWaits { get; private set; }
 
         /// <summary>Whether the last removal is still to be done in the Xbox app itself, because that was open.</summary>
         public static bool LastRemovalWaits { get; private set; }
@@ -765,6 +781,14 @@ namespace SteamGridDB.Xbox.Services.Xbox
                     foreach (string key in games.Keys.Where(k => WaitingRemovals.Contains(k, apps)).ToList())
                     {
                         games.Remove(key);
+                    }
+
+                    foreach (KeyValuePair<string, IJsonValue> entry in games.Where(e => e.Value.ValueType == JsonValueType.Object).ToList())
+                    {
+                        if (WaitingRemovals.PathFor(entry.Key, apps) is string path)
+                        {
+                            entry.Value.GetObject()["imagePath"] = JsonValue.CreateStringValue(path);
+                        }
                     }
 
                     return root;
