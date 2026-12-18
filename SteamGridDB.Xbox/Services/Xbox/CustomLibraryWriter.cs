@@ -152,6 +152,47 @@ namespace SteamGridDB.Xbox.Services.Xbox
             return addedIds;
         }
 
+        /// <summary>
+        /// Puts back games the Xbox app dropped, exactly as they were (same id, cover, play time), backing the manifest up
+        /// first. Games still there are left alone.
+        /// </summary>
+        /// <returns>The number put back.</returns>
+        public static Task<int> RestoreEntriesAsync(List<KeyValuePair<string, JsonObject>> entries) => RunExclusiveAsync(async () =>
+        {
+            StorageFolder folder = await GetManifestFolderAsync();
+            JsonObject root = await ReadManifestAsync() ?? CreateEmptyManifest();
+
+            if (!root.ContainsKey("gameCache") || root["gameCache"].ValueType != JsonValueType.Object)
+            {
+                root["gameCache"] = new JsonObject { ["version"] = JsonValue.CreateNumberValue(1) };
+            }
+
+            JsonObject gameCache = root.GetNamedObject("gameCache");
+            int restored = 0;
+
+            foreach (KeyValuePair<string, JsonObject> entry in entries.Where(e => !gameCache.ContainsKey(e.Key)))
+            {
+                JsonObject game = JsonObject.Parse(entry.Value.Stringify());
+
+                // One entry without imagePath makes the Xbox app drop the whole custom library
+                if (!game.ContainsKey("imagePath"))
+                {
+                    game["imagePath"] = JsonValue.CreateStringValue(string.Empty);
+                }
+
+                gameCache[entry.Key] = game;
+                restored++;
+            }
+
+            if (restored > 0)
+            {
+                await BackupManifestAsync(folder);
+                await CommitAsync(folder, root, false);
+            }
+
+            return restored;
+        });
+
         private static CustomGameEntry ReadEntry(string id, JsonObject entry) => new CustomGameEntry
         {
             Id = id,
@@ -290,6 +331,12 @@ namespace SteamGridDB.Xbox.Services.Xbox
             }
 
             LastRemovalWaits = false;
+
+            // Removed on purpose, so never offered back as lost
+            if (!apps)
+            {
+                await AddedGamesWatch.ForgetAsync(doomed.Select(e => e.Key));
+            }
 
             // -1 means it cannot be told: then it may be open
             if (IsHelperAvailable && await GetRunningProcessCountAsync() != 0)

@@ -251,6 +251,12 @@ namespace SteamGridDB.Xbox.Models
                     return string.Empty;   // MissingLabel says what matters
                 }
 
+                if (IsPendingInXboxApp && XboxCannotSee)
+                {
+                    // Steam changed a file the Xbox app reads: it will not list the game until it is added as a game of your own
+                    return "The Xbox app can't see it - add it in Add games";
+                }
+
                 if (IsPendingInXboxApp)
                 {
                     // Installed in Steam, but the Xbox app has not listed it yet (it scans Steam when it starts)
@@ -297,6 +303,12 @@ namespace SteamGridDB.Xbox.Models
         /// the file is written where the Xbox app will look for it.
         /// </summary>
         public bool IsPendingInXboxApp
+        {
+            get; set;
+        }
+
+        /// <summary>True when the Xbox app cannot list Steam games at all (see SteamLibraryScanner.XboxAppCanReadAsync).</summary>
+        public bool XboxCannotSee
         {
             get; set;
         }

@@ -2,6 +2,10 @@
 
 ## 2.6.6
 
+**New**
+- **Steam games the Xbox app says were uninstalled:** a Steam update moved a file the Xbox app reads, so after its next restart the Xbox app lists no Steam games and tells you each one was uninstalled. They are still installed. The Library tab now says how many it can't see, and Add them takes you to Add games, where they go back in as games of your own that start through Steam. Refresh Xbox app warns you before a restart would do this.
+- **Games the Xbox app removed by itself:** when the Xbox app drops games you added, the Library tab says so and Put back returns them exactly as they were, cover and play time included. A game whose files are gone is offered unticked, because the Xbox app would only remove it again.
+
 **Fixed**
 - **Covers that showed in the widget but not in the Xbox app:** after an Xbox app update reset the covers, putting them back only changed the widget. Games you added now keep their cover in a file of the widget's own, which the Xbox app does not make again, and Steam games get the cover under both names Xbox app versions use.
 - **Covers lost after an Xbox app update:** when the update gave an added game its own icon, the widget took that as a picture you chose and forgot your cover. It now puts your cover back. A real picture you pick in the Xbox app is still kept.

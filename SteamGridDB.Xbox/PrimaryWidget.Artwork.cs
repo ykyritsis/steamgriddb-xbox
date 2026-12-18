@@ -49,10 +49,19 @@ namespace SteamGridDB.Xbox
                 return;
             }
 
-            ContentDialog confirm = CreateDialog(
-                "Refresh the Xbox app?",
-                "The Xbox app closes and reopens so it shows the current covers. Anything open in it will close.",
-                "Refresh");
+            // A restart is when the Xbox app looks at Steam again, and right now it would find nothing there
+            int steamListed = GameEntries.Count(g => g.Platform == GamePlatform.Steam && !g.IsPendingInXboxApp);
+
+            ContentDialog confirm = steamUnreadable && steamListed > 0
+                ? CreateDialog(
+                    "Refresh the Xbox app?",
+                    $"A Steam update moved a file the Xbox app reads. When the Xbox app restarts it will drop your {steamListed} Steam game{(steamListed == 1 ? string.Empty : "s")} and say they were uninstalled. They stay installed. " +
+                    "To keep them in the Xbox app, add them as your own games in Add games after the refresh.",
+                    "Refresh anyway")
+                : CreateDialog(
+                    "Refresh the Xbox app?",
+                    "The Xbox app closes and reopens so it shows the current covers. Anything open in it will close.",
+                    "Refresh");
 
             if (!await ConfirmAsync(confirm))
             {

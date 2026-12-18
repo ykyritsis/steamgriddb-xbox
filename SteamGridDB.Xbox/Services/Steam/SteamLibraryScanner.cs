@@ -82,6 +82,28 @@ namespace SteamGridDB.Xbox.Services.Steam
         }
 
         /// <summary>
+        /// Newer Steam versions keep their game details in appcache\appinfo\ instead of one appinfo.vdf. The Xbox app
+        /// still reads the single file, so it then finds no Steam games at its next start and says they were uninstalled.
+        /// True while the Xbox app can read it, and when that cannot be told.
+        /// </summary>
+        public static async Task<bool> XboxAppCanReadAsync(StorageFolder steamFolder)
+        {
+            try
+            {
+                if (!(await steamFolder.TryGetItemAsync("appcache") is StorageFolder cache) || await cache.TryGetItemAsync("appinfo.vdf") is StorageFile)
+                {
+                    return true;
+                }
+
+                return !(await cache.TryGetItemAsync("appinfo") is StorageFolder);
+            }
+            catch (Exception)
+            {
+                return true;
+            }
+        }
+
+        /// <summary>
         /// Lists fully installed games across every Steam library folder.
         /// </summary>
         public static async Task<List<InstalledSteamGame>> GetInstalledGamesAsync(StorageFolder steamFolder)

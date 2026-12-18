@@ -147,6 +147,7 @@ namespace SteamGridDB.Xbox
                         if (platform == GamePlatform.Custom)
                         {
                             UseWaitingCovers(gameCacheEntries, false);
+                            lostAddedGames = await AddedGamesWatch.CheckAsync(gameCacheEntries);
                         }
                     }
                     catch (Exception ex)
@@ -205,6 +206,7 @@ namespace SteamGridDB.Xbox
 
                 await SortOutDoublesAsync(tmpGameList);
                 await MarkMissingAsync(tmpGameList);
+                ShowXboxLostNotes(steamUnreadable ? pendingSteamGames : 0);
 
                 // Sort games alphabetically by name, with "Unknown" at the end, then apps
                 List<GameEntry> sortedGames = tmpGameList
@@ -227,7 +229,7 @@ namespace SteamGridDB.Xbox
                 string status = $"Found {gameCount} game{(gameCount == 1 ? string.Empty : "s")}" +
                     (apps.Count > 0 ? $" and {apps.Count} app{(apps.Count == 1 ? string.Empty : "s")}" : string.Empty);
 
-                if (pendingSteamGames > 0)
+                if (pendingSteamGames > 0 && !steamUnreadable)
                 {
                     status += $", {pendingSteamGames} new Steam game{(pendingSteamGames == 1 ? " is" : "s are")} not in the Xbox app yet (it adds them when it restarts)";
                 }
@@ -464,6 +466,12 @@ namespace SteamGridDB.Xbox
             return moved;
         }
 
+        // Steam keeps its game details where the Xbox app does not look, so the Xbox app lists no Steam games
+        private bool steamUnreadable;
+
+        // Games the player added that the Xbox app dropped by itself
+        private List<KeyValuePair<string, JsonObject>> lostAddedGames = new List<KeyValuePair<string, JsonObject>>();
+
         private const int steamCheckSeconds = 90;
         private DispatcherTimer steamCheckTimer;
 
@@ -494,6 +502,7 @@ namespace SteamGridDB.Xbox
 
                 List<InstalledSteamGame> installed = await SteamLibraryScanner.GetInstalledGamesAsync(steamFolder);
                 loadedSteamSignature = GetSteamSignature(installed);
+                steamUnreadable = !await SteamLibraryScanner.XboxAppCanReadAsync(steamFolder);
 
                 // Without the Xbox app's Steam folder there is nowhere to put a cover yet
                 if (steamImages == null)
@@ -540,7 +549,8 @@ namespace SteamGridDB.Xbox
                         HasImage = hasImage,
                         HasBackup = await steamImages.TryGetItemAsync(GetSiblingFileName(imageFileName, backupImageExtension)) != null,
                         IsCustomised = await steamImages.TryGetItemAsync(GetSiblingFileName(imageFileName, newImageExtension)) != null,
-                        IsPendingInXboxApp = true
+                        IsPendingInXboxApp = true,
+                        XboxCannotSee = steamUnreadable
                     });
 
                     added++;
