@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.6.6
+## 2.6.7
 
 **New**
 - **Steam games the Xbox app says were uninstalled:** a Steam update moved a file the Xbox app reads, so after its next restart the Xbox app lists no Steam games and tells you each one was uninstalled. They are still installed. The Library tab now says how many it can't see, and Add them takes you to Add games, where they go back in as games of your own that start through Steam. Refresh Xbox app warns you before a restart would do this.
