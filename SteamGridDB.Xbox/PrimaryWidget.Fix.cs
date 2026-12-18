@@ -8,6 +8,7 @@ using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 
 using SteamGridDB.Xbox.Models;
+using SteamGridDB.Xbox.Services;
 using SteamGridDB.Xbox.Services.Xbox;
 
 namespace SteamGridDB.Xbox
