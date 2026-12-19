@@ -2,13 +2,18 @@
 
 ## 2.6.10
 
+The Xbox app can show games from Steam, Ubisoft, EA and Battle.net by itself. Launcher updates broke that. The widget now repairs what the Xbox app reads, so these games show as real Steam, Ubisoft or EA games and you don't need to add copies of them.
+
 **New**
-- **Steam games show in the Xbox app by themselves again:** newer Steam versions (now in the Steam beta) keep their game details in a new format and remove the file the Xbox app reads, so the Xbox app showed no Steam games. The widget now makes that file from Steam's own data and puts it back each time Steam removes it. Nothing needs to be added by hand, and covers work as before.
-- A small background part starts with Windows to do this. It ends at once if your Steam still keeps the old file. You can turn it off in Windows' Settings > Apps > Startup.
+- **Steam games show by themselves again:** newer Steam versions (now in the Steam beta) keep their game details in a new format and remove the file the Xbox app reads. The widget makes that file from Steam's own data and puts it back each time Steam removes it.
 - **EA games you have on Steam, such as EA SPORTS FC 27, show as Steam games:** Steam starts these through a link to the EA app, and the Xbox app leaves out a game it finds no program for. The widget now looks the program up in the game's own folder. The game still starts through Steam. This works with Steam versions that use the new format.
+- **Ubisoft Connect games show by themselves again:** Ubisoft Connect moved its game list to a file the Xbox app can't read. The widget writes the small list the Xbox app looks for. It only contains what is installed on your PC, and Ubisoft's own files are not changed.
+- **EA games that come and go:** if EA is connected to the Xbox app but not set to connect at startup, its games only appear after you open one of them. Fix my library can now turn that on for you.
+- A small background part starts with Windows to do this. It ends at once if your Steam still keeps the old file. You can turn it off in Windows' Settings > Apps > Startup.
 
 **Changed**
-- **Fix my library** now lets the Xbox app find your Steam games itself instead of adding copies of them. It only offers to add a game the Xbox app leaves out. Copies you added earlier show up as "in the Xbox app twice", and Fix removes them and keeps your covers.
+- **No more copies of launcher games:** Fix my library lets the Xbox app find your games itself instead of adding copies of them, and Add games no longer offers games from Steam, Ubisoft, EA and Battle.net as missing. They are in the list of games you already have, where you can still add one by hand.
+- **Copies you added earlier** are found for all four launchers and show up as "in the Xbox app twice". Fix removes the copy and keeps your cover.
 
 **Fixed**
 - **Call of Duty: Black Ops II listed although only Zombies is installed:** Zombies shares files with the campaign, and Steam then marks the campaign as installed too. The widget took it for a game and could add it. It now tells the two apart, for every game that shares files like this. A campaign that was added this way says "Not installed", and Fix my library offers to remove it.

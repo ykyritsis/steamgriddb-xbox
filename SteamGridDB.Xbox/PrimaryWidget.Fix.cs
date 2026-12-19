@@ -9,6 +9,7 @@ using Windows.UI.Xaml.Controls;
 
 using SteamGridDB.Xbox.Models;
 using SteamGridDB.Xbox.Services;
+using SteamGridDB.Xbox.Services.LibraryManager;
 using SteamGridDB.Xbox.Services.Xbox;
 
 namespace SteamGridDB.Xbox
@@ -30,6 +31,10 @@ namespace SteamGridDB.Xbox
         // Whether the Xbox app shows Steam games at all, and whether a restart was already tried to make it
         private bool xboxShowsSteam, steamRestartTried;
 
+        // EA's games that come and go, and the games from Ubisoft Connect the Xbox app has not read yet
+        private bool eaIsLate, ubisoftRestartTried;
+        private int ubisoftNotShown;
+
         /// <summary>
         /// Marks each game by whether the Xbox app shows it. A list changed after the catalog was written is not judged:
         /// the Xbox app may simply not have caught up yet.
@@ -39,6 +44,10 @@ namespace SteamGridDB.Xbox
             XboxCatalog catalog = await XboxCatalog.ReadAsync();
             xboxShowsSteam = catalog.ShowsAnySteam;
             steamRestartTried &= !xboxShowsSteam;
+            eaIsLate = await Launchers.IsEaLateAsync();
+            List<string> ubisoft = catalog.IsKnown ? (await Task.Run(() => LauncherLibraries.Read())).SelectMany(g => g.StoreIds).Where(id => id.StartsWith("ubi:", StringComparison.Ordinal)).ToList() : new List<string>();
+            ubisoftNotShown = ubisoft.Count(id => !catalog.Shows(id));
+            ubisoftRestartTried &= ubisoftNotShown > 0;
             bool addedJudged = catalog.IsUpToDateWith(XboxCatalog.GamesManifestPath);
             bool steamJudged = catalog.IsUpToDateWith(XboxCatalog.SteamManifestPath);
 
@@ -65,21 +74,28 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private bool RestartShows(GameEntry game) => !steamUnreadable && !steamRestartTried && (!xboxShowsSteam || game.IsPendingInXboxApp);
 
+        private int UbisoftReturning => ubisoftRestartTried ? 0 : ubisoftNotShown;
+
         private List<KeyValuePair<string, JsonObject>> LostStillInstalled() => lostAddedGames.Where(g => AddedGamesWatch.ProgramExists(g.Value)).ToList();
 
         /// <summary>One line above the list when something needs fixing, with the one button that fixes it.</summary>
         private void ShowFixNote()
         {
-            int notShown = NotShownSteamGames().Count + LostStillInstalled().Count;
-            int problems = notShown + doubles.Count + missingGames.Count;
+            // A game the Xbox app read and leaves out is its own choice, not something to fix
+            int notShown = NotShownSteamGames().Count(RestartShows) + UbisoftReturning + LostStillInstalled().Count;
+            int problems = notShown + doubles.Count + missingGames.Count + (eaIsLate ? 1 : 0);
 
             FixNote.Visibility = problems > 0 ? Visibility.Visible : Visibility.Collapsed;
             FixText.Text = notShown > 0
                 ? $"{notShown} game{(notShown == 1 ? " is" : "s are")} missing from the Xbox app"
                 : doubles.Count > 0
                     ? $"{doubles.Count} game{(doubles.Count == 1 ? " is" : "s are")} in the Xbox app twice"
+                    : eaIsLate
+                    ? "EA games are not always in the Xbox app"
                     : $"{missingGames.Count} game{(missingGames.Count == 1 ? " is" : "s are")} not installed any more";
         }
+
+        private FixItem eaFix;
 
         private List<FixItem> FindFixes()
         {
@@ -87,7 +103,8 @@ namespace SteamGridDB.Xbox
 
             List<KeyValuePair<string, JsonObject>> back = LostStillInstalled();
             List<GameEntry> notShown = NotShownSteamGames();
-            int returning = notShown.Count(RestartShows);
+            int steamReturning = notShown.Count(RestartShows), ubisoftReturning = UbisoftReturning;
+            int returning = steamReturning + ubisoftReturning;
             List<string> steam = notShown.Where(g => !RestartShows(g)).Select(g => g.ExternalPlatformId).Distinct().ToList();
             List<DoubleGame> twice = doubles.ToList();
             List<RemovalRow> gone = missingGames.ToList();
@@ -114,16 +131,43 @@ namespace SteamGridDB.Xbox
             {
                 fixes.Add(new FixItem
                 {
-                    Text = $"Show {Count(returning, "Steam game")} in the Xbox app",
+                    Text = $"Show {Count(returning, ubisoftReturning == 0 ? "Steam game" : steamReturning == 0 ? "Ubisoft game" : "Steam and Ubisoft game")} in the Xbox app",
                     Detail = "The Xbox app closes and opens again, and finds them by itself.",
                     Ticked = true,
                     Run = async () =>
                     {
-                        steamRestartTried = true;
+                        steamRestartTried |= steamReturning > 0;
+                        ubisoftRestartTried |= ubisoftReturning > 0;
+                        bool withEa = eaIsLate && eaFix?.Box?.IsChecked == true;
 
-                        return await CustomLibraryWriter.RestartXboxAppAsync() != null && await SteamShownAsync() ? "the Xbox app shows your Steam games" : null;
+                        return await CustomLibraryWriter.RestartXboxAppAsync(withEa) != null && (steamReturning == 0 || await SteamShownAsync()) ? "the Xbox app shows your games" : null;
                     }
                 });
+            }
+
+            if (eaIsLate)
+            {
+                eaFix = new FixItem
+                {
+                    Text = "Always show EA games",
+                    Detail = "The Xbox app now connects to EA only when you open an EA game, so the others come and go. This connects it each time the Xbox app starts.",
+                    Ticked = true,
+                    Run = async () =>
+                    {
+                        // Done already when the games above came back with the same restart
+                        if (returning > 0 && fixes[fixes.IndexOf(eaFix) - 1].Box.IsChecked == true || await CustomLibraryWriter.RestartXboxAppAsync(true) != null)
+                        {
+                            await Task.Delay(1500);
+                            await Launchers.StartHelperAsync(true);
+
+                            return "the Xbox app connects to EA when it starts";
+                        }
+
+                        return null;
+                    }
+                };
+
+                fixes.Add(eaFix);
             }
 
             if (steam.Count > 0)
@@ -131,8 +175,8 @@ namespace SteamGridDB.Xbox
                 fixes.Add(new FixItem
                 {
                     Text = $"Add {Count(steam.Count, "Steam game")} the Xbox app leaves out",
-                    Detail = "Added as your own games. They start through Steam as usual.",
-                    Ticked = true,
+                    Detail = "It found nothing to start in them. Added as games of your own, they start through Steam.",
+                    Ticked = false,
                     Run = async () =>
                     {
                         int added = await AddGames.AddSteamGamesAsync(steam);
@@ -147,7 +191,7 @@ namespace SteamGridDB.Xbox
                 fixes.Add(new FixItem
                 {
                     Text = $"Show {Count(twice.Count, "game")} once",
-                    Detail = "They are in the Xbox app twice. The one from Steam stays, with your cover.",
+                    Detail = "They are in the Xbox app twice. The real one stays, with your cover. The copy you added goes.",
                     Ticked = true,
                     Run = async () =>
                     {

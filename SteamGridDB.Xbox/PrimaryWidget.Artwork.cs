@@ -55,8 +55,8 @@ namespace SteamGridDB.Xbox
             ContentDialog confirm = steamUnreadable && steamListed > 0
                 ? CreateDialog(
                     "Refresh the Xbox app?",
-                    $"A Steam update moved a file the Xbox app reads. When the Xbox app restarts it will drop your {steamListed} Steam game{(steamListed == 1 ? string.Empty : "s")} and say they were uninstalled. They stay installed. " +
-                    "To keep them in the Xbox app, add them as your own games in Add games after the refresh.",
+                    $"The Xbox app cannot read Steam's game details right now. When it restarts it will drop your {steamListed} Steam game{(steamListed == 1 ? string.Empty : "s")} and say they were uninstalled. They stay installed. " +
+                    "Start Steam once and open this widget again first: it puts the details back.",
                     "Refresh anyway")
                 : CreateDialog(
                     "Refresh the Xbox app?",

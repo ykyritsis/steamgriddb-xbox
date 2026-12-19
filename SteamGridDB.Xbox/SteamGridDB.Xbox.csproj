@@ -217,6 +217,7 @@
     <Compile Include="Services\Xbox\CustomLibraryWriter.cs" />
     <Compile Include="Services\Xbox\WaitingRemovals.cs" />
     <Compile Include="Services\Xbox\AddedGamesWatch.cs" />
+    <Compile Include="Services\Xbox\Launchers.cs" />
     <Compile Include="Services\Xbox\XboxCatalog.cs" />
     <Compile Include="AddGamesPanel.xaml.cs">
       <DependentUpon>AddGamesPanel.xaml</DependentUpon>

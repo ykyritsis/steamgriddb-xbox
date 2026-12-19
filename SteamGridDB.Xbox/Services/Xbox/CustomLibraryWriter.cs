@@ -500,9 +500,10 @@ namespace SteamGridDB.Xbox.Services.Xbox
         /// Ends the Xbox app and opens it again. True when it is open again, false when it did not open, null when the
         /// companion could not be used and nothing has happened.
         /// </summary>
-        public static Task<bool?> RestartXboxAppAsync() => RunExclusiveAsync(RestartXboxAppCoreAsync);
+        /// <param name="connectEaAtStart">Also has the Xbox app connect to EA each time it starts.</param>
+        public static Task<bool?> RestartXboxAppAsync(bool connectEaAtStart = false) => RunExclusiveAsync(() => RestartXboxAppCoreAsync(connectEaAtStart));
 
-        private static async Task<bool?> RestartXboxAppCoreAsync()
+        private static async Task<bool?> RestartXboxAppCoreAsync(bool connectEaAtStart)
         {
             if (!IsHelperAvailable)
             {
@@ -516,6 +517,11 @@ namespace SteamGridDB.Xbox.Services.Xbox
                 if (await work.TryGetItemAsync(helperResultFileName) is StorageFile oldResult)
                 {
                     await oldResult.DeleteAsync();
+                }
+
+                if (connectEaAtStart)
+                {
+                    await work.CreateFileAsync("ea-at-start", CreationCollisionOption.ReplaceExisting);
                 }
 
                 StorageFile request = await work.CreateFileAsync("refresh", CreationCollisionOption.ReplaceExisting);

@@ -12,7 +12,7 @@ namespace LibraryManager
     ///   tasks    the Task Manager tab: reads processes and hardware load while the tab is on screen;
     ///   stream   the Streaming tab: Moonlight, the PC and its games, while the tab is on screen;
     ///   pads     the Controllers tab: which controllers are connected, while the tab is on screen;
-    ///   steam    keeps Steam's game details where the Xbox app reads them (see Library\SteamDetails.cs);
+    ///   steam    keeps the games of Steam and Ubisoft where the Xbox app reads them (see Library\SteamDetails.cs);
     ///   play     what a streamed game's cover starts, from a copy outside the package (see Stream\Places.cs).
     /// </summary>
     internal static class Entry

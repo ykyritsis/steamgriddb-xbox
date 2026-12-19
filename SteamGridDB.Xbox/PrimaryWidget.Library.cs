@@ -186,6 +186,7 @@ namespace SteamGridDB.Xbox
                     }
                 }
 
+                await Launchers.StartHelperAsync();
                 int pendingSteamGames = await AddPendingSteamGamesAsync(tmpGameList, folders);
 
                 try

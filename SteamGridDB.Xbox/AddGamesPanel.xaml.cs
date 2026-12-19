@@ -346,6 +346,8 @@ namespace SteamGridDB.Xbox
             ShowAddedGames();
 
             List<ScannedGame> listed = games.Where(g => xboxLibrary.Contains(g) || HasListedTitle(g, GetTitle(g))).ToList();
+            // The Xbox app gets these from their launcher itself, so there is nothing to add. Ticking one still works
+            List<ScannedGame> byItself = games.Except(listed).Where(g => g.StoreIds.Any(Launchers.IsFoundByXboxApp)).ToList();
             List<string> keys = games.Select(g => (listed.Contains(g) ? "listed " : "new ") + g.Key).OrderBy(k => k, StringComparer.Ordinal).ToList();
 
             if (onlyIfChanged && scannedKeys != null && keys.SequenceEqual(scannedKeys))
@@ -358,19 +360,19 @@ namespace SteamGridDB.Xbox
             Rows.Clear();
             ListedRows.Clear();
 
-            foreach (ScannedGame game in games.Except(listed).OrderBy(g => g.RawName, StringComparer.CurrentCultureIgnoreCase))
+            foreach (ScannedGame game in games.Except(listed).Except(byItself).OrderBy(g => g.RawName, StringComparer.CurrentCultureIgnoreCase))
             {
                 Rows.Add(CreateRow(game));
             }
 
             List<LibraryGameRow> newRows = Rows.ToList();
 
-            foreach (ScannedGame game in listed)
+            foreach (ScannedGame game in listed.Concat(byItself))
             {
                 LibraryGameRow row = CreateRow(game);
                 row.IsTitleSure = true;
                 row.IsLookingUp = false;
-                MoveToListed(row, "already in the Xbox app");
+                MoveToListed(row, byItself.Contains(game) ? "the Xbox app finds this one itself" : "already in the Xbox app");
             }
 
             ShowCounts();

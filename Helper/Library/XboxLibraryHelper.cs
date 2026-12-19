@@ -72,9 +72,10 @@ internal static class XboxLibraryHelper
             string refresh = Path.Combine(workFolder, "refresh");
             bool refreshing = File.Exists(refresh);
 
-            // The Xbox app reads Steam's games as it starts
+            // The Xbox app reads the launchers' games as it starts
             if (pending.Count > 0 || refreshing)
             {
+                LibraryManager.UbisoftList.Ensure();
                 LibraryManager.SteamDetails.Ensure(LibraryManager.SteamDetails.Folder());
             }
 
@@ -82,6 +83,15 @@ internal static class XboxLibraryHelper
             {
                 File.Delete(refresh);
                 StopProcesses(MustRestart);
+
+                // "Connect EA when the Xbox app starts" in Fix my library
+                string connectEa = Path.Combine(workFolder, "ea-at-start");
+                if (File.Exists(connectEa))
+                {
+                    File.Delete(connectEa);
+                    LibraryManager.EaAddOn.ConnectAtStart();
+                }
+
                 Thread.Sleep(400);
 
                 // In the Xbox full screen experience Windows has opened it again by now

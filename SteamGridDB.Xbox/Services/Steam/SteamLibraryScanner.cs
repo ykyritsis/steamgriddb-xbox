@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Windows.Storage;
 
 using SteamGridDB.Xbox.Services;
+using SteamGridDB.Xbox.Services.Xbox;
 
 namespace SteamGridDB.Xbox.Services.Steam
 {
@@ -27,8 +28,6 @@ namespace SteamGridDB.Xbox.Services.Steam
     /// </summary>
     public static class SteamLibraryScanner
     {
-        private static bool keeperStarted;
-
         // StateFlags bit meaning "fully installed"
         private const int fullyInstalledFlag = 4;
 
@@ -102,13 +101,6 @@ namespace SteamGridDB.Xbox.Services.Steam
                     return true;
                 }
 
-                // It starts with Windows, but not before the first sign-in after installing. An extra one ends by itself
-                if (!keeperStarted)
-                {
-                    keeperStarted = true;
-                    await Windows.ApplicationModel.FullTrustProcessLauncher.LaunchFullTrustProcessForCurrentAppAsync("Steam");
-                }
-
                 for (int attempt = 0; attempt < 20; attempt++)
                 {
                     if (await cache.TryGetItemAsync("appinfo.vdf") is StorageFile)
@@ -116,10 +108,13 @@ namespace SteamGridDB.Xbox.Services.Steam
                         return true;
                     }
 
+                    if (attempt == 8)
+                    {
+                        await Launchers.StartHelperAsync(true);
+                    }
+
                     await Task.Delay(250);
                 }
-
-                keeperStarted = false;
 
                 return false;
             }

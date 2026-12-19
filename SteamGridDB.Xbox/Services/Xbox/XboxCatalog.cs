@@ -84,6 +84,9 @@ namespace SteamGridDB.Xbox.Services.Xbox
         /// <summary>False when the Xbox app could not read Steam at all; a single game it leaves out is its own choice.</summary>
         public bool ShowsAnySteam => shown.Any(id => id.StartsWith("steam:", StringComparison.OrdinalIgnoreCase));
 
+        /// <summary>A game of a launcher, as "ubi:5870".</summary>
+        public bool Shows(string storeId) => shown.Contains(storeId);
+
         public bool ShowsSteam(string appId) => shown.Contains("steam:" + appId);
 
         private static string Plain(string id) => (id ?? string.Empty).Trim().Trim('{', '}');

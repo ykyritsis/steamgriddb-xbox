@@ -32,8 +32,6 @@ namespace LibraryManager
                 return IsMissing(args[2]) ? 1 : 0;
             }
 
-            var steam = Folder();
-            if (steam == null || !IsSplit(steam)) return 0;
             var work = Work.Folder(args, "Steam");
             if (work == null) return 2;
             Directory.CreateDirectory(work);
@@ -42,9 +40,20 @@ namespace LibraryManager
                 if (only == null) return 0;
                 Closing.Listen();
                 Log.Init(Path.Combine(work, "steam.log"));
-                Watch(steam);
+                Others(work);
+                var steam = Folder();
+                // The others need a look at sign-in and when the widget opens. Steam takes its file away while one plays
+                if (steam != null && IsSplit(steam)) Watch(steam, work);
             }
             return 0;
+        }
+
+        /// <summary>The other launchers the Xbox app needs help with.</summary>
+        private static void Others(string work)
+        {
+            var ubisoft = UbisoftList.Ensure();
+            if (ubisoft != "current") Log.Write(ubisoft);
+            EaAddOn.Report(work);
         }
 
         /// <summary>Where the Xbox app looks for Steam.</summary>
@@ -57,7 +66,7 @@ namespace LibraryManager
             }
         }
 
-        private static void Watch(string steam)
+        private static void Watch(string steam, string work)
         {
             using (var gone = new AutoResetEvent(true))
             using (var watcher = new FileSystemWatcher(Path.Combine(steam, "appcache"), "appinfo.vdf"))
@@ -73,6 +82,7 @@ namespace LibraryManager
                     // Once every half hour also for games that are new to Steam
                     gone.WaitOne(TimeSpan.FromMinutes(5));
                     if (!IsSplit(steam)) return;   // Steam went back to the one file
+                    if (looked != DateTime.MinValue) Others(work);
                     if (!IsMissing(steam) && DateTime.UtcNow - looked < TimeSpan.FromMinutes(30) && Installed(steam) == _madeFor) continue;
                     looked = DateTime.UtcNow;
                     var result = Ensure(steam);
