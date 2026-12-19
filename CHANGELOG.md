@@ -1,13 +1,13 @@
 # Changelog
 
-## 2.6.13
+## 2.6.14
 
 The Xbox app can show games from Steam, Ubisoft, EA and Battle.net by itself. Launcher updates broke that. The widget now repairs what the Xbox app reads, so these games show as real Steam, Ubisoft or EA games and you don't need to add copies of them.
 
 **New**
 - **Steam games show by themselves again:** newer Steam versions (now in the Steam beta) keep their game details in a new format and remove the file the Xbox app reads. The widget makes that file from Steam's own data and puts it back each time Steam removes it.
 - **EA games you have on Steam, such as EA SPORTS FC 27, show as Steam games:** Steam starts these through a link to the EA app, and the Xbox app leaves out a game it finds no program for. The widget now looks the program up in the game's own folder. The game still starts through Steam. This works with the Steam beta and with regular Steam. On regular Steam the widget adds the program to Steam's own file, only for these games, and changes nothing else in it.
-- **Ubisoft Connect games show by themselves again:** Ubisoft Connect moved its game list to a file the Xbox app can't read. The widget writes the small list the Xbox app looks for. It only contains what is installed on your PC, and Ubisoft's own files are not changed. A new game shows within seconds after its download, without restarting the Xbox app.
+- **Ubisoft Connect games show by themselves again:** Ubisoft Connect moved its game list to a file the Xbox app can't read. The widget writes the small list the Xbox app looks for. It only contains what is installed on your PC, and Ubisoft's own files are not changed. A new game shows within seconds after its download, without restarting the Xbox app. A download that is not finished, or was cancelled, is left out.
 - **EA games the Xbox app leaves out:** it looks for a game's program at the top of the game's folder and skips games that keep it further down, such as Syndicate. Fix my library adds an empty folder with the program's name there, which is all the Xbox app checks for. No game files are changed. Windows may ask for permission once.
 - **EA games that come and go:** if EA is connected to the Xbox app but not set to connect at startup, its games only appear after you open one of them. Fix my library can now turn that on for you.
 - A small background part starts with Windows to do this. On regular Steam it ends at once unless you have such an EA game installed. You can turn it off in Windows' Settings > Apps > Startup.

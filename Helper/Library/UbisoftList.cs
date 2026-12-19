@@ -79,7 +79,7 @@ namespace LibraryManager
 
         public static bool IsHere { get { try { return File.Exists(Path.Combine(Cache, "configurations.vdat")); } catch (System.Security.SecurityException) { return false; } } }
 
-        // A game is still being downloaded, so it has to be looked at again soon
+        // A game is still being downloaded, so it has to be looked at again soon. One that was cancelled looks the same
         private static bool _pending;
 
         /// <summary>Keeps the list right for as long as the helper runs: at once when Ubisoft Connect installs or removes a game.</summary>
@@ -98,7 +98,7 @@ namespace LibraryManager
                         var result = Ensure();
                         if (result != "current" && result != last) Log.Write(result);
                         last = result.StartsWith("error", StringComparison.Ordinal) ? result : "";
-                        var wait = TimeSpan.FromSeconds(_pending || last.Length > 0 ? 10 : 300);
+                        var wait = TimeSpan.FromSeconds(last.Length > 0 ? 10 : _pending ? 20 : 300);
                         if (told) changed.WaitOne(wait); else Thread.Sleep(wait);
                     }
                     Thread.Sleep(1000);   // Ubisoft Connect writes several values

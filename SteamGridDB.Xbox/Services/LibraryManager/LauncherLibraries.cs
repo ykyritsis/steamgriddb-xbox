@@ -123,6 +123,12 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
                     continue;
                 }
 
+                // Still downloading, or the download was cancelled: Ubisoft Connect records it as installed from the start
+                if (NativeFiles.List(folder + @"\uplay_download")?.Count > 0)
+                {
+                    continue;
+                }
+
                 string title = uninstallKeys.Select(k => NativeRegistry.GetText(k + @"\Uplay Install " + id, "DisplayName")).FirstOrDefault(t => t.Length > 0);
 
                 yield return new ScannedGame
