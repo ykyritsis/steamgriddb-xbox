@@ -40,20 +40,16 @@ namespace LibraryManager
                 if (only == null) return 0;
                 Closing.Listen();
                 Log.Init(Path.Combine(work, "steam.log"));
-                Others(work);
+                EaAddOn.Report(work);
+                // Ubisoft's list is kept next to Steam's details, and also where there is no Steam
+                var ubisoft = UbisoftList.IsHere ? new Thread(UbisoftList.Watch) { IsBackground = true } : null;
+                ubisoft?.Start();
                 var steam = Folder();
-                // The others need a look at sign-in and when the widget opens. Steam takes its file away while one plays
+                // Steam takes its file away while one plays
                 if (steam != null && (IsSplit(steam) || EaPrograms(steam).Count > 0)) Watch(steam, work);
+                ubisoft?.Join();
             }
             return 0;
-        }
-
-        /// <summary>The other launchers the Xbox app needs help with.</summary>
-        private static void Others(string work)
-        {
-            var ubisoft = UbisoftList.Ensure();
-            if (ubisoft != "current") Log.Write(ubisoft);
-            EaAddOn.Report(work);
         }
 
         /// <summary>Where the Xbox app looks for Steam.</summary>
@@ -82,7 +78,7 @@ namespace LibraryManager
                 {
                     // Once every half hour also for games that are new to Steam
                     gone.WaitOne(TimeSpan.FromMinutes(5));
-                    if (looked != DateTime.MinValue) Others(work);
+                    if (looked != DateTime.MinValue) EaAddOn.Report(work);
                     if (!IsSplit(steam))
                     {
                         // Steam has the one file itself, and writes it again with what it knows

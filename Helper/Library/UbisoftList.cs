@@ -2,9 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 
 using Microsoft.Win32;
+using Microsoft.Win32.SafeHandles;
 
 namespace LibraryManager
 {
@@ -29,20 +32,19 @@ namespace LibraryManager
                 folder = folder ?? Cache;
                 if (!File.Exists(Path.Combine(folder, "configurations.vdat"))) return "current";
                 var target = Path.Combine(folder, "configurations");
-                var old = File.Exists(target) ? File.ReadAllBytes(target) : null;
+                var old = File.Exists(target) ? Patiently(() => File.ReadAllBytes(target)) : null;
                 if (old != null && Encoding.ASCII.GetString(old).IndexOf(Mark, StringComparison.Ordinal) < 0) return "current";   // Ubisoft's own
 
+                var listed = old == null ? "" : Encoding.UTF8.GetString(old);
                 var games = 0;
                 byte[] made;
                 using (var all = new MemoryStream())
                 {
-                    foreach (var game in Games()) { Field(all, 1, game); games++; }
+                    foreach (var game in Games(listed)) { Field(all, 1, game); games++; }
                     made = all.ToArray();
                 }
                 if (games == 0 && old == null || old != null && made.SequenceEqual(old)) return "current";
-                File.WriteAllBytes(target + ".xlm", made);
-                if (old != null) File.Delete(target);
-                File.Move(target + ".xlm", target);
+                Patiently(() => Write(target, made));
                 return "Ubisoft list made, " + games + " games";
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException || ex is ArgumentException)
@@ -51,8 +53,78 @@ namespace LibraryManager
             }
         }
 
-        private static IEnumerable<byte[]> Games()
+        /// <summary>
+        /// Into the same file: the running Xbox app then shows a new game within seconds, and it does not notice a file that
+        /// takes the other's place.
+        /// </summary>
+        private static bool Write(string target, byte[] made)
         {
+            using (var file = new FileStream(target, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read))
+            {
+                file.Write(made, 0, made.Length);
+                file.SetLength(made.Length);
+            }
+            return true;
+        }
+
+        /// <summary>The Xbox app may have the file open at that moment.</summary>
+        private static T Patiently<T>(Func<T> act)
+        {
+            for (var left = 12; ; left--)
+            {
+                try { return act(); }
+                catch (IOException) when (left > 0) { Thread.Sleep(400); }
+            }
+        }
+
+        public static bool IsHere { get { try { return File.Exists(Path.Combine(Cache, "configurations.vdat")); } catch (System.Security.SecurityException) { return false; } } }
+
+        // A game is still being downloaded, so it has to be looked at again soon
+        private static bool _pending;
+
+        /// <summary>Keeps the list right for as long as the helper runs: at once when Ubisoft Connect installs or removes a game.</summary>
+        public static void Watch()
+        {
+            using (var changed = new AutoResetEvent(false))
+            {
+                var last = "";
+                while (true)
+                {
+                    changed.Reset();   // closing the key below says "changed" too
+                    // Asked for before the look, so nothing falls in between. Without it there is still the look every five minutes
+                    using (var key = Open())
+                    {
+                        var told = key != null && RegNotifyChangeKeyValue(key.Handle, true, 1 | 4, changed.SafeWaitHandle, true) == 0;
+                        var result = Ensure();
+                        if (result != "current" && result != last) Log.Write(result);
+                        last = result.StartsWith("error", StringComparison.Ordinal) ? result : "";
+                        var wait = TimeSpan.FromSeconds(_pending || last.Length > 0 ? 10 : 300);
+                        if (told) changed.WaitOne(wait); else Thread.Sleep(wait);
+                    }
+                    Thread.Sleep(1000);   // Ubisoft Connect writes several values
+                }
+            }
+        }
+
+        private static RegistryKey Open()
+        {
+            try { return Registry.LocalMachine.OpenSubKey(Installs); }
+            catch (Exception ex) when (ex is System.Security.SecurityException || ex is UnauthorizedAccessException || ex is IOException) { return null; }
+        }
+
+        [DllImport("advapi32.dll")]
+        private static extern int RegNotifyChangeKeyValue(SafeRegistryHandle key, bool below, int what, SafeWaitHandle told, bool later);
+
+        /// <summary>Ubisoft Connect downloads into a folder of its own and moves the files when all are there.</summary>
+        private static bool IsDownloading(string folder)
+        {
+            var staged = Path.Combine(folder, "uplay_download");
+            return Directory.Exists(staged) && Directory.EnumerateFileSystemEntries(staged).Any();
+        }
+
+        private static IEnumerable<byte[]> Games(string listed)
+        {
+            _pending = false;
             using (var launcher = Registry.LocalMachine.OpenSubKey(Installs))
             using (var installs = launcher?.OpenSubKey("Installs"))
             {
@@ -71,6 +143,12 @@ namespace LibraryManager
                         icon = Path.GetFileName(((key?.GetValue("DisplayIcon") as string) ?? "").Replace('/', '\\'));
                     }
                     var program = SteamInstalls.LargestProgram(folder, 4);
+                    // One that is listed already is only being updated, and stays
+                    if (IsDownloading(folder))
+                    {
+                        _pending = true;
+                        if (program == null || listed.IndexOf("relative: " + program + "\n", StringComparison.Ordinal) < 0) continue;
+                    }
                     if (program == null) continue;
 
                     // The Xbox app looks for "relative:" up to ".exe" and "icon_image:" up to ".ico", and for no more
