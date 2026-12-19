@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.6.10
+## 2.6.11
 
 The Xbox app can show games from Steam, Ubisoft, EA and Battle.net by itself. Launcher updates broke that. The widget now repairs what the Xbox app reads, so these games show as real Steam, Ubisoft or EA games and you don't need to add copies of them.
 
