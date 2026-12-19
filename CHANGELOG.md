@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.6.14
+## 2.6.15
 
 The Xbox app can show games from Steam, Ubisoft, EA and Battle.net by itself. Launcher updates broke that. The widget now repairs what the Xbox app reads, so these games show as real Steam, Ubisoft or EA games and you don't need to add copies of them.
 
@@ -20,6 +20,7 @@ The Xbox app can show games from Steam, Ubisoft, EA and Battle.net by itself. La
 
 **Fixed**
 - **Call of Duty: Black Ops II listed although only Zombies is installed:** Zombies shares files with the campaign, and Steam then marks the campaign as installed too. The widget took it for a game and could add it. It now tells the two apart, for every game that shares files like this. A campaign that was added this way says "Not installed", and Fix my library offers to remove it.
+- **The cover of your first EA, Ubisoft or Battle.net game did not show in the Xbox app:** the widget saved it under the name older Xbox apps read. A cover saved that way is put right by itself.
 - "Not in the Xbox app" was not shown for games when the Xbox app had not changed its own list for a while.
 
 ## 2.6.8

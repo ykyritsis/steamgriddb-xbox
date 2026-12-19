@@ -362,20 +362,12 @@ namespace SteamGridDB.Xbox
         /// <summary>
         /// Returns the cover file name the Xbox app uses for a game: the highest-versioned file that exists
         /// (steam_730_v2.png), or, when the game has no cover yet, a name following the folder's current naming.
-        /// Folders from older Xbox app versions have no versioned files and keep the plain name (steam_730.png).
+        /// The first game of a launcher has no others to go by: then the other launchers' folders tell. Only where those
+        /// have nothing but plain names (an older Xbox app) it is the plain name, steam_730.png.
         /// </summary>
         private async Task<string> ResolveCoverFileNameAsync(StorageFolder folder, string baseName)
         {
-            if (!coverFileNames.TryGetValue(folder.Path, out List<string> names))
-            {
-                names = (await StorageSnapshot.GetAsync(async () => await folder.GetFilesAsync()))
-                    .Select(f => f.Name)
-                    .Where(n => n.EndsWith(imageExtension, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
-
-                coverFileNames[folder.Path] = names;
-            }
-
+            List<string> names = await ReadCoverFileNamesAsync(folder);
             int bestVersion = 0;
             string bestName = null;
             Dictionary<int, int> folderVersions = new Dictionary<int, int>();
@@ -405,9 +397,62 @@ namespace SteamGridDB.Xbox
             }
 
             // No cover for this game yet: use the version most covers in the folder have, if any
-            return folderVersions.Count > 0
-                ? $"{baseName}_v{folderVersions.OrderByDescending(v => v.Value).ThenByDescending(v => v.Key).First().Key}{imageExtension}"
-                : baseName + imageExtension;
+            int use = folderVersions.Count > 0
+                ? folderVersions.OrderByDescending(v => v.Value).ThenByDescending(v => v.Key).First().Key
+                : await ReadCoverVersionElsewhereAsync(folder);
+
+            return use > 0 ? $"{baseName}_v{use}{imageExtension}" : baseName + imageExtension;
+        }
+
+        private async Task<List<string>> ReadCoverFileNamesAsync(StorageFolder folder)
+        {
+            if (!coverFileNames.TryGetValue(folder.Path, out List<string> names))
+            {
+                names = (await StorageSnapshot.GetAsync(async () => await folder.GetFilesAsync()))
+                    .Select(f => f.Name)
+                    .Where(n => n.EndsWith(imageExtension, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                coverFileNames[folder.Path] = names;
+            }
+
+            return names;
+        }
+
+        /// <summary>The version in the cover names of the other launchers; 0 when the Xbox app uses plain names.</summary>
+        private async Task<int> ReadCoverVersionElsewhereAsync(StorageFolder folder)
+        {
+            const int current = 2;
+
+            try
+            {
+                var all = new List<string>();
+                StorageFolder root = await StorageFolder.GetFolderFromPathAsync(ThirdPartyLibrariesPath);
+
+                foreach (StorageFolder other in await StorageSnapshot.GetAsync(async () => await root.GetFoldersAsync()))
+                {
+                    // Games the player added have names of their own
+                    if (!string.Equals(other.Path, folder.Path, StringComparison.OrdinalIgnoreCase) &&
+                        !GamePlatformHelper.IsCustomLibrary(GamePlatformHelper.FromXboxDirectory(other.Name)))
+                    {
+                        all.AddRange(await ReadCoverFileNamesAsync(other));
+                    }
+                }
+
+                int newest = all.Select(n => coverVersionSuffix.Match(Path.GetFileNameWithoutExtension(n)))
+                    .Where(m => m.Success)
+                    .Select(m => int.TryParse(m.Groups[1].Value, out int version) ? version : 0)
+                    .DefaultIfEmpty(0)
+                    .Max();
+
+                return newest > 0 || all.Count > 0 ? newest : current;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Could not read the cover names of the other launchers: {ex.Message}");
+
+                return current;
+            }
         }
 
         /// <summary>
