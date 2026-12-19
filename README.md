@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/hero.png" alt="Xbox Library Manager: the Library, Streaming and OptiHelper tabs" width="100%">
+  <img src="docs/hero.png" alt="The Xbox app on a ROG Ally, showing games from Steam, the EA app and Ubisoft Connect" width="100%">
 </p>
 
 <p align="center">
@@ -9,35 +9,44 @@
   <a href="LICENSE.txt"><img src="https://img.shields.io/github/license/ykyritsis/steamgriddb-xbox?color=555" alt="Licence"></a>
 </p>
 
-**Xbox Library Manager** is one Xbox Game Bar widget for looking after your PC games. It gives every game in the Xbox app a proper cover, brings back the Steam, EA and Ubisoft games the app misses, streams the games of your gaming PC, tunes the game you are playing, and shows what your PC is busy with. It is made for handhelds like the ROG Xbox Ally and works the same on a desktop.
+The Xbox app can show the games of your other launchers, but for many people it stopped finding them. **Xbox Library Manager** is a Game Bar widget that repairs that. Your Steam, EA and Ubisoft games show up in the Xbox app by themselves, under the name of their launcher, and start the way they always did.
+
+It also changes covers, streams games from your PC, and has tools for the game you are playing. It's made for handhelds like the ROG Xbox Ally and works the same on a desktop.
 
 [**Download**](https://github.com/ykyritsis/steamgriddb-xbox/releases/latest) · [Install](#install) · [What it does](#what-it-does) · [How it differs from the original](#how-it-differs-from-the-original) · [Is it safe?](#is-it-safe) · [Changelog](CHANGELOG.md)
 
 > Were you using **SteamGridDB (Community)**? This is the same widget with a new name. It updates in place and keeps your covers and settings.
 
-<p align="center">
-  <a href="docs/trailer.mp4"><img src="docs/trailer.webp" alt="A short tour of the four tabs" width="100%"></a>
-</p>
+## Why games go missing
 
-## Why this exists
+The Xbox app finds your games by reading files that Steam, Ubisoft Connect and the EA app keep on your PC. Some of those files moved or changed format, and the Xbox app still looks for the old ones:
 
-The Xbox app and full screen mode put the games of every store in one place, but they leave gaps. Covers are missing, blurry or the wrong shape. Some installed games never show up. And once you are in a game on a handheld, changing upscaling or closing a stuck program means leaving full screen for a desktop and a mouse.
+| | What went wrong | What the widget does |
+|---|---|---|
+| **Steam** | Newer versions keep game details in a format the Xbox app can't read | Writes them in the old format too, from Steam's own data |
+| **Ubisoft Connect** | The game list moved to another file | Writes the list the Xbox app looks for |
+| **EA app** | Games are skipped when their program isn't at the top of the game's folder | Fix adds an empty folder with that name, which is all the Xbox app checks for |
+| **EA games on Steam** | Steam starts them through a link, so the Xbox app finds no program | Looks the program up in the game's folder |
 
-This started as a fork of [SteamGridDB for Xbox](https://github.com/lirrik/steamgriddb-xbox), to fix covers that would not stick and games that vanished from the list. It grew from there, one gap at a time, until the name no longer fitted.
+Earlier versions of this widget worked around the problem by adding a copy of each missing game. That gave you doubles, games marked "From device", and covers to look after by hand. **That's gone.** The Xbox app now finds the games itself, and new ones appear when you install them. If you still have copies from before, Fix removes them and keeps your covers.
+
+This started as a fork of [SteamGridDB for Xbox](https://github.com/lirrik/steamgriddb-xbox).
 
 ## What it does
 
 ### Library
 
-<img src="docs/library.png" alt="The Library tab with a cover for every game" width="330" align="right">
+<img src="docs/library.png" alt="The Library tab on a ROG Ally, with the Edit button of a game selected" width="330" align="right">
 
-- **One list, one Fix button.** The top line says how many games you have or what is wrong. Fix shows only when it is needed: it brings back missing games, removes doubles, finds games that moved and finds covers, in one press.
-- **Steam, EA, Ubisoft and Battle.net games show by themselves.** The widget repairs what the Xbox app reads from each launcher, so they are real entries, not copies.
+- **Usually there's nothing to do.** The line at the top says "All set". If something is wrong it says what, and one button fixes it: missing games, doubles, moved games and covers.
+- **Games and apps** have a list each. What you add in the Xbox app shows up here too.
+- **Edit** next to each game opens its covers. Pick one and it's changed.
 - **Square art from more places:** SteamGridDB, plus the Xbox, PlayStation and Nintendo stores and IGN. It works without a SteamGridDB key too.
 - **Your own image** from a link or a file.
 - **Covers that stay:** the ones you picked are put back if the Xbox app resets them, and newly installed games get a cover by themselves.
-- **Edit** next to each game opens its covers. Press the game itself to go back to the original or remove one you added. Games that moved are found again by Fix.
-- **Apps too:** what you added to My apps in the Xbox app has a list of its own here, with names and covers you can change.
+- **Press a game** to go back to its original cover, or to rename or remove one you added.
+
+<img src="docs/covers.png" alt="Choosing a cover for Dying Light" width="330">
 
 <br clear="right">
 
