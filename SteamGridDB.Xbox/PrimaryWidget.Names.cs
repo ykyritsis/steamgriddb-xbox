@@ -194,8 +194,13 @@ namespace SteamGridDB.Xbox
             }
             else if (game.Platform == GamePlatform.BattleNet)
             {
-                // Battle.net IDs are short internal codes; SteamGridDB rarely knows them, so name the common ones here
-                if (LauncherLibraries.BattleNetNames.TryGetValue(game.ExternalPlatformId, out string battleNetName))
+                // Battle.net IDs are short internal codes; SteamGridDB rarely knows them, so the common ones are named here
+                if (!LauncherLibraries.BattleNetNames.TryGetValue(game.ExternalPlatformId, out string battleNetName))
+                {
+                    battleNetName = (await Task.Run(() => LauncherLibraries.ReadBattleNetList())).FirstOrDefault(g => string.Equals(g.Uid, game.ExternalPlatformId, StringComparison.OrdinalIgnoreCase)).Title;
+                }
+
+                if (!string.IsNullOrEmpty(battleNetName))
                 {
                     game.Name = battleNetName;
                 }

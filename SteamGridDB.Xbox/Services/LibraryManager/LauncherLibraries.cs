@@ -31,6 +31,8 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
         private const string software = @"SOFTWARE\WOW6432Node\";
         private const string epicManifestFolder = @"C:\ProgramData\Epic\EpicGamesLauncher\Data\Manifests";
 
+        private const string battleNetList = @"C:\ProgramData\Battle.net\Agent\aggregate.json";
+
         private static readonly string[] uninstallKeys =
         {
             software + @"Microsoft\Windows\CurrentVersion\Uninstall",
@@ -150,8 +152,59 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
 
         #region Battle.net
 
+        /// <summary>
+        /// The list Battle.net keeps for the Xbox app: what is installed, under its own name. Product id, name and main program.
+        /// </summary>
+        public static List<(string Uid, string Title, string Program)> ReadBattleNetList()
+        {
+            var games = new List<(string, string, string)>();
+
+            if (JsonObject.TryParse(NativeFiles.ReadText(battleNetList) ?? string.Empty, out JsonObject root) &&
+                root.TryGetValue("installed", out IJsonValue installed) && installed.ValueType == JsonValueType.Array)
+            {
+                foreach (JsonObject game in installed.GetArray().Where(g => g.ValueType == JsonValueType.Object).Select(g => g.GetObject()))
+                {
+                    string uid = GameFolderScanner.Text(game, "product_id").ToLowerInvariant();
+
+                    if (Regex.IsMatch(uid, "^[a-z0-9_]+$"))
+                    {
+                        games.Add((uid, CleanTitle(GameFolderScanner.Text(game, "name")), CleanPath(GameFolderScanner.Text(game, "icon_path"))));
+                    }
+                }
+            }
+
+            return games;
+        }
+
         private static IEnumerable<ScannedGame> ReadBattleNet()
         {
+            var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var (uid, title, path) in ReadBattleNetList())
+            {
+                string folder = path.Length == 0 ? string.Empty : Path.GetDirectoryName(path) ?? string.Empty;
+                List<FileItem> items = folder.Length == 0 ? null : NativeFiles.List(folder);
+                ExeCandidate program = items == null ? null : FindBattleNetProgram(items, path);
+
+                if (program != null && found.Add(uid))
+                {
+                    bool isKnown = BattleNetNames.TryGetValue(uid, out string known);
+
+                    yield return new ScannedGame
+                    {
+                        Key = "bnet:" + uid,
+                        StoreIds = { "bnet:" + uid },
+                        RawName = isKnown ? known : title.Length > 0 ? title : Path.GetFileName(folder),
+                        TitleIsKnown = isKnown || title.Length > 0,
+                        Source = "Battle.net",
+                        InstallFolder = folder,
+                        Executables = { program },
+                        ExecutableIsSure = true
+                    };
+                }
+            }
+
+            // Games an older Battle.net did not put in that list
             foreach (string root in uninstallKeys)
             {
                 foreach (string name in NativeRegistry.GetSubKeys(root))
@@ -170,7 +223,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
                     ExeCandidate program = items == null ? null : FindBattleNetProgram(items, CleanPath(NativeRegistry.GetText(key, "DisplayIcon")));
 
                     // The Battle.net app itself is registered the same way (its uid has a dot), and is not a game
-                    if (program == null)
+                    if (program == null || !found.Add(uid))
                     {
                         continue;
                     }

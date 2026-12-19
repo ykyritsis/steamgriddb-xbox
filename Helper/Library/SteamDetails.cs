@@ -14,8 +14,9 @@ namespace LibraryManager
     /// Keeps Steam's game details where the Xbox app reads them. The Xbox app knows one file, appcache\appinfo.vdf, and
     /// shows no Steam games when it is not there at its start. Newer Steam versions keep the same details in 256 files,
     /// appcache\appinfo\appinfo_00.vdf to _ff.vdf, and remove the one file each time Steam starts. This puts it back from
-    /// those, with the program of games that Steam starts through a link (see SteamInstalls). It writes nothing but that
-    /// one file. Where Steam still keeps it itself, only those programs are added, and only when such a game is installed.
+    /// those, with the program of games that Steam starts through a link (see SteamInstalls), and with the start option of
+    /// games that only have options for Steam's branches (see ForEveryone). It writes nothing but that one file. Where
+    /// Steam still keeps it itself, only these two things are changed, and only for such games that are installed.
     /// </summary>
     internal static class SteamDetails
     {
@@ -46,11 +47,20 @@ namespace LibraryManager
                 var ubisoft = UbisoftList.IsHere ? new Thread(UbisoftList.Watch) { IsBackground = true } : null;
                 ubisoft?.Start();
                 var steam = Folder();
-                // Steam takes its file away while one plays
-                if (steam != null && (IsSplit(steam) || EaPrograms(steam).Count > 0)) Watch(steam, work);
+                if (steam != null)
+                {
+                    Log.Write("Xbox app " + XboxAppVersion() + ", Steam keeps its details in " + (IsSplit(steam) ? "many files" : "one file") + ", games installed: " + Installed(steam));
+                    Watch(steam, work);
+                }
                 ubisoft?.Join();
             }
             return 0;
+        }
+
+        private static string XboxAppVersion()
+        {
+            using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages"))
+                return key?.GetSubKeyNames().FirstOrDefault(n => n.StartsWith("Microsoft.GamingApp_"))?.Split('_')[1] ?? "unknown";
         }
 
         /// <summary>Where the Xbox app looks for Steam.</summary>
@@ -84,10 +94,11 @@ namespace LibraryManager
                     if (!IsSplit(steam))
                     {
                         // Steam has the one file itself, and writes it again with what it knows
-                        if (EaPrograms(steam).Count == 0) return;
                         looked = DateTime.UtcNow;
                         var added = Ensure(steam);
                         if (added == "wait") { Thread.Sleep(4000); gone.Set(); continue; }
+                        // No game here needs it
+                        if (added == "current" && !_needed) return;
                         if (added == "current") continue;
                         Log.Write(added);
                         GC.Collect();
@@ -113,6 +124,10 @@ namespace LibraryManager
 
         // The games the file was made for: one installed since may be started through a link
         private static string _madeFor;
+
+        // Whether an installed game is one to change something for, in the file Steam keeps itself; and what that was last looked at for
+        private static bool _needed;
+        private static string _lookedAt;
 
         private static string Installed(string steam) { return string.Join(",", SteamInstalls.Read(steam).Keys.OrderBy(id => id)); }
 
@@ -161,7 +176,7 @@ namespace LibraryManager
                 File.SetLastWriteTimeUtc(temp, newest);
                 if (File.Exists(target)) File.Delete(target);
                 File.Move(temp, target);
-                return "made, " + apps + " apps, " + named + " EA games named" + (failed > 0 ? ", " + failed + " files could not be read" : "");
+                return "made, " + apps + " apps, " + named + " games given their program" + (failed > 0 ? ", " + failed + " files could not be read" : "");
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException || ex is InvalidDataException || ex is ArgumentException || ex is IndexOutOfRangeException || ex is OverflowException)
             {
@@ -185,7 +200,8 @@ namespace LibraryManager
             }
             else
             {
-                if (!Bytes.GetString(File.ReadAllBytes(target)).Contains(Branch)) return false;
+                var text = Bytes.GetString(File.ReadAllBytes(target));
+                if (!text.Contains(Branch) && !text.Contains("\0" + Plain + "\0")) return false;
                 if (System.Diagnostics.Process.GetProcessesByName("steam").Length > 0)
                 {
                     notes.Add("Steam is open, so its details file was left as it is. Close Steam and do this again");
@@ -272,10 +288,14 @@ namespace LibraryManager
                 Rename(body, own, ids, names);
 
                 string folder;
-                if (games.TryGetValue(BitConverter.ToUInt32(b, record), out folder) && Bytes.GetString(body).Contains(EaLink))
+                if (games.TryGetValue(BitConverter.ToUInt32(b, record), out folder))
                 {
-                    var program = SteamInstalls.EaProgram(folder);
-                    if (program != null) { body = WithProgram(body, names, program) ?? body; named++; }
+                    if (Bytes.GetString(body).Contains(EaLink))
+                    {
+                        var program = SteamInstalls.EaProgram(folder);
+                        if (program != null) { body = WithProgram(body, names, program) ?? body; named++; }
+                    }
+                    else if (ForEveryone(body, names, out body)) named++;
                 }
 
                 w.Write(b, record, 4);                  // app
@@ -321,6 +341,83 @@ namespace LibraryManager
 
         // A Steam beta branch nobody has. Steam passes over a start option that is only for another branch
         private const string Branch = "xbox-library-manager";
+
+        // The key of a branch as the Xbox app does not know it. Steam writes "BetaKey" and reads both
+        private const string Plain = "betakey";
+
+        /// <summary>
+        /// Steam lets a game have start options for beta branches only, and then calls its normal one "default", as STAR WARS
+        /// Zero Company does. The Xbox app knows nothing of branches. Of the options for 64-bit Windows it takes one without a
+        /// "config" at once, and else the first by kind (the normal ones before "option1" to "option3"), then by "BetaKey", then
+        /// by program. When that one is for testers its program is not there, and the game is left out. So the branch key of
+        /// the normal option gets the spelling the Xbox app passes over, which makes it the first. False when it takes the
+        /// right one already, or there is none.
+        /// </summary>
+        private static bool ForEveryone(byte[] b, Names names, out byte[] made)
+        {
+            made = b;
+            var options = new List<StartOption>();
+            StartOption option = null;
+            int p = 0, depth = 0;
+            bool inLaunch = false;
+            while (true)
+            {
+                var type = b[p++];
+                if (type == 8 || type == 11)
+                {
+                    if (--depth < 0) break;
+                    if (depth < 3) inLaunch = false;
+                    continue;
+                }
+                var at = p;
+                var key = names.List[BitConverter.ToInt32(b, p)];
+                p += 4;
+                if (type == 0)
+                {
+                    depth++;
+                    if (depth == 3) inLaunch = key == "launch";
+                    else if (inLaunch && depth == 4) options.Add(option = new StartOption());
+                    else if (inLaunch && depth == 5 && key == "config") option.HasConfig = true;
+                }
+                else if (type == 1)
+                {
+                    var from = p;
+                    while (b[p++] != 0) { }
+                    if (!inLaunch || depth < 4) continue;
+                    var text = Bytes.GetString(b, from, p - from - 1);
+                    if (depth == 4 && key == "executable") option.Program = text;
+                    else if (depth == 4 && key == "type") option.Kind = text;
+                    else if (depth == 5 && key == "oslist") option.Windows = text.Length == 0 || text.Contains("windows");
+                    else if (depth == 5 && key == "osarch") option.Is64 = text.Length == 0 || text.Contains("64");
+                    else if (depth == 5 && key.Equals(Plain, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (key == Plain) option.Changed = true; else option.Branch = text;
+                        option.KeyAt = at;
+                        option.ForAll = text.Split(',').Any(t => t.Trim() == "default" || t.Trim() == "public");
+                    }
+                }
+                else p += type == 7 || type == 10 ? 8 : 4;
+            }
+
+            var taken = options.Where(o => o.Windows && o.Is64 && (o.IsNormal || o.IsExtra)).ToList();
+            if (taken.Count == 0 || taken.Any(o => o.IsNormal && !o.HasConfig)) return false;
+            var first = taken.OrderBy(o => o.IsNormal ? 0 : 1).ThenBy(o => o.Branch, StringComparer.Ordinal).ThenBy(o => o.Program, StringComparer.Ordinal).First();
+            if (first.Branch.Length == 0 || first.ForAll) return first.Changed && first.ForAll;
+            var normal = taken.Where(o => o.IsNormal && o.ForAll).ToList();
+            if (normal.Count == 0) return false;
+            made = (byte[])b.Clone();
+            foreach (var one in normal) BitConverter.GetBytes(names.Id(Plain)).CopyTo(made, one.KeyAt);
+            return true;
+        }
+
+        private sealed class StartOption
+        {
+            public string Program = "", Kind = "", Branch = "";
+            public bool HasConfig, Windows = true, Is64 = true, ForAll, Changed;
+            public int KeyAt;
+            public bool IsNormal { get { return Kind == "" || Kind == "default" || Kind == "none"; } }
+            public bool IsExtra { get { return Kind == "option1" || Kind == "option2" || Kind == "option3"; } }
+        }
 
         /// <summary>The data the Xbox app can use for an EA game; null when it is not started by a link or is right already.</summary>
         private static byte[] WithProgram(byte[] body, Names names, string program)
@@ -427,19 +524,26 @@ namespace LibraryManager
         private static void Text(BinaryWriter w, int name, string text) { w.Write((byte)1); w.Write(name); w.Write(Encoding.UTF8.GetBytes(text)); w.Write((byte)0); }
 
         /// <summary>
-        /// Where Steam keeps the one file itself: adds the program of EA's games to it and leaves every other byte of their
-        /// and the other games' data as Steam wrote it. Without such a game installed the file is not even read.
+        /// Where Steam keeps the one file itself: adds the program of EA's games to it, makes the normal start option of some
+        /// others plain, and leaves every other byte of their and the other games' data as Steam wrote it.
         /// </summary>
         private static string EnsureInSteams(string steam)
         {
-            var programs = EaPrograms(steam);
+            var games = SteamInstalls.Read(steam);
+            var programs = EaPrograms(games);
             var target = new FileInfo(Target(steam));
-            if (programs.Count == 0 || !target.Exists) return "current";
+            // Steam makes it again when it starts
+            if (games.Count > 0 && !target.Exists) { _needed = true; return "current"; }
+            if (games.Count == 0) { _needed = false; return "current"; }
             // Steam may still be writing it
             var written = target.LastWriteTimeUtc;
             if (DateTime.UtcNow - written < TimeSpan.FromSeconds(3) && DateTime.UtcNow >= written) return "wait";
 
+            var looked = written.Ticks + " " + target.Length + " " + string.Join(",", games.Keys.OrderBy(id => id));
+            if (looked == _lookedAt) return "current";
+
             var b = File.ReadAllBytes(target.FullName);
+            _needed = programs.Count > 0;
             if (b.Length < 20 || BitConverter.ToUInt32(b, 0) != OldMagic) return "current";
             var table = checked((int)BitConverter.ToInt64(b, 8));
             var names = new Names(Bytes.GetString(b, table + 4, b.Length - table - 4).Split('\0').Take(BitConverter.ToInt32(b, table)));
@@ -455,12 +559,14 @@ namespace LibraryManager
                     int size = BitConverter.ToInt32(b, p + 4), next = checked(p + 8 + size);
                     string program;
                     if (size < 60 || next > table) throw new InvalidDataException();
-                    if (programs.TryGetValue(app, out program))
+                    if (games.ContainsKey(app))
                     {
                         var body = new byte[size - 60];
                         Buffer.BlockCopy(b, p + 68, body, 0, body.Length);
-                        var more = WithProgram(body, names, program);
-                        if (more != null)
+                        byte[] more = null;
+                        if (programs.TryGetValue(app, out program)) more = WithProgram(body, names, program);
+                        else if (ForEveryone(body, names, out more)) _needed = true;
+                        if (more != null && !more.SequenceEqual(body))
                         {
                             w.Write(b, copied, p + 4 - copied);
                             w.Write(60 + more.Length);
@@ -473,7 +579,7 @@ namespace LibraryManager
                     }
                     p = next;
                 }
-                if (named == 0) return "current";
+                if (named == 0) { _lookedAt = looked; return "current"; }
                 w.Write(b, copied, table - copied);
                 var at = made.Position;
                 w.Write(names.List.Count);
@@ -491,7 +597,7 @@ namespace LibraryManager
             File.WriteAllBytes(temp, result);
             File.SetLastWriteTimeUtc(temp, written);
             File.Replace(temp, target.FullName, null);
-            return "added to Steam's file, " + named + " EA games named";
+            return "added to Steam's file, " + named + " games given their program";
         }
 
         /// <summary>Goes through the whole file once more. Throws when anything is not as Steam would have written it.</summary>
@@ -510,9 +616,9 @@ namespace LibraryManager
             if (p + 4 != table) throw new InvalidDataException();
         }
 
-        private static Dictionary<uint, string> EaPrograms(string steam)
+        private static Dictionary<uint, string> EaPrograms(Dictionary<uint, string> games)
         {
-            return SteamInstalls.Read(steam).Select(g => new { g.Key, Program = SteamInstalls.EaProgram(g.Value) }).Where(g => g.Program != null).ToDictionary(g => g.Key, g => g.Program);
+            return games.Select(g => new { g.Key, Program = SteamInstalls.EaProgram(g.Value) }).Where(g => g.Program != null).ToDictionary(g => g.Key, g => g.Program);
         }
 
         private sealed class Names

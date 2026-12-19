@@ -27,6 +27,7 @@ The Xbox app finds your games by reading files that Steam, Ubisoft Connect and t
 | **Ubisoft Connect** | The game list moved to another file | Writes the list the Xbox app looks for |
 | **EA app** | Games are skipped when their program isn't at the top of the game's folder | Fix adds an empty folder with that name, which is all the Xbox app checks for |
 | **EA games on Steam** | Steam starts them through a link, so the Xbox app finds no program | Looks the program up in the game's folder |
+| **Some Steam games,** like STAR WARS Zero Company | They have start options for testers, and the Xbox app picks one of those | Points it to the normal one |
 
 Earlier versions of this widget worked around the problem by adding a copy of each missing game. That gave you doubles, games marked "From device", and covers to look after by hand. **That's gone.** The Xbox app now finds the games itself, and new ones appear when you install them. If you still have copies from before, Fix removes them and keeps your covers.
 
@@ -163,7 +164,7 @@ The full list, with the reasons, is in the [changelog](CHANGELOG.md).
 
 ## More about safety
 
-- **Missing games:** the widget writes the game details of Steam and the game list of Ubisoft Connect in the form the Xbox app reads. With regular Steam it adds the program of EA games you have on Steam to Steam's own details file. For some EA games it makes an empty folder in the game's folder. A small background part starts with Windows to keep this right. You can turn it off in Windows' Settings > Apps > Startup.
+- **Missing games:** the widget writes the game details of Steam and the game list of Ubisoft Connect in the form the Xbox app reads. With regular Steam it adds the program of EA games you have on Steam to Steam's own details file, and marks the normal start option of games the Xbox app gets wrong. For some EA games it makes an empty folder in the game's folder. A small background part starts with Windows to keep this right. You can turn it off in Windows' Settings > Apps > Startup.
 - **Anti-cheat:** OptiScaler works by placing files that the game loads, so the widget never installs it where it finds anti-cheat. Detection covers the common systems but can't promise to know every one, so don't use OptiScaler in competitive online games. Borderless and Lossless Scaling stay outside the game.
 - **File system access:** Game Bar widgets run in a sandbox. Without this permission the widget can't see the Xbox app's covers or your games.
 - **Antivirus warnings:** a single scanner may flag the helper program, because it ends tasks and edits game files.

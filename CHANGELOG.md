@@ -16,6 +16,9 @@
 - **Better names for screen readers** on the buttons that only show an icon.
 
 **Fixed**
+- **Steam games that only have start options for beta branches,** such as STAR WARS Zero Company, show in the Xbox app. The Xbox app picked an option for testers, whose program isn't there, and left the game out.
+- **Battle.net games** are also read from the list Battle.net keeps itself, so a game Windows doesn't list is found, and new games have a name.
+- **Report a problem** includes what the widget did for Steam.
 - **"1 missing" after you removed a game yourself:** a game you take out of the Xbox app no longer counts as missing. When the Xbox app did drop games, Fix asks before it puts them back.
 
 ## 2.6.19
