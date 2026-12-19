@@ -226,6 +226,8 @@
       <DependentUpon>AddGamesPanel.xaml</DependentUpon>
     </Compile>
     <Compile Include="Models\LibraryGameRow.cs" />
+    <Compile Include="Models\InstalledApp.cs" />
+    <Compile Include="AddGamesPanel.Apps.cs" />
     <Compile Include="Services\LibraryManager\AddedGameChecker.cs" />
     <Compile Include="Services\LibraryManager\GameFolderScanner.cs" />
     <Compile Include="Services\LibraryManager\GameTitleResolver.cs" />

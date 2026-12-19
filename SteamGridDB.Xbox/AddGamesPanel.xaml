@@ -60,6 +60,52 @@
                 </Button>
             </Grid>
         </DataTemplate>
+
+        <!--  An installed app in the Add apps list: press to choose it  -->
+        <DataTemplate x:Key="AppRow" x:DataType="models:InstalledApp">
+            <Button
+                Height="48"
+                Padding="10,0,14,0"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch"
+                AutomationProperties.Name="{x:Bind Label, Mode=OneWay}"
+                Background="{StaticResource Row}"
+                Click="AppRow_Click"
+                Style="{StaticResource Flat}"
+                Tag="{x:Bind}">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="32" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Image
+                        Width="32"
+                        Height="32"
+                        Source="{x:Bind Icon}" />
+                    <TextBlock
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        FontSize="14"
+                        Text="{x:Bind Name}"
+                        TextTrimming="CharacterEllipsis" />
+                    <FontIcon
+                        Grid.Column="2"
+                        FontFamily="Segoe MDL2 Assets"
+                        FontSize="16"
+                        Foreground="{StaticResource Accent}"
+                        Glyph="&#xE73E;"
+                        Visibility="{x:Bind TickVisibility, Mode=OneWay}" />
+                </Grid>
+            </Button>
+        </DataTemplate>
+        <Style x:Key="PlainItem" TargetType="ListViewItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="IsTabStop" Value="False" />
+        </Style>
     </UserControl.Resources>
 
     <Grid>
@@ -82,22 +128,43 @@
                     <TextBlock
                         FontSize="13"
                         Foreground="{StaticResource Soft}"
-                        Text="For games without a launcher. Steam, Ubisoft, EA and Battle.net games show by themselves."
+                        Text="Steam, Ubisoft, EA and Battle.net games show by themselves. For other games, choose the folder they are in."
                         TextWrapping="Wrap" />
-                    <Button
-                        x:Name="FolderButton"
-                        Height="40"
-                        HorizontalAlignment="Stretch"
-                        Click="FolderButton_Click"
-                        Style="{StaticResource SecondaryButton}">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <FontIcon
-                                FontFamily="Segoe MDL2 Assets"
-                                FontSize="16"
-                                Glyph="&#xE838;" />
-                            <TextBlock Text="Choose a games folder" />
-                        </StackPanel>
-                    </Button>
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button
+                            x:Name="AppsButton"
+                            Height="40"
+                            HorizontalAlignment="Stretch"
+                            Click="AppsButton_Click"
+                            Style="{StaticResource SecondaryButton}">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <FontIcon
+                                    FontFamily="Segoe MDL2 Assets"
+                                    FontSize="16"
+                                    Glyph="&#xE71D;" />
+                                <TextBlock Text="Add apps" />
+                            </StackPanel>
+                        </Button>
+                        <Button
+                            x:Name="FolderButton"
+                            Grid.Column="1"
+                            Height="40"
+                            HorizontalAlignment="Stretch"
+                            Click="FolderButton_Click"
+                            Style="{StaticResource SecondaryButton}">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <FontIcon
+                                    FontFamily="Segoe MDL2 Assets"
+                                    FontSize="16"
+                                    Glyph="&#xE838;" />
+                                <TextBlock Text="Games folder" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
 
                     <!--  The folders the user chose  -->
                     <ItemsControl

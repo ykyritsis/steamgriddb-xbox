@@ -72,6 +72,12 @@ namespace SteamGridDB.Xbox
             bool addedJudged = catalog.IsUpToDateWith(XboxCatalog.GamesManifestPath);
             bool steamJudged = catalog.IsUpToDateWith(XboxCatalog.SteamManifestPath);
 
+            // Uninstalled, and the Xbox app does not show it either: nothing to see and nothing to do
+            if (catalog.IsKnown && steamJudged)
+            {
+                games.RemoveAll(g => g.Platform == GamePlatform.Steam && g.IsMissing && !catalog.ShowsSteam(g.ExternalPlatformId));
+            }
+
             foreach (GameEntry game in games.Where(g => !g.IsMissing && !g.IsPendingInXboxApp))
             {
                 if (game.Platform == GamePlatform.Custom && addedJudged)

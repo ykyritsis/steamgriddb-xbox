@@ -341,6 +341,11 @@ namespace SteamGridDB.Xbox.Models
             }
         }
 
+        public string EditLabel => $"Change the cover of {Name}";
+
+        /// <summary>The Xbox app does not know this game yet, so there is nowhere to put a cover.</summary>
+        public Visibility CoverButtonVisibility => ImageFolder != null || GamePlatformHelper.IsCustomLibrary(Platform) ? Visibility.Visible : Visibility.Collapsed;
+
         public bool HasProblem => IsMissing || NotShown || IsPendingInXboxApp || !HasImage;
 
         /// <summary>After the store's name in the list: what is wrong with this game, or nothing.</summary>

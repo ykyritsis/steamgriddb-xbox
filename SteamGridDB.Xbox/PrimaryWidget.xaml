@@ -244,50 +244,66 @@
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="models:GameEntry">
                             <!--  Press a game for what you can do with it  -->
-                            <Button
-                                Height="56"
-                                Padding="8,0,12,0"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Stretch"
-                                AutomationProperties.Name="{x:Bind Name, Mode=OneWay}"
-                                Background="{StaticResource Row}"
-                                Click="Game_Click"
-                                Style="{StaticResource Flat}"
-                                Tag="{x:Bind}">
-                                <Grid ColumnSpacing="12">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="40" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border
-                                        Width="40"
-                                        Height="40"
-                                        Background="{StaticResource Card}"
-                                        CornerRadius="6"
-                                        Opacity="{x:Bind CoverOpacity, Mode=OneWay}">
-                                        <Grid CornerRadius="6">
-                                            <Image
-                                                Source="{x:Bind Image, Mode=OneWay}"
-                                                Stretch="UniformToFill"
-                                                Visibility="{x:Bind ImageVisibility, Mode=OneWay}" />
-                                            <FontIcon
-                                                FontFamily="Segoe MDL2 Assets"
-                                                FontSize="18"
-                                                Foreground="{StaticResource Muted}"
-                                                Glyph="&#xE7FC;"
-                                                Visibility="{x:Bind PlaceholderVisibility, Mode=OneWay}" />
-                                        </Grid>
-                                    </Border>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <TextBlock
-                                            FontSize="14"
-                                            Text="{x:Bind Name, Mode=OneWay}"
-                                            TextTrimming="CharacterEllipsis" />
-                                        <!--  Where it is from, and only what is wrong with it  -->
-                                        <TextBlock Style="{StaticResource Small}"><Run Text="{x:Bind PlatformLabel, Mode=OneWay}" /><Run Foreground="{StaticResource Amber}" Text="{x:Bind ProblemLabel, Mode=OneWay}" /><Run Foreground="{StaticResource Accent}" Text="{x:Bind OptiLabel, Mode=OneWay}" /></TextBlock>
-                                    </StackPanel>
-                                </Grid>
-                            </Button>
+                            <Grid>
+                                <Button
+                                    Height="56"
+                                    Padding="8,0,56,0"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch"
+                                    AutomationProperties.Name="{x:Bind Name, Mode=OneWay}"
+                                    Background="{StaticResource Row}"
+                                    Click="Game_Click"
+                                    Style="{StaticResource Flat}"
+                                    Tag="{x:Bind}">
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="40" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border
+                                            Width="40"
+                                            Height="40"
+                                            Background="{StaticResource Card}"
+                                            CornerRadius="6"
+                                            Opacity="{x:Bind CoverOpacity, Mode=OneWay}">
+                                            <Grid CornerRadius="6">
+                                                <Image
+                                                    Source="{x:Bind Image, Mode=OneWay}"
+                                                    Stretch="UniformToFill"
+                                                    Visibility="{x:Bind ImageVisibility, Mode=OneWay}" />
+                                                <FontIcon
+                                                    FontFamily="Segoe MDL2 Assets"
+                                                    FontSize="18"
+                                                    Foreground="{StaticResource Muted}"
+                                                    Glyph="&#xE7FC;"
+                                                    Visibility="{x:Bind PlaceholderVisibility, Mode=OneWay}" />
+                                            </Grid>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock
+                                                FontSize="14"
+                                                Text="{x:Bind Name, Mode=OneWay}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <!--  Where it is from, and only what is wrong with it  -->
+                                            <TextBlock Style="{StaticResource Small}"><Run Text="{x:Bind PlatformLabel, Mode=OneWay}" /><Run Foreground="{StaticResource Amber}" Text="{x:Bind ProblemLabel, Mode=OneWay}" /><Run Foreground="{StaticResource Accent}" Text="{x:Bind OptiLabel, Mode=OneWay}" /></TextBlock>
+                                        </StackPanel>
+                                    </Grid>
+                                </Button>
+                                <Button
+                                    Margin="0,0,10,0"
+                                    HorizontalAlignment="Right"
+                                    AutomationProperties.Name="{x:Bind EditLabel, Mode=OneWay}"
+                                    Click="ChangeCover_Click"
+                                    Style="{StaticResource BoxedIconButton}"
+                                    Tag="{x:Bind}"
+                                    ToolTipService.ToolTip="Change cover"
+                                    Visibility="{x:Bind CoverButtonVisibility}">
+                                    <FontIcon
+                                        FontFamily="Segoe MDL2 Assets"
+                                        FontSize="14"
+                                        Glyph="&#xE70F;" />
+                                </Button>
+                            </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>

@@ -22,6 +22,7 @@ using Windows.Web.Http;
 using SteamGridDB.Xbox.Models;
 using SteamGridDB.Xbox.Services;
 using SteamGridDB.Xbox.Services.Artwork;
+using SteamGridDB.Xbox.Services.LibraryManager;
 using SteamGridDB.Xbox.Services.SteamGridDB;
 using SteamGridDB.Xbox.Services.SteamGridDB.Models;
 using SteamGridDB.Xbox.Services.Steam;
@@ -950,6 +951,12 @@ namespace SteamGridDB.Xbox
                 gameName = GetJsonString(entryObject, "title") ?? unknownName;
                 xboxPlatformId = entryId;
                 externalPlatformId = Path.Combine(GetJsonString(entryObject, "installLocation") ?? string.Empty, GetJsonString(entryObject, "executableName") ?? string.Empty);
+
+                // A Store app: its own icon is wanted, not the one of the program that starts it
+                if (GetJsonString(entryObject, "executableCommandArgs") is string arguments && arguments.StartsWith(LaunchTarget.StoreApps, StringComparison.OrdinalIgnoreCase))
+                {
+                    externalPlatformId = arguments.Substring(LaunchTarget.StoreApps.Length);
+                }
             }
             else
             {

@@ -18,6 +18,9 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
         // Opens links of other launchers (heroic://..., com.epicgames.launcher://...)
         public const string LinkOpener = @"C:\Windows\explorer.exe";
 
+        /// <summary>In front of an app's ID, for Windows to start it.</summary>
+        public const string StoreApps = @"shell:AppsFolder\";
+
         private static readonly string[] fileTypes = { ".exe", ".bat", ".cmd", ".url" };
 
         public static bool IsSupported(string path) => fileTypes.Contains(Path.GetExtension(path ?? string.Empty), StringComparer.OrdinalIgnoreCase);

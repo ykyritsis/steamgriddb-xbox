@@ -90,9 +90,9 @@ namespace SteamGridDB.Xbox.Services.Xbox
         /// <summary>
         /// Reads every custom game (title, program and launch arguments), to recognise games that were added before.
         /// </summary>
-        public static async Task<List<CustomGameEntry>> GetEntriesAsync()
+        public static async Task<List<CustomGameEntry>> GetEntriesAsync(bool apps = false)
         {
-            JsonObject gameCache = GetGameCache(await ReadManifestAsync());
+            JsonObject gameCache = GetGameCache(await ReadManifestAsync(apps));
 
             return gameCache
                 .Where(e => e.Key != "version" && e.Value.ValueType == JsonValueType.Object)
@@ -103,14 +103,14 @@ namespace SteamGridDB.Xbox.Services.Xbox
         /// <summary>
         /// Adds the entries to the manifest, backing the current file up first. Returns the IDs of the added entries.
         /// </summary>
-        public static Task<List<string>> AddEntriesAsync(IEnumerable<CustomGameEntry> entries) => RunExclusiveAsync(() => AddEntriesCoreAsync(entries));
+        public static Task<List<string>> AddEntriesAsync(IEnumerable<CustomGameEntry> entries, bool apps = false) => RunExclusiveAsync(() => AddEntriesCoreAsync(entries, apps));
 
-        private static async Task<List<string>> AddEntriesCoreAsync(IEnumerable<CustomGameEntry> entries)
+        private static async Task<List<string>> AddEntriesCoreAsync(IEnumerable<CustomGameEntry> entries, bool apps)
         {
-            StorageFolder folder = await GetManifestFolderAsync();
-            JsonObject root = await ReadManifestAsync() ?? CreateEmptyManifest();
+            StorageFolder folder = await GetManifestFolderAsync(apps);
+            JsonObject root = await ReadManifestAsync(apps) ?? CreateEmptyManifest();
 
-            await BackupManifestAsync(folder);
+            await BackupManifestAsync(folder, apps);
 
             if (!root.ContainsKey("gameCache") || root["gameCache"].ValueType != JsonValueType.Object)
             {
@@ -147,7 +147,7 @@ namespace SteamGridDB.Xbox.Services.Xbox
                 }
             }
 
-            await CommitAsync(folder, root, false);
+            await CommitAsync(folder, root, apps);
 
             return addedIds;
         }
@@ -460,9 +460,9 @@ namespace SteamGridDB.Xbox.Services.Xbox
         /// <summary>
         /// Returns how many of the given entry IDs are currently in the manifest (to check the Xbox app did not save over them).
         /// </summary>
-        public static async Task<int> CountEntriesAsync(IEnumerable<string> ids)
+        public static async Task<int> CountEntriesAsync(IEnumerable<string> ids, bool apps = false)
         {
-            JsonObject gameCache = GetGameCache(await ReadManifestAsync());
+            JsonObject gameCache = GetGameCache(await ReadManifestAsync(apps));
 
             return ids.Count(id => gameCache.ContainsKey(id));
         }
@@ -515,6 +515,13 @@ namespace SteamGridDB.Xbox.Services.Xbox
         /// player for permission. The Xbox app has to start again after it. False when it was not allowed.
         /// </summary>
         public static Task<bool> MakeEaPlacesAsync() => RunExclusiveAsync(async () => await AskHelperAsync(150, "ea-places") == "ok");
+
+        /// <summary>Where the helper puts the installed apps and their icons, in the widget's own storage.</summary>
+        public const string AppsFolder = helperFolderName + "/apps";
+
+        /// <summary>Has the helper list the installed apps (see Helper\Library\InstalledApps.cs). Null when it did not.</summary>
+        public static Task<StorageFolder> ListInstalledAppsAsync() => RunExclusiveAsync(async () =>
+            await AskHelperAsync(45, "list-apps") != "ok" ? null : await StorageFolder.GetFolderFromPathAsync(System.IO.Path.Combine(ApplicationData.Current.LocalFolder.Path, AppsFolder.Replace('/', '\\'))));
 
         /// <summary>What the helper answers to these requests, or null when it does not.</summary>
         private static async Task<string> AskHelperAsync(int seconds, params string[] requests)

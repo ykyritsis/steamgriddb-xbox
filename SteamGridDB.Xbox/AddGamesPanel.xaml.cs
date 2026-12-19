@@ -153,6 +153,7 @@ namespace SteamGridDB.Xbox
             busy = true;
             ScanBar.Visibility = Visibility.Visible;
             FolderButton.IsEnabled = false;
+            AppsButton.IsEnabled = false;
             UpdateAddButton();
 
             try
@@ -169,6 +170,7 @@ namespace SteamGridDB.Xbox
                 busy = false;
                 ScanBar.Visibility = Visibility.Collapsed;
                 FolderButton.IsEnabled = true;
+                AppsButton.IsEnabled = true;
                 UpdateAddButton();
             }
 

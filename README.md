@@ -38,7 +38,7 @@ This started as a fork of [SteamGridDB for Xbox](https://github.com/lirrik/steam
 - **Covers that stay:** the ones you picked are put back if the Xbox app resets them, and newly installed games get a cover by themselves.
 - **Press + to add games** without a launcher: any folder of DRM-free games, Epic or [RecompLauncher](https://github.com/elripalda/RecompLauncher). Name, program and cover are found for you.
 - **Press a game** to change its cover, go back to the original, or remove one you added. Games that moved are found again by Fix.
-- **Apps too:** icons for the custom apps on the Xbox app's Apps tab.
+- **Apps too:** pick any installed app from a list, and it shows up under My apps in the Xbox app with its own cover.
 
 <br clear="right">
 
