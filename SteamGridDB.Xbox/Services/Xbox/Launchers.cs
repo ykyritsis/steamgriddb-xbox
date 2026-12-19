@@ -60,6 +60,38 @@ namespace SteamGridDB.Xbox.Services.Xbox
             return ubisoft.Success ? "ubi:" + ubisoft.Groups[1].Value : null;
         }
 
+        /// <summary>
+        /// EA games the Xbox app leaves out, because it looks for their program in the wrong folder. The helper has the
+        /// same rule (see Helper\Library\EaPlaces.cs) and puts it right.
+        /// </summary>
+        public static Task<int> CountHiddenEaGamesAsync() => Task.Run(() =>
+        {
+            const string root = @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
+            int hidden = 0;
+
+            foreach (string key in NativeRegistry.GetSubKeys(root).Select(name => root + "\\" + name))
+            {
+                if (NativeRegistry.GetText(key, "UninstallString").IndexOf("EAInstaller", StringComparison.OrdinalIgnoreCase) < 0 ||
+                    !NativeRegistry.GetText(key, "Publisher").StartsWith("Electronic Arts", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                string folder = NativeRegistry.GetText(key, "InstallLocation").Replace('/', '\\').TrimEnd('\\');
+                string program = NativeRegistry.GetText(key, "DisplayIcon").Trim('"').Replace('/', '\\');
+
+                // Bought on Steam: the Xbox app has those from Steam already
+                if (folder.Length > 3 && folder.IndexOf(@"\steamapps\", StringComparison.OrdinalIgnoreCase) < 0 &&
+                    program.StartsWith(folder + "\\", StringComparison.OrdinalIgnoreCase) && program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && NativeFiles.FileExists(program))
+                {
+                    string place = folder + program.Substring(program.LastIndexOf('\\'));
+                    hidden += NativeFiles.FileExists(place) || NativeFiles.FolderExists(place) ? 0 : 1;
+                }
+            }
+
+            return hidden;
+        });
+
         /// <summary>EA is connected to the Xbox app, but only once something asks for it: its games come and go.</summary>
         public static Task<bool> IsEaLateAsync() => Task.Run(() =>
             (NativeFiles.ReadText(Path.Combine(ApplicationData.Current.LocalFolder.Path, "Steam", "ea.txt")) ?? string.Empty).StartsWith("late", StringComparison.Ordinal));

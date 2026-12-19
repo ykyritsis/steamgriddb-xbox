@@ -505,6 +505,20 @@ namespace SteamGridDB.Xbox.Services.Xbox
 
         private static async Task<bool?> RestartXboxAppCoreAsync(bool connectEaAtStart)
         {
+            string text = await AskHelperAsync(20, connectEaAtStart ? new[] { "ea-at-start", "refresh" } : new[] { "refresh" });
+
+            return text != null && text.StartsWith("ok", StringComparison.Ordinal) ? text.Contains("reopened=1") : (bool?)null;
+        }
+
+        /// <summary>
+        /// Has the helper make EA games findable for the Xbox app (see Helper\Library\EaPlaces.cs). Windows may ask the
+        /// player for permission. The Xbox app has to start again after it. False when it was not allowed.
+        /// </summary>
+        public static Task<bool> MakeEaPlacesAsync() => RunExclusiveAsync(async () => await AskHelperAsync(150, "ea-places") == "ok");
+
+        /// <summary>What the helper answers to these requests, or null when it does not.</summary>
+        private static async Task<string> AskHelperAsync(int seconds, params string[] requests)
+        {
             if (!IsHelperAvailable)
             {
                 return null;
@@ -519,15 +533,14 @@ namespace SteamGridDB.Xbox.Services.Xbox
                     await oldResult.DeleteAsync();
                 }
 
-                if (connectEaAtStart)
+                foreach (string request in requests)
                 {
-                    await work.CreateFileAsync("ea-at-start", CreationCollisionOption.ReplaceExisting);
+                    await work.CreateFileAsync(request, CreationCollisionOption.ReplaceExisting);
                 }
 
-                StorageFile request = await work.CreateFileAsync("refresh", CreationCollisionOption.ReplaceExisting);
                 await Windows.ApplicationModel.FullTrustProcessLauncher.LaunchFullTrustProcessForCurrentAppAsync("Library");
 
-                for (int attempt = 0; attempt < 80; attempt++)
+                for (int attempt = 0; attempt < seconds * 4; attempt++)
                 {
                     await Task.Delay(250);
 
@@ -546,19 +559,22 @@ namespace SteamGridDB.Xbox.Services.Xbox
 
                         if (text.Length > 0)
                         {
-                            return text.StartsWith("ok", StringComparison.Ordinal) ? text.Contains("reopened=1") : (bool?)null;
+                            return text;
                         }
                     }
                 }
 
-                if (await work.TryGetItemAsync(request.Name) is StorageFile unread)
+                foreach (string request in requests)
                 {
-                    await unread.DeleteAsync();
+                    if (await work.TryGetItemAsync(request) is StorageFile unread)
+                    {
+                        await unread.DeleteAsync();
+                    }
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"Could not restart the Xbox app: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"The helper did not do '{string.Join(", ", requests)}': {ex.Message}");
             }
 
             return null;

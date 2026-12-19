@@ -28,7 +28,7 @@ namespace SteamGridDB.Xbox
 
         // EA's games that come and go, and the games from Ubisoft Connect the Xbox app has not read yet
         private bool eaIsLate, ubisoftRestartTried;
-        private int ubisoftNotShown;
+        private int ubisoftNotShown, eaHidden;
 
         /// <summary>
         /// Marks each game by whether the Xbox app shows it. A list changed after the catalog was written is not judged:
@@ -39,6 +39,7 @@ namespace SteamGridDB.Xbox
             XboxCatalog catalog = await XboxCatalog.ReadAsync();
             xboxShowsSteam = catalog.ShowsAnySteam;
             eaIsLate = await Launchers.IsEaLateAsync();
+            eaHidden = await Launchers.CountHiddenEaGamesAsync();
             List<string> ubisoft = catalog.IsKnown ? (await Task.Run(() => LauncherLibraries.Read())).SelectMany(g => g.StoreIds).Where(id => id.StartsWith("ubi:", StringComparison.Ordinal)).ToList() : new List<string>();
             ubisoftNotShown = ubisoft.Count(id => !catalog.Shows(id));
             ubisoftRestartTried &= ubisoftNotShown > 0;
@@ -76,7 +77,7 @@ namespace SteamGridDB.Xbox
         private void ShowFixNote()
         {
             // A game the Xbox app read and leaves out is its own choice, not something to fix
-            int notShown = NotShownSteamGames().Count(RestartShows) + UbisoftReturning + LostStillInstalled().Count;
+            int notShown = NotShownSteamGames().Count(RestartShows) + UbisoftReturning + eaHidden + LostStillInstalled().Count;
             var wrong = new List<string>();
 
             if (notShown > 0)
@@ -172,7 +173,24 @@ namespace SteamGridDB.Xbox
             }
 
             List<string> steam = NotShownSteamGames().Where(RestartShows).Select(g => g.ExternalPlatformId).Distinct().ToList();
-            int missing = steam.Count + UbisoftReturning;
+            int eaGames = eaHidden;
+
+            if (eaGames > 0)
+            {
+                await StepAsync($"{Count(eaGames, "EA game")} to bring back. Windows may ask for permission...", done, async () =>
+                {
+                    if (!await CustomLibraryWriter.MakeEaPlacesAsync())
+                    {
+                        eaGames = 0;
+
+                        return "EA games left out: Windows did not get permission";
+                    }
+
+                    return null;
+                });
+            }
+
+            int missing = steam.Count + UbisoftReturning + eaGames;
             bool ea = eaIsLate, restarted = false;
 
             if (missing > 0 || ea)
@@ -205,7 +223,7 @@ namespace SteamGridDB.Xbox
             if (restarted && missing > 0)
             {
                 List<string> still = NotShownSteamGames().Select(g => g.ExternalPlatformId).ToList();
-                int found = Math.Max(0, missing - steam.Count(still.Contains) - ubisoftNotShown);
+                int found = Math.Max(0, missing - steam.Count(still.Contains) - ubisoftNotShown - (eaGames > 0 ? eaHidden : 0));
 
                 if (found > 0)
                 {

@@ -59,6 +59,15 @@ internal static class XboxLibraryHelper
                 return 2;
             }
 
+            // Fix my library: EA games the Xbox app leaves out. Windows may ask the player, so nothing else waits for this
+            string eaPlaces = Path.Combine(workFolder, "ea-places");
+            if (File.Exists(eaPlaces))
+            {
+                File.Delete(eaPlaces);
+                WriteResult(workFolder, LibraryManager.EaPlaces.Make(LibraryManager.EaPlaces.Missing()) ? "ok" : "error: not allowed");
+                return 0;
+            }
+
             string xboxLocalState = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", XboxPackageFamilyName, "LocalState");
 
