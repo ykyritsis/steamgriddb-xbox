@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0-windows10.0.22621.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>CA1416;CS8632</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="..\..\..\SteamGridDB.Xbox\Services\LibraryManager\ExtraLaunchers.cs;..\..\..\SteamGridDB.Xbox\Services\LibraryManager\LauncherLibraries.cs;..\..\..\SteamGridDB.Xbox\Services\LibraryManager\LaunchTarget.cs;..\..\..\SteamGridDB.Xbox\Services\LibraryManager\GameFolderScanner.cs;..\..\..\SteamGridDB.Xbox\Services\LibraryManager\TitleMatcher.cs;..\..\..\SteamGridDB.Xbox\Services\LibraryManager\NativeFiles.cs;..\..\..\SteamGridDB.Xbox\Services\LibraryManager\NativeRegistry.cs;..\..\..\SteamGridDB.Xbox\Services\LibraryManager\RecompLauncherLibrary.cs;..\..\..\SteamGridDB.Xbox\Services\LibraryManager\AddedGameChecker.cs;..\..\..\SteamGridDB.Xbox\Services\LibraryManager\JsonPieces.cs" />
+  </ItemGroup>
+</Project>

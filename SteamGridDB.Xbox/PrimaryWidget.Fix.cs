@@ -52,6 +52,7 @@ namespace SteamGridDB.Xbox
                 .Select(g => g.RawName).ToList();
             ubisoftNotShown = ubisoft.Count;
             notKnownYet.Clear();
+            await FindGamesToAddAsync(games, catalog);
 
             foreach (GameEntry missing in ubisoft.Select(n => new GameEntry { Name = n, Platform = GamePlatform.Ubisoft, NotShown = true })
                 .Concat(eaHidden.Select(n => new GameEntry { Name = n, Platform = GamePlatform.EA, NotShown = true })))
@@ -128,6 +129,11 @@ namespace SteamGridDB.Xbox
             if (moved > 0)
             {
                 wrong.Add($"{moved} moved");
+            }
+
+            if (gamesToAdd.Count > 0)
+            {
+                wrong.Add($"{gamesToAdd.Count} to add");
             }
 
             if (missingGames.Count > moved)
@@ -256,6 +262,18 @@ namespace SteamGridDB.Xbox
                 });
             }
 
+            List<ScannedGame> extra = await AskAboutGamesToAddAsync();
+
+            if (extra.Count > 0)
+            {
+                await StepAsync($"Adding {Count(extra.Count, "game")}...", done, async () =>
+                {
+                    int added = await AddGamesAsync(extra);
+
+                    return added > 0 ? $"{Count(added, "game")} added" : "the Xbox app did not take the games: close it and press Fix again";
+                });
+            }
+
             List<string> steam = NotShownSteamGames().Where(RestartShows).Select(g => g.ExternalPlatformId).Distinct().ToList();
             int eaGames = eaHidden.Count;
 
@@ -299,7 +317,7 @@ namespace SteamGridDB.Xbox
                 });
             }
 
-            if (restarted || back.Count > 0)
+            if (restarted || back.Count + extra.Count > 0)
             {
                 await ReadAgainAsync();
             }

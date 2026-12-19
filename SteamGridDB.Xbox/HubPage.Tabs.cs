@@ -164,6 +164,8 @@ namespace SteamGridDB.Xbox
             return (PrimaryWidget)library.Frame.Content;
         }
 
+        internal async void UseExtraLaunchers(bool on) => await LibraryPage().UseExtraLaunchersAsync(on);
+
         internal async void UndoEverything()
         {
             TextBlock text = new TextBlock

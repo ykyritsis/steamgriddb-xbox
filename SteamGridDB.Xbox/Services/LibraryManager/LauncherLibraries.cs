@@ -400,7 +400,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
 
         #region Epic Games
 
-        private static IEnumerable<ScannedGame> ReadEpic()
+        internal static IEnumerable<ScannedGame> ReadEpic()
         {
             return (NativeFiles.List(epicManifestFolder) ?? new List<FileItem>())
                 .Where(i => !i.IsFolder && i.Name.EndsWith(".item", StringComparison.OrdinalIgnoreCase))

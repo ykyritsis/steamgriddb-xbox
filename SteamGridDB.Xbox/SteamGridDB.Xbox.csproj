@@ -204,6 +204,9 @@
     <Compile Include="PrimaryWidget.Fix.cs">
       <DependentUpon>PrimaryWidget.xaml</DependentUpon>
     </Compile>
+    <Compile Include="PrimaryWidget.Extra.cs">
+      <DependentUpon>PrimaryWidget.xaml</DependentUpon>
+    </Compile>
     <Compile Include="PrimaryWidget.Undo.cs">
       <DependentUpon>PrimaryWidget.xaml</DependentUpon>
     </Compile>
@@ -232,6 +235,7 @@
     <Compile Include="Services\LibraryManager\LibraryCoverProvider.cs" />
     <Compile Include="Services\LibraryManager\NativeFiles.cs" />
     <Compile Include="Services\LibraryManager\NativeRegistry.cs" />
+    <Compile Include="Services\LibraryManager\ExtraLaunchers.cs" />
     <Compile Include="Services\LibraryManager\RecompLauncherLibrary.cs" />
     <Compile Include="Services\LibraryManager\TitleMatcher.cs" />
     <Compile Include="Services\SteamGridDB\Models\SteamGridDbGrid.cs" />

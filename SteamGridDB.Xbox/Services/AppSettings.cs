@@ -24,6 +24,21 @@ namespace SteamGridDB.Xbox.Services
             set => ApplicationData.Current.LocalSettings.Values[steamGamesLeftOutSetting] = string.Join(",", value);
         }
 
+        /// <summary>Whether games of Epic, GOG, Amazon Games and Heroic are offered too. Experimental.</summary>
+        public static bool UseExtraLaunchers
+        {
+            get => ApplicationData.Current.LocalSettings.Values["ExtraLaunchers"] is bool value && value;
+            set => ApplicationData.Current.LocalSettings.Values["ExtraLaunchers"] = value;
+        }
+
+        /// <summary>Those that were added or left out, so each is asked about once.</summary>
+        public static System.Collections.Generic.List<string> ExtraGamesAnswered
+        {
+            get => new System.Collections.Generic.List<string>((ApplicationData.Current.LocalSettings.Values["ExtraGamesAnswered"] as string ?? string.Empty).Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries));
+            // Windows keeps at most 8 KB here
+            set => ApplicationData.Current.LocalSettings.Values["ExtraGamesAnswered"] = string.Join(",", value.GetRange(System.Math.Max(0, value.Count - 400), System.Math.Min(400, value.Count)));
+        }
+
         /// <summary>Added games the player keeps next to a launcher's game of the same name.</summary>
         public static System.Collections.Generic.List<string> KeptDoubles
         {

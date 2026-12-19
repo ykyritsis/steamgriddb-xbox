@@ -79,7 +79,7 @@ namespace SteamGridDB.Xbox
             });
 
             // No games at all is more likely a list that could not be read
-            List<AddedGame> games = AddedGameChecker.Check(await CustomLibraryWriter.GetEntriesAsync(), recomps?.Count > 0 ? recomps : null);
+            List<AddedGame> games = AddedGameChecker.Check(await CustomLibraryWriter.GetEntriesAsync(), recomps?.Count > 0 ? recomps : null, await ReadExtraGamesAsync());
             var rows = new List<RemovalRow>();
 
             foreach (AddedGame game in games)

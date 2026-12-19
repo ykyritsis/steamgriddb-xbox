@@ -100,7 +100,7 @@ namespace SteamGridDB.Xbox.Services
             text.AppendLine($"OptiHelper's helper: {(state == null ? "never used" : (CompanionLink.IsAlive(state) ? "running " : "not running ") + Json.Str(state, "version"))}");
             text.AppendLine($"OptiScaler: downloaded {Json.Str(opti, "cached") ?? "none"}, newest {Json.Str(opti, "latest") ?? "unknown"}");
             text.AppendLine($"SteamGridDB key: {(AppSettings.SteamGridDbApiKey == null ? "no" : "yes")}");
-            text.AppendLine($"Protect covers: {AppSettings.LockArtwork}, look after covers: {AppSettings.LookAfterCovers}, store covers: {AppSettings.UseStoreSources}");
+            text.AppendLine($"Protect covers: {AppSettings.LockArtwork}, look after covers: {AppSettings.LookAfterCovers}, store covers: {AppSettings.UseStoreSources}, other launchers: {AppSettings.UseExtraLaunchers}");
 
             return text.ToString();
         }

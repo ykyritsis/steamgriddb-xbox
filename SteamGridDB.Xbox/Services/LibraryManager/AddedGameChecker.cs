@@ -31,12 +31,13 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
     public static class AddedGameChecker
     {
         /// <param name="recomps">Games RecompLauncher has installed, or null when they were not read.</param>
-        public static List<AddedGame> Check(IEnumerable<CustomGameEntry> entries, List<ScannedGame> recomps)
+        /// <param name="extra">Games of Epic, GOG, Amazon Games and Heroic, when those are used.</param>
+        public static List<AddedGame> Check(IEnumerable<CustomGameEntry> entries, List<ScannedGame> recomps, List<ScannedGame> extra)
         {
-            return entries.Select(e => new AddedGame { Entry = e, Problem = FindProblem(e, recomps) }).ToList();
+            return entries.Select(e => new AddedGame { Entry = e, Problem = FindProblem(e, recomps, extra) }).ToList();
         }
 
-        private static string FindProblem(CustomGameEntry entry, List<ScannedGame> recomps)
+        private static string FindProblem(CustomGameEntry entry, List<ScannedGame> recomps, List<ScannedGame> extra)
         {
             string recompId = LaunchTarget.GetRecompId(entry);
             string file = LaunchTarget.GetFile(entry);
@@ -44,6 +45,11 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
             if (recompId.Length > 0 && recomps != null && !recomps.Any(g => string.Equals(g.Key, "recomp:" + recompId, StringComparison.OrdinalIgnoreCase)))
             {
                 return "no longer installed in RecompLauncher";
+            }
+
+            if (ExtraLaunchers.LauncherWithout(entry, extra) is string launcher)
+            {
+                return "no longer installed in " + launcher;
             }
 
             // For links, only the launcher itself can be checked

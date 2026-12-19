@@ -144,6 +144,10 @@ jobs:
         shell: powershell
         run: python tests\library\steam.py "$env:RUNNER_TEMP\streaming\helper\LibraryManagerHelper.exe" "$env:RUNNER_TEMP\steam"
 
+      - name: Test Epic, GOG, Amazon Games and Heroic
+        shell: powershell
+        run: dotnet run --project tests\library\launchers --artifacts-path "$env:RUNNER_TEMP\launchers"
+
   release:
     needs: [build, streaming]
     if: startsWith(github.ref, 'refs/tags/v')

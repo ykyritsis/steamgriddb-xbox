@@ -18,6 +18,8 @@ namespace SteamGridDB.Xbox
         {
             InitializeComponent();
             VersionText.Text = UpdateService.CurrentVersion.ToString(3);
+            LaunchersSwitch.IsOn = AppSettings.UseExtraLaunchers;
+            LaunchersSwitch.Toggled += (s, e) => HubPage.Current?.UseExtraLaunchers(LaunchersSwitch.IsOn);
             ContrastSwitch.IsOn = Contrast.IsWanted;
             ContrastSwitch.Toggled += (s, e) => Contrast.IsWanted = ContrastSwitch.IsOn;
         }

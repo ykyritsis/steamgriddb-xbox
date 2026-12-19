@@ -20,14 +20,14 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
     {
         public const string SourceName = "RecompLauncher";
 
-        private static readonly string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        public static readonly string UserProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
         // Catalog details of installed games; null for games the catalog does not list
         private static readonly Dictionary<string, JsonObject> catalogEntries = new Dictionary<string, JsonObject>();
 
-        public static string LauncherPath => userProfile + @"\AppData\Local\RecompLauncher\recomplauncher.exe";
+        public static string LauncherPath => UserProfile + @"\AppData\Local\RecompLauncher\recomplauncher.exe";
 
-        private static string DataFolder => userProfile + @"\AppData\Roaming\com.recomplauncher.app";
+        private static string DataFolder => UserProfile + @"\AppData\Roaming\com.recomplauncher.app";
 
         public static bool IsInstalled => NativeFiles.FileExists(LauncherPath);
 

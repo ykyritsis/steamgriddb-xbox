@@ -85,6 +85,19 @@
                         <FontIcon Grid.Column="2" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{StaticResource Muted}" Glyph="&#xE76C;" />
                     </Grid>
                 </Button>
+                <Grid MinHeight="42" Padding="14,6,8,6" Background="{StaticResource Row}" ColumnSpacing="12" CornerRadius="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{StaticResource Soft}" Glyph="&#xE710;" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="Epic, GOG, Amazon and Heroic games" TextWrapping="Wrap" />
+                        <TextBlock Style="{StaticResource Small}" Text="Experimental. Fix offers to add them." TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="LaunchersSwitch" Grid.Column="2" Width="48" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="Epic, GOG, Amazon and Heroic games, experimental" OffContent="" OnContent="" />
+                </Grid>
                 <Grid Height="42" Padding="14,0,8,0" Background="{StaticResource Row}" ColumnSpacing="12" CornerRadius="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />

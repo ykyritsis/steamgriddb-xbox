@@ -11,6 +11,9 @@
 - **More contrast,** in Settings. It is on by itself when Windows uses a contrast theme.
 - **Proof of where a release was built,** and checksums. The installer checks its download and only accepts packages signed by this project. See [SECURITY.md](SECURITY.md).
 
+**Experimental**
+- **Epic, GOG, Amazon Games and Heroic:** the Xbox app can't show games from these launchers by itself. Turn on "Epic, GOG, Amazon and Heroic games" in Settings, and Fix offers to add the installed ones as games of your own, with a cover. Epic, Amazon and Heroic games start through their launcher, GOG games with their own program. It is off by default and has only been tested with made-up launcher data so far, so please report what doesn't work. Epic's new launcher preview is only supported if it keeps the same install records as the current one.
+
 **Changed**
 - **OptiHelper and Task Manager are optional.** The installer asks if you want them, and you can turn them on or off under Tabs in Settings. If you already have the widget, nothing changes.
 - **Better names for screen readers** on the buttons that only show an icon.
