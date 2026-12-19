@@ -24,6 +24,13 @@ namespace SteamGridDB.Xbox.Services
             set => ApplicationData.Current.LocalSettings.Values[steamGamesLeftOutSetting] = string.Join(",", value);
         }
 
+        /// <summary>Added games the player keeps next to a launcher's game of the same name.</summary>
+        public static System.Collections.Generic.List<string> KeptDoubles
+        {
+            get => new System.Collections.Generic.List<string>((ApplicationData.Current.LocalSettings.Values["KeptDoubles"] as string ?? string.Empty).Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries));
+            set => ApplicationData.Current.LocalSettings.Values["KeptDoubles"] = string.Join(",", value);
+        }
+
         /// <summary>Games no site has a cover for. Not asked again by Fix until the next version.</summary>
         public static System.Collections.Generic.List<string> CoversNotFound
         {

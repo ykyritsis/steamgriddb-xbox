@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 
-using Windows.Data.Json;
 using Windows.Storage;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -24,6 +23,9 @@ namespace SteamGridDB.Xbox
         private sealed class DoubleGame
         {
             public GameEntry Added, Store;
+
+            // Only the name says so: the player is asked before the copy goes
+            public bool IsGuess;
         }
 
         // The same words, also when written together: "TrackmaniaTurbo"
@@ -33,7 +35,7 @@ namespace SteamGridDB.Xbox
 
         /// <summary>
         /// Finds them. Where the Xbox app shows only the added one, the other is left out here as well. Only when it shows
-        /// both is there a second one to remove. What it shows is in a list it keeps; without that list everything stays.
+        /// the launcher's own is there a second one to remove. What it shows is in its catalog; without that everything stays.
         /// </summary>
         private async Task SortOutDoublesAsync(List<GameEntry> games)
         {
@@ -41,40 +43,38 @@ namespace SteamGridDB.Xbox
 
             try
             {
-                string path = CustomLibraryWriter.LocalStatePath + @"\catalog\third-party.json";
-                HashSet<string> shown = await Task.Run(() => ReadShownGames(NativeFiles.ReadText(path)));
+                XboxCatalog catalog = await XboxCatalog.ReadAsync();
 
-                if (shown.Count > 0)
+                if (catalog.IsKnown)
                 {
-                    List<CustomGameEntry> entries = (await CustomLibraryWriter.GetEntriesAsync()).Where(e => shown.Contains(e.Id) && !StreamLink.IsStreamed(e)).ToList();
+                    List<CustomGameEntry> entries = (await CustomLibraryWriter.GetEntriesAsync()).Where(e => !StreamLink.IsStreamed(e)).ToList();
                     List<ScannedGame> installed = entries.Count == 0 ? new List<ScannedGame>() : await Task.Run(() => LauncherLibraries.Read());
+                    List<string> kept = AppSettings.KeptDoubles;
 
                     foreach (CustomGameEntry entry in entries)
                     {
-                        // Only an added game that does nothing but start this very game of the launcher
-                        if (!(StoreIdOf(entry, installed, shown) is string storeId))
-                        {
-                            continue;
-                        }
-
-                        int colon = storeId.IndexOf(':');
-                        GamePlatform platform = GamePlatformHelper.FromXboxDirectory(storeId.Substring(0, colon));
-                        string id = storeId.Substring(colon + 1);
                         GameEntry added = games.FirstOrDefault(g => g.Platform == GamePlatform.Custom && string.Equals(g.XboxPlatformId, entry.Id, StringComparison.OrdinalIgnoreCase));
-                        GameEntry store = games.FirstOrDefault(g => g.Platform == platform && string.Equals(g.ExternalPlatformId, id, StringComparison.OrdinalIgnoreCase));
 
-                        if (added == null || store == null)
+                        if (added == null)
                         {
                             continue;
                         }
 
-                        if (shown.Contains(storeId))
+                        string storeId = StoreIdOf(entry, installed, catalog);
+                        GameEntry store = storeId == null ? null : games.FirstOrDefault(g => string.Equals(g.StoreId ?? (g.IsPendingInXboxApp ? "steam:" + g.ExternalPlatformId : null), storeId, StringComparison.OrdinalIgnoreCase));
+
+                        if (store != null && !catalog.Shows(storeId))
+                        {
+                            games.Remove(store);
+                        }
+                        else if (store != null)
                         {
                             found.Add(new DoubleGame { Added = added, Store = store });
                         }
-                        else
+                        else if (storeId == null && LaunchTarget.GetFile(entry) != null && !kept.Contains(entry.Id, StringComparer.OrdinalIgnoreCase) &&
+                            games.FirstOrDefault(g => g.StoreId != null && catalog.TitleOf(g.StoreId) is string title && TitleMatcher.Score(title, entry.Title) >= sameTitle) is GameEntry namesake)
                         {
-                            games.Remove(store);
+                            found.Add(new DoubleGame { Added = added, Store = namesake, IsGuess = true });
                         }
                     }
                 }
@@ -87,48 +87,57 @@ namespace SteamGridDB.Xbox
             doubles = found;
         }
 
-        /// <summary>
-        /// Leaves the launcher's own game and takes out the copy, with the player's cover moved over. The Xbox app is not closed
-        /// for it: while it is open, the copy goes with its next restart.
-        /// </summary>
-        /// <returns>The number of games that were in there twice.</returns>
-        private async Task<int> RemoveDoublesAsync(List<GameEntry> games)
+        /// <summary>Puts the doubles at the top of the list for Fix, once it is known which games are there at all.</summary>
+        private void MarkDoubles()
         {
             // Without Steam's details the Xbox app drops its Steam games at the next start, and the copy is all there is
-            List<DoubleGame> ready = doubles.Where(d => !d.Store.IsMissing && !d.Store.NotShown && !(steamUnreadable && d.Store.Platform == GamePlatform.Steam)).ToList();
+            doubles.RemoveAll(d => d.Store.IsMissing || d.Store.NotShown || steamUnreadable && d.Store.Platform == GamePlatform.Steam);
 
-            if (ready.Count == 0)
+            foreach (DoubleGame pair in doubles)
             {
-                return 0;
+                pair.IsGuess &= !pair.Added.IsMissing;
+                pair.Added.IsDouble = true;
             }
 
-            try
+            missingGames.RemoveAll(m => doubles.Any(d => d.Added.XboxPlatformId == m.Id));
+        }
+
+        /// <summary>Asks about copies that only have the same name. One that is kept is not brought up again.</summary>
+        private async Task<List<DoubleGame>> AskAboutDoublesAsync()
+        {
+            var going = new List<DoubleGame>();
+
+            foreach (DoubleGame pair in doubles.ToList())
             {
-                foreach (DoubleGame pair in ready)
+                if (pair.IsGuess)
                 {
-                    await KeepCoverOfAddedAsync(pair);
+                    ContentDialog ask = CreateDialog(
+                        $"{pair.Store.Name} is there twice",
+                        $"One comes from {pair.Store.PlatformLabel}, the other was added from this device. Remove the added one? No game files are deleted.",
+                        "Remove");
+                    ask.CloseButtonText = "Keep both";
+
+                    if (!await ConfirmAsync(ask))
+                    {
+                        AppSettings.KeptDoubles = AppSettings.KeptDoubles.Append(pair.Added.XboxPlatformId).ToList();
+                        pair.Added.IsDouble = false;
+                        doubles.Remove(pair);
+
+                        continue;
+                    }
                 }
 
-                await CustomLibraryWriter.RemoveEntriesAsync(ready.Select(d => d.Added.XboxPlatformId).ToList());
-                games.RemoveAll(g => ready.Any(d => d.Added == g));
-                missingGames.RemoveAll(m => ready.Any(d => d.Added.XboxPlatformId == m.Id));
-                doubles = doubles.Except(ready).ToList();
-
-                return ready.Count;
+                going.Add(pair);
             }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Could not take out the doubles: {ex.Message}");   // Fix still offers it
 
-                return 0;
-            }
+            return going;
         }
 
         /// <summary>
         /// The launcher's game an added entry starts, as "steam:730"; null when it starts something else. An entry without a
         /// link starts a program: that is the same game only in that game's folder and with its title, as a mod can be there too.
         /// </summary>
-        private static string StoreIdOf(CustomGameEntry entry, List<ScannedGame> installed, HashSet<string> shown)
+        private static string StoreIdOf(CustomGameEntry entry, List<ScannedGame> installed, XboxCatalog catalog)
         {
             if (Launchers.StoreIdOfLink(entry.ExecutableCommandArgs) is string linked)
             {
@@ -139,7 +148,7 @@ namespace SteamGridDB.Xbox
             ScannedGame game = string.IsNullOrEmpty(program) ? null : installed.FirstOrDefault(g => g.StoreIds.Any(Launchers.IsFoundByXboxApp) && LauncherLibraries.IsInside(program, g.InstallFolder) &&
                 TitleMatcher.Score(g.RawName, entry.Title) >= sameTitle);
 
-            return game?.StoreIds.FirstOrDefault(shown.Contains) ?? game?.StoreIds.FirstOrDefault(Launchers.IsFoundByXboxApp);
+            return game?.StoreIds.FirstOrDefault(catalog.Shows) ?? game?.StoreIds.FirstOrDefault(Launchers.IsFoundByXboxApp);
         }
 
         /// <summary>The Steam game an added entry starts; null when it starts something else.</summary>
@@ -148,24 +157,6 @@ namespace SteamGridDB.Xbox
             string id = Launchers.StoreIdOfLink(entry.ExecutableCommandArgs);
 
             return id != null && id.StartsWith("steam:", StringComparison.Ordinal) ? id.Substring("steam:".Length) : null;
-        }
-
-        private static HashSet<string> ReadShownGames(string json)
-        {
-            var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            if (JsonObject.TryParse(json ?? string.Empty, out JsonObject root) && root.TryGetValue("items", out IJsonValue items) && items.ValueType == JsonValueType.Array)
-            {
-                foreach (JsonObject item in items.GetArray().Where(i => i.ValueType == JsonValueType.Object).Select(i => i.GetObject()))
-                {
-                    if (GetJsonString(item, "storeId") is string id)
-                    {
-                        ids.Add(id);
-                    }
-                }
-            }
-
-            return ids;
         }
 
         /// <summary>The cover of the copy that goes moves to the one that stays, unless that has one the player chose.</summary>

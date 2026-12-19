@@ -341,6 +341,23 @@ namespace SteamGridDB.Xbox.Models
             }
         }
 
+        private bool isDouble;
+
+        /// <summary>Added by hand, while the Xbox app shows the launcher's own entry as well.</summary>
+        public bool IsDouble
+        {
+            get => isDouble;
+            set
+            {
+                if (isDouble != value)
+                {
+                    isDouble = value;
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(ProblemLabel));
+                }
+            }
+        }
+
         /// <summary>What the Xbox app calls a launcher's game, as "steam:730"; null for what was added by hand.</summary>
         public string StoreId { get; set; }
 
@@ -349,11 +366,11 @@ namespace SteamGridDB.Xbox.Models
         /// <summary>The Xbox app does not know this game yet, so there is nowhere to put a cover.</summary>
         public Visibility CoverButtonVisibility => ImageFolder != null || GamePlatformHelper.IsCustomLibrary(Platform) ? Visibility.Visible : Visibility.Collapsed;
 
-        public bool HasProblem => IsMissing || NotShown || IsPendingInXboxApp || !HasImage;
+        public bool HasProblem => IsDouble || IsMissing || NotShown || IsPendingInXboxApp || !HasImage;
 
         /// <summary>After the store's name in the list: what is wrong with this game, or nothing.</summary>
         public string ProblemLabel => !HasProblem ? string.Empty
-            : "  \u2022  " + (IsMissing ? "Not installed" : NotShown || IsPendingInXboxApp ? "Not in the Xbox app" : "No cover");
+            : "  \u2022  " + (IsDouble ? "Double" : IsMissing ? "Not installed" : NotShown || IsPendingInXboxApp ? "Not in the Xbox app" : "No cover");
 
         public string PlaceholderGlyph => Platform == GamePlatform.App ? "\uE71D" : "\uE7FC";
 

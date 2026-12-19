@@ -16,7 +16,8 @@ namespace SteamGridDB.Xbox
 {
     /// <summary>
     /// Fix: one press repairs everything that is wrong. Which games the Xbox app really shows comes from its
-    /// own catalog (XboxCatalog), not from its lists. It only asks before it removes a game that is not installed.
+    /// own catalog (XboxCatalog), not from its lists. It only asks before it removes a
+    /// game that is not installed, or a copy that just has the same name.
     /// </summary>
     public sealed partial class PrimaryWidget
     {
@@ -119,7 +120,7 @@ namespace SteamGridDB.Xbox
 
             if (doubles.Count > 0)
             {
-                wrong.Add($"{doubles.Count} in there twice");
+                wrong.Add(Count(doubles.Count, "double"));
             }
 
             int moved = movedGames.Count;
@@ -298,7 +299,7 @@ namespace SteamGridDB.Xbox
                 }
             }
 
-            List<DoubleGame> twice = doubles.ToList();
+            List<DoubleGame> twice = await AskAboutDoublesAsync();
 
             if (twice.Count > 0)
             {

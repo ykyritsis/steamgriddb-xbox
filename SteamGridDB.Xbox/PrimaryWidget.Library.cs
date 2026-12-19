@@ -209,7 +209,7 @@ namespace SteamGridDB.Xbox
                 await SortOutDoublesAsync(tmpGameList);
                 await MarkMissingAsync(tmpGameList);
                 await MarkShownAsync(tmpGameList);
-                int doublesGone = await RemoveDoublesAsync(tmpGameList);
+                MarkDoubles();
 
                 // Sort games alphabetically by name, with "Unknown" at the end, then apps
                 List<GameEntry> sortedGames = tmpGameList
@@ -227,7 +227,7 @@ namespace SteamGridDB.Xbox
                 RefreshDisplayedEntries();
 
                 // The line at the top says how many games there are. Here only what is worth knowing besides
-                string status = doublesGone > 0 ? $"{Count(doublesGone, "game")} you had twice now show{(doublesGone == 1 ? "s" : string.Empty)} once. " : string.Empty;
+                string status = string.Empty;
 
                 if (unreadableEntries > 0)
                 {

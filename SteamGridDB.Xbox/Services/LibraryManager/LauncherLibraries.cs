@@ -264,6 +264,24 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
                 folders.AddRange(NativeRegistry.GetSubKeys(key).Select(k => CleanPath(NativeRegistry.GetText(key + "\\" + k, "Install Dir"))));
             }
 
+            // Wherever the player put it: EA's entry in Windows' list of installed programs knows
+            var programs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (string key in uninstallKeys.SelectMany(root => NativeRegistry.GetSubKeys(root).Select(name => root + "\\" + name)))
+            {
+                if (NativeRegistry.GetText(key, "UninstallString").IndexOf("EAInstaller", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    string folder = CleanPath(NativeRegistry.GetText(key, "InstallLocation"));
+                    string program = CleanPath(NativeRegistry.GetText(key, "DisplayIcon"));
+                    folders.Add(folder);
+
+                    if (folder.Length > 0 && IsInside(program, folder) && program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                    {
+                        programs[folder] = program.Substring(folder.Length + 1);
+                    }
+                }
+            }
+
             // The EA app's chosen library folder, then the usual ones on every drive
             Match chosen = Regex.Match(NativeFiles.ReadText(@"C:\ProgramData\EA Desktop\machine.ini") ?? string.Empty, @"downloadinplacedir\s*=\s*(.+)", RegexOptions.IgnoreCase);
             var libraries = new List<string> { CleanPath(chosen.Groups[1].Value) };
@@ -287,6 +305,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
                 if (xml != null)
                 {
                     EaInstall install = ParseEaInstall(xml, folder);
+                    install.Program = install.Program ?? (programs.TryGetValue(folder, out string known) ? known : null);
                     install.Program = install.Program != null && NativeFiles.FileExists(folder + "\\" + install.Program) ? install.Program : null;
                     installs.Add(install);
                 }

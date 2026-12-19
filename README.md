@@ -31,7 +31,7 @@ This started as a fork of [SteamGridDB for Xbox](https://github.com/lirrik/steam
 
 <img src="docs/library.png" alt="The Library tab with a cover for every game" width="330" align="right">
 
-- **One list, one Fix button.** The top line says how many games you have or what is wrong. Fix shows only when it is needed: it brings back missing games, finds games that moved and finds covers, in one press. Doubles go by themselves.
+- **One list, one Fix button.** The top line says how many games you have or what is wrong. Fix shows only when it is needed: it brings back missing games, removes doubles, finds games that moved and finds covers, in one press.
 - **Steam, EA, Ubisoft and Battle.net games show by themselves.** The widget repairs what the Xbox app reads from each launcher, so they are real entries, not copies.
 - **Square art from more places:** SteamGridDB, plus the Xbox, PlayStation and Nintendo stores and IGN. It works without a SteamGridDB key too.
 - **Your own image** from a link or a file.
