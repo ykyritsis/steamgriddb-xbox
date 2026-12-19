@@ -41,7 +41,7 @@ This started as a fork of [SteamGridDB for Xbox](https://github.com/lirrik/steam
 | **How to undo it** | **Undo everything** in its settings, or **`Uninstall.cmd`** |
 | **Where it comes from** | Built by GitHub from the source you see here, with [proof you can check](SECURITY.md#check-a-download) |
 
-Tuning games and the task manager are extras, and off until you turn them on.
+Tuning games and the task manager are extras. The installer asks if you want them, and you can turn them on or off in Settings.
 
 ## What it does
 
@@ -116,7 +116,7 @@ PlayStation and Nintendo controllers are listed too. They only have a player num
 ## Install
 
 1. **Download** the zip from the [latest release](https://github.com/ykyritsis/steamgriddb-xbox/releases/latest): **x64** for most PCs and the ROG Ally, **ARM64** for Snapdragon.
-2. **Unzip it** and double-click **`Install.cmd`**. Windows asks once to trust the project's certificate.
+2. **Unzip it** and double-click **`Install.cmd`**. Windows asks once to trust the project's certificate, and the installer asks which extras you want.
 3. **Turn on Xbox Library Manager** on the Windows page the installer opens (*File system*), so it can see the Xbox app's covers.
 4. **Open Game Bar** (**Win+G** or the Xbox button) and pick **Xbox Library Manager** from the widget menu. Its guide does the rest.
 

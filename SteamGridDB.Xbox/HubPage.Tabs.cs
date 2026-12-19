@@ -54,12 +54,14 @@ namespace SteamGridDB.Xbox
                 }
             }
 
-            // The extras are there for who wants them. Somebody who had the widget before keeps what they had
-            if (firstRun && !CompanionLink.WasUsed)
+            // The extras are there for who wants them: the installer asks. Somebody who had the widget before keeps what they had
+            if (firstRun)
             {
+                string[] wanted = WantedExtras();
+
                 foreach (HubTab extra in order.Where(t => t.Key == "opti" || t.Key == "tasks"))
                 {
-                    extra.IsVisible = false;
+                    extra.IsVisible = wanted.Contains(extra.Key);
                 }
             }
 
@@ -77,6 +79,19 @@ namespace SteamGridDB.Xbox
             else
             {
                 LayoutTabs();
+            }
+        }
+
+        /// <summary>What was chosen in install.ps1. Without it, only who used OptiHelper before gets the extras.</summary>
+        private static string[] WantedExtras()
+        {
+            try
+            {
+                return System.IO.File.ReadAllText(System.IO.Path.Combine(ApplicationData.Current.LocalFolder.Path, "extras.txt")).Trim().Split(',');
+            }
+            catch (Exception)
+            {
+                return CompanionLink.WasUsed ? new[] { "opti", "tasks" } : new string[0];
             }
         }
 

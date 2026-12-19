@@ -12,7 +12,7 @@
 - **Proof of where a release was built,** and checksums. The installer checks its download and only accepts packages signed by this project. See [SECURITY.md](SECURITY.md).
 
 **Changed**
-- **OptiHelper and Task Manager are off in new installs.** Turn them on under Tabs in Settings. If you already have the widget, nothing changes.
+- **OptiHelper and Task Manager are optional.** The installer asks if you want them, and you can turn them on or off under Tabs in Settings. If you already have the widget, nothing changes.
 - **Better names for screen readers** on the buttons that only show an icon.
 
 **Fixed**

@@ -106,6 +106,26 @@ function Install-Certificate($certificatePath) {
     Write-Host '  Certificate trusted'
 }
 
+function Select-Extras {
+    # Tabs of the widget that not everybody needs. Whoever had them as separate widgets keeps them
+    $extras = @(
+        @{ Tab = 'opti'; Package = 'OptiHelper.Widget'; Question = 'OptiHelper: better performance and picture in games, with OptiScaler' }
+        @{ Tab = 'tasks'; Package = 'OptiHelper.TaskManager'; Question = 'Task Manager: CPU, GPU and memory use, and ending tasks' }
+    )
+
+    Write-Step 'Optional extras (Enter = no, you can change this later in Settings)'
+
+    $chosen = foreach ($extra in $extras) {
+        if (Get-AppxPackage -Name $extra.Package) { $extra.Tab; continue }
+
+        # Without somebody to ask, it stays off
+        $answer = try { Read-Host "  $($extra.Question)? (y/n)" } catch { '' }
+        if ($answer -match '^\s*y') { $extra.Tab }
+    }
+
+    return $chosen -join ','
+}
+
 function Install-Dependencies($folder) {
     # Runtime packages (VCLibs, .NET Native) that the widget needs. Skip any already installed at the same or a
     # newer version: reinstalling one that Game Bar or the Xbox app has open fails.
@@ -202,10 +222,12 @@ try {
     Assert-Signer $msix.FullName $certificate.FullName
     Install-Certificate $certificate.FullName
 
+    $existing = Get-AppxPackage -Name $packageName
+    if (-not $existing) { $extras = Select-Extras }
+
     Write-Step 'Installing required Windows runtime packages'
     Install-Dependencies $folder
 
-    $existing = Get-AppxPackage -Name $packageName
     Write-Step $(if ($existing) { "Updating from version $($existing.Version)" } else { 'Installing the widget' })
 
     # Closes the widget if it is open, so an update does not fail
@@ -213,6 +235,13 @@ try {
 
     $installed = Get-AppxPackage -Name $packageName
     Write-Host "  Installed version $($installed.Version)" -ForegroundColor Green
+
+    if (-not $existing) {
+        # The widget reads this the first time it opens
+        $state = "$env:LOCALAPPDATA\Packages\$($installed.PackageFamilyName)\LocalState"
+        New-Item -ItemType Directory -Force $state | Out-Null
+        [IO.File]::WriteAllText("$state\extras.txt", $extras)
+    }
 
     Remove-ReplacedWidgets $installed
     Restart-GameBar
