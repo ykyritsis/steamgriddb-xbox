@@ -305,38 +305,71 @@ namespace LibraryManager
         /// <summary>
         /// The same data with one more start option that names the program, for a branch of its own: the Xbox app finds the
         /// program through it, and Steam goes on starting the game through EA's link.
+        /// The Xbox app takes the first option without a "config" at once, and of the others the first by name. So EA's link
+        /// gets one that says what is true anyway: it is for Windows. It looks for "BetaKey" in exactly that spelling and so
+        /// passes over "betakey", which to Steam is the same.
         /// </summary>
         private static byte[] AddProgram(byte[] b, Names names, string program)
         {
-            int launch = names.Id("launch"), p = 0, depth = 0;
-            while (true)
+            int launch = names.Id("launch"), config = names.Id("config"), executable = names.Id("executable");
+            // By name it has to come before "steam2ea://" and "link2ea://"
+            if (string.CompareOrdinal(program, "link") >= 0) program = ".\\" + program;
+            int p = 0, depth = 0, copied = 0;
+            bool inLaunch = false, link = false, configured = false;
+            using (var made = new MemoryStream(b.Length + 256))
+            using (var w = new BinaryWriter(made))
             {
-                var type = b[p++];
-                if (type == 8 || type == 11) { if (--depth < 0) return b; continue; }
-                var key = BitConverter.ToInt32(b, p);
-                p += 4;
-                if (type == 0)
+                while (true)
                 {
-                    depth++;
-                    if (key != launch || depth != 3) continue;
-                    using (var made = new MemoryStream(b.Length + 256))
-                    using (var w = new BinaryWriter(made))
+                    var type = b[p++];
+                    if (type == 8 || type == 11)
                     {
-                        w.Write(b, 0, p);
-                        w.Write((byte)0); w.Write(names.Id("99"));
-                        w.Write((byte)1); w.Write(names.Id("executable")); w.Write(Encoding.UTF8.GetBytes(program)); w.Write((byte)0);
-                        w.Write((byte)0); w.Write(names.Id("config"));
-                        w.Write((byte)1); w.Write(names.Id("betakey")); w.Write(Encoding.UTF8.GetBytes(Branch)); w.Write((byte)0);
-                        w.Write((byte)8); w.Write((byte)8);
-                        w.Write(b, p, b.Length - p);
-                        w.Flush();
-                        return made.ToArray();
+                        depth--;
+                        if (depth < 0) break;
+                        if (inLaunch && depth == 3 && link && !configured)
+                        {
+                            w.Write(b, copied, p - 1 - copied);
+                            copied = p - 1;
+                            Open(w, config); Text(w, names.Id("oslist"), "windows"); w.Write((byte)8);
+                        }
+                        if (depth < 3) inLaunch = false;
+                        continue;
                     }
+                    var key = BitConverter.ToInt32(b, p);
+                    p += 4;
+                    if (type == 0)
+                    {
+                        depth++;
+                        if (depth == 3 && key == launch)
+                        {
+                            inLaunch = true;
+                            w.Write(b, copied, p - copied);
+                            copied = p;
+                            Open(w, names.Id("99"));
+                            Text(w, executable, program);
+                            Open(w, config); Text(w, names.Id("betakey"), Branch); w.Write((byte)8);
+                            w.Write((byte)8);
+                        }
+                        else if (inLaunch && depth == 4) link = configured = false;
+                        else if (inLaunch && depth == 5 && key == config) configured = true;
+                    }
+                    else if (type == 1)
+                    {
+                        var from = p;
+                        while (b[p++] != 0) { }
+                        if (inLaunch && depth == 4 && key == executable) link = Bytes.GetString(b, from, p - from - 1).Contains(EaLink);
+                    }
+                    else p += type == 7 || type == 10 ? 8 : 4;
                 }
-                if (type == 1) while (b[p++] != 0) { }
-                else p += type == 7 || type == 10 ? 8 : 4;
+                w.Write(b, copied, b.Length - copied);
+                w.Flush();
+                return made.ToArray();
             }
         }
+
+        private static void Open(BinaryWriter w, int name) { w.Write((byte)0); w.Write(name); }
+
+        private static void Text(BinaryWriter w, int name, string text) { w.Write((byte)1); w.Write(name); w.Write(Encoding.UTF8.GetBytes(text)); w.Write((byte)0); }
 
         /// <summary>
         /// Where Steam keeps the one file itself: adds the program of EA's games to it and leaves every other byte of their
