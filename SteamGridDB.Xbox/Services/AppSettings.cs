@@ -13,15 +13,14 @@ namespace SteamGridDB.Xbox.Services
         private const string lockArtworkSetting = "LockArtwork";
         private const string storeSourcesSetting = "UseStoreSources";
         private const string steamPathSetting = "SteamPath";
-        private const string showAppsTabSetting = "ShowAppsTab";
+        // With the version: a newer widget may know how to make the Xbox app show them
+        private const string steamGamesLeftOutSetting = "SteamGamesLeftOut-" + News.Version;
 
-        /// <summary>
-        /// Whether the widget last showed the Apps tab rather than the Games tab.
-        /// </summary>
-        public static bool ShowAppsTab
+        /// <summary>Steam games the Xbox app read and did not show, because it finds nothing to start in them.</summary>
+        public static System.Collections.Generic.List<string> SteamGamesLeftOut
         {
-            get => ApplicationData.Current.LocalSettings.Values[showAppsTabSetting] is bool value && value;
-            set => ApplicationData.Current.LocalSettings.Values[showAppsTabSetting] = value;
+            get => new System.Collections.Generic.List<string>((ApplicationData.Current.LocalSettings.Values[steamGamesLeftOutSetting] as string ?? string.Empty).Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries));
+            set => ApplicationData.Current.LocalSettings.Values[steamGamesLeftOutSetting] = string.Join(",", value);
         }
 
         /// <summary>

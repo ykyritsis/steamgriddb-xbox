@@ -15,7 +15,7 @@ namespace LibraryManager
     /// shows no Steam games when it is not there at its start. Newer Steam versions keep the same details in 256 files,
     /// appcache\appinfo\appinfo_00.vdf to _ff.vdf, and remove the one file each time Steam starts. This puts it back from
     /// those, with the program of games that Steam starts through a link (see SteamInstalls). It writes nothing but that
-    /// one file, and nothing at all where Steam still keeps it itself.
+    /// one file. Where Steam still keeps it itself, only those programs are added, and only when such a game is installed.
     /// </summary>
     internal static class SteamDetails
     {
@@ -43,7 +43,7 @@ namespace LibraryManager
                 Others(work);
                 var steam = Folder();
                 // The others need a look at sign-in and when the widget opens. Steam takes its file away while one plays
-                if (steam != null && IsSplit(steam)) Watch(steam, work);
+                if (steam != null && (IsSplit(steam) || EaPrograms(steam).Count > 0)) Watch(steam, work);
             }
             return 0;
         }
@@ -74,6 +74,7 @@ namespace LibraryManager
                 watcher.Deleted += (s, e) => gone.Set();
                 watcher.Renamed += (s, e) => gone.Set();
                 watcher.Error += (s, e) => gone.Set();
+                if (!IsSplit(steam)) { watcher.Changed += (s, e) => gone.Set(); watcher.Created += (s, e) => gone.Set(); }
                 watcher.EnableRaisingEvents = true;
                 var last = new Queue<DateTime>();
                 var looked = DateTime.MinValue;
@@ -81,8 +82,22 @@ namespace LibraryManager
                 {
                     // Once every half hour also for games that are new to Steam
                     gone.WaitOne(TimeSpan.FromMinutes(5));
-                    if (!IsSplit(steam)) return;   // Steam went back to the one file
                     if (looked != DateTime.MinValue) Others(work);
+                    if (!IsSplit(steam))
+                    {
+                        // Steam has the one file itself, and writes it again with what it knows
+                        if (EaPrograms(steam).Count == 0) return;
+                        looked = DateTime.UtcNow;
+                        var added = Ensure(steam);
+                        if (added == "wait") { Thread.Sleep(4000); gone.Set(); continue; }
+                        if (added == "current") continue;
+                        Log.Write(added);
+                        GC.Collect();
+                        last.Enqueue(looked);
+                        while (looked - last.Peek() > TimeSpan.FromMinutes(30)) last.Dequeue();
+                        if (last.Count > 6) { Log.Write("paused"); last.Clear(); Thread.Sleep(TimeSpan.FromMinutes(30)); }
+                        continue;
+                    }
                     if (!IsMissing(steam) && DateTime.UtcNow - looked < TimeSpan.FromMinutes(30) && Installed(steam) == _madeFor) continue;
                     looked = DateTime.UtcNow;
                     var result = Ensure(steam);
@@ -122,7 +137,7 @@ namespace LibraryManager
             {
                 if (steam == null) return "no Steam";
                 var parts = Parts(steam);
-                if (parts.Length == 0) return "current";
+                if (parts.Length == 0) return EnsureInSteams(steam);
                 var newest = parts.Max(p => p.LastWriteTimeUtc);
                 var target = Target(steam);
                 var missing = IsMissing(steam);
@@ -149,7 +164,7 @@ namespace LibraryManager
                 File.Move(temp, target);
                 return "made, " + apps + " apps, " + named + " EA games named" + (failed > 0 ? ", " + failed + " files could not be read" : "");
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException)
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException || ex is InvalidDataException || ex is ArgumentException || ex is IndexOutOfRangeException || ex is OverflowException)
             {
                 return "error: " + ex.Message;
             }
@@ -231,10 +246,10 @@ namespace LibraryManager
                 Rename(body, own, ids, names);
 
                 string folder;
-                if (games.TryGetValue(BitConverter.ToUInt32(b, record), out folder) && Bytes.GetString(body).Contains(EaLink))
+                if (games.TryGetValue(BitConverter.ToUInt32(b, record), out folder) && NeedsProgram(body))
                 {
                     var program = SteamInstalls.EaProgram(folder);
-                    if (program != null) { body = Name(body, names, program); named++; }
+                    if (program != null) { body = AddProgram(body, names, program); named++; }
                 }
 
                 w.Write(b, record, 4);                  // app
@@ -278,41 +293,148 @@ namespace LibraryManager
         // "steam2ea://launchgame/..." now, "link2ea://launchgame/..." in older ones
         private const string EaLink = "2ea://launchgame/";
 
-        /// <summary>The same data with the program where EA's link was. Only texts that begin with the link change.</summary>
-        private static byte[] Name(byte[] b, Names names, string program)
+        // A Steam beta branch nobody has. Steam passes over a start option that is only for another branch
+        private const string Branch = "xbox-library-manager";
+
+        private static bool NeedsProgram(byte[] body)
         {
-            var executable = names.Id("executable");
-            using (var made = new MemoryStream(b.Length + 256))
+            var text = Bytes.GetString(body);
+            return text.Contains(EaLink) && !text.Contains(Branch);
+        }
+
+        /// <summary>
+        /// The same data with one more start option that names the program, for a branch of its own: the Xbox app finds the
+        /// program through it, and Steam goes on starting the game through EA's link.
+        /// </summary>
+        private static byte[] AddProgram(byte[] b, Names names, string program)
+        {
+            int launch = names.Id("launch"), p = 0, depth = 0;
+            while (true)
             {
-                int p = 0, copied = 0, depth = 0;
-                while (true)
+                var type = b[p++];
+                if (type == 8 || type == 11) { if (--depth < 0) return b; continue; }
+                var key = BitConverter.ToInt32(b, p);
+                p += 4;
+                if (type == 0)
                 {
-                    var type = b[p++];
-                    if (type == 8 || type == 11) { if (--depth < 0) break; continue; }
-                    var key = BitConverter.ToInt32(b, p);
-                    p += 4;
-                    if (type == 0) depth++;
-                    else if (type == 1)
+                    depth++;
+                    if (key != launch || depth != 3) continue;
+                    using (var made = new MemoryStream(b.Length + 256))
+                    using (var w = new BinaryWriter(made))
                     {
-                        var from = p;
-                        while (b[p++] != 0) { }
-                        if (key != executable || !Bytes.GetString(b, from, p - from - 1).Contains(EaLink)) continue;
-                        made.Write(b, copied, from - copied);
-                        var text = Encoding.UTF8.GetBytes(program);
-                        made.Write(text, 0, text.Length);
-                        copied = p - 1;   // the end of the text stays
+                        w.Write(b, 0, p);
+                        w.Write((byte)0); w.Write(names.Id("99"));
+                        w.Write((byte)1); w.Write(names.Id("executable")); w.Write(Encoding.UTF8.GetBytes(program)); w.Write((byte)0);
+                        w.Write((byte)0); w.Write(names.Id("config"));
+                        w.Write((byte)1); w.Write(names.Id("betakey")); w.Write(Encoding.UTF8.GetBytes(Branch)); w.Write((byte)0);
+                        w.Write((byte)8); w.Write((byte)8);
+                        w.Write(b, p, b.Length - p);
+                        w.Flush();
+                        return made.ToArray();
                     }
-                    else p += type == 7 || type == 10 ? 8 : 4;
                 }
-                made.Write(b, copied, b.Length - copied);
-                return made.ToArray();
+                if (type == 1) while (b[p++] != 0) { }
+                else p += type == 7 || type == 10 ? 8 : 4;
             }
+        }
+
+        /// <summary>
+        /// Where Steam keeps the one file itself: adds the program of EA's games to it and leaves every other byte of their
+        /// and the other games' data as Steam wrote it. Without such a game installed the file is not even read.
+        /// </summary>
+        private static string EnsureInSteams(string steam)
+        {
+            var programs = EaPrograms(steam);
+            var target = new FileInfo(Target(steam));
+            if (programs.Count == 0 || !target.Exists) return "current";
+            // Steam may still be writing it
+            var written = target.LastWriteTimeUtc;
+            if (DateTime.UtcNow - written < TimeSpan.FromSeconds(3) && DateTime.UtcNow >= written) return "wait";
+
+            var b = File.ReadAllBytes(target.FullName);
+            if (b.Length < 20 || BitConverter.ToUInt32(b, 0) != OldMagic) return "current";
+            var table = checked((int)BitConverter.ToInt64(b, 8));
+            var names = new Names(Bytes.GetString(b, table + 4, b.Length - table - 4).Split('\0').Take(BitConverter.ToInt32(b, table)));
+            var named = 0;
+            byte[] result;
+            using (var sha = SHA1.Create())
+            using (var made = new MemoryStream(b.Length + 4096))
+            using (var w = new BinaryWriter(made))
+            {
+                int p = 16, copied = 0;
+                for (uint app; (app = BitConverter.ToUInt32(b, p)) != 0;)
+                {
+                    int size = BitConverter.ToInt32(b, p + 4), next = checked(p + 8 + size);
+                    string program;
+                    if (size < 60 || next > table) throw new InvalidDataException();
+                    if (programs.TryGetValue(app, out program))
+                    {
+                        var body = new byte[size - 60];
+                        Buffer.BlockCopy(b, p + 68, body, 0, body.Length);
+                        if (NeedsProgram(body))
+                        {
+                            var more = AddProgram(body, names, program);
+                            w.Write(b, copied, p + 4 - copied);
+                            w.Write(60 + more.Length);
+                            w.Write(b, p + 8, 40);          // state, dates, token, and the checksum Steam compares with its server
+                            w.Write(sha.ComputeHash(more));
+                            w.Write(more);
+                            copied = next;
+                            named++;
+                        }
+                    }
+                    p = next;
+                }
+                if (named == 0) return "current";
+                w.Write(b, copied, table - copied);
+                var at = made.Position;
+                w.Write(names.List.Count);
+                foreach (var name in names.List) { w.Write(Bytes.GetBytes(name)); w.Write((byte)0); }
+                made.Position = 8;
+                w.Write(at);
+                w.Flush();
+                result = made.ToArray();
+                Check(result, sha);
+            }
+
+            target.Refresh();
+            if (target.LastWriteTimeUtc != written || target.Length != b.Length) return "wait";
+            var temp = target.FullName + ".xlm";
+            File.WriteAllBytes(temp, result);
+            File.SetLastWriteTimeUtc(temp, written);
+            File.Replace(temp, target.FullName, null);
+            return "added to Steam's file, " + named + " EA games named";
+        }
+
+        /// <summary>Goes through the whole file once more. Throws when anything is not as Steam would have written it.</summary>
+        private static void Check(byte[] b, SHA1 sha)
+        {
+            var table = checked((int)BitConverter.ToInt64(b, 8));
+            var p = 16;
+            while (BitConverter.ToUInt32(b, p) != 0)
+            {
+                var size = BitConverter.ToInt32(b, p + 4);
+                if (size < 60 || p + 8 + size > table) throw new InvalidDataException();
+                var sum = sha.ComputeHash(b, p + 68, size - 60);
+                for (var k = 0; k < 20; k++) if (sum[k] != b[p + 48 + k]) throw new InvalidDataException();
+                p += 8 + size;
+            }
+            if (p + 4 != table) throw new InvalidDataException();
+        }
+
+        private static Dictionary<uint, string> EaPrograms(string steam)
+        {
+            return SteamInstalls.Read(steam).Select(g => new { g.Key, Program = SteamInstalls.EaProgram(g.Value) }).Where(g => g.Program != null).ToDictionary(g => g.Key, g => g.Program);
         }
 
         private sealed class Names
         {
             public readonly List<string> List = new List<string>();
             private readonly Dictionary<string, int> _ids = new Dictionary<string, int>(StringComparer.Ordinal);
+
+            public Names() { }
+
+            public Names(IEnumerable<string> all) { foreach (var name in all) { if (!_ids.ContainsKey(name)) _ids[name] = List.Count; List.Add(name); } }
 
             public int Id(string name)
             {

@@ -28,7 +28,7 @@ namespace SteamGridDB.Xbox
         /// Finds the best cover for each eligible game, shows the changes for review, then applies them after saving the
         /// current covers so the run can be undone.
         /// </summary>
-        private async Task FixLibraryAsync(bool review = true)
+        private async Task FixLibraryAsync(bool review = true, bool onlyMissing = false)
         {
             IsBusy = true;
 
@@ -38,7 +38,7 @@ namespace SteamGridDB.Xbox
 
                 // Eligible games: not modified yet, writable, and something to match on
                 List<GameEntry> eligibleGames = GameEntries
-                    .Where(g => !g.HasBackup && !g.IsCustomised && g.ImageFolder != null && g.Platform != GamePlatform.App && (g.HasSteamGridDBMatch || (useStores && g.Name != unknownName)))
+                    .Where(g => (!onlyMissing || LacksCover(g)) && !g.HasBackup && !g.IsCustomised && g.ImageFolder != null && g.Platform != GamePlatform.App && (g.HasSteamGridDBMatch || (useStores && g.Name != unknownName)))
                     .ToList();
 
                 if (eligibleGames.Count == 0)
@@ -429,7 +429,7 @@ namespace SteamGridDB.Xbox
         private void Page_KeyDown(object sender, KeyRoutedEventArgs e)
         {
             // Ignore presses while a dialog is open: a second ContentDialog cannot be shown
-            if (e.Handled || IsBusy || Windows.UI.Xaml.Media.VisualTreeHelper.GetOpenPopups(Window.Current).Count > 0)
+            if (e.Handled || IsBusy || fixing || Windows.UI.Xaml.Media.VisualTreeHelper.GetOpenPopups(Window.Current).Count > 0)
             {
                 return;
             }

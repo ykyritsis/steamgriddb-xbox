@@ -652,7 +652,7 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private async Task ReloadIfManifestsChangedAsync()
         {
-            if (IsBusy || GridSelectionPanel.Visibility == Visibility.Visible || GameSearchPanel.Visibility == Visibility.Visible)
+            if (IsBusy || fixing || GridSelectionPanel.Visibility == Visibility.Visible || GameSearchPanel.Visibility == Visibility.Visible)
             {
                 manifestReloadPending = true;
 

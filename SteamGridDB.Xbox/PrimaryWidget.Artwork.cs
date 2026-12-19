@@ -42,7 +42,7 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private async void ForceRestartButton_Click(object sender, RoutedEventArgs e)
         {
-            if (IsBusy)
+            if (IsBusy || fixing)
             {
                 StatusText.Text = "Please wait for the current operation to finish";
 
@@ -63,11 +63,14 @@ namespace SteamGridDB.Xbox
                     "The Xbox app closes and reopens so it shows the current covers. Anything open in it will close.",
                     "Refresh");
 
-            if (!await ConfirmAsync(confirm))
+            if (await ConfirmAsync(confirm))
             {
-                return;
+                await RefreshXboxAppAsync();
             }
+        }
 
+        private async Task RefreshXboxAppAsync()
+        {
             IsBusy = true;
 
             try
@@ -120,7 +123,7 @@ namespace SteamGridDB.Xbox
             ShowCard();
         }
 
-        /// <summary>Checks the whole library and fixes what the player ticks, in one dialog.</summary>
+        /// <summary>Checks the whole library and fixes what is wrong.</summary>
         private async void FixLibraryButton_Click(object sender, RoutedEventArgs e) => await StartFixAsync();
 
         private async void RestoreChangesButton_Click(object sender, RoutedEventArgs e)

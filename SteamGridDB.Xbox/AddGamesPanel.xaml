@@ -82,7 +82,7 @@
                     <TextBlock
                         FontSize="13"
                         Foreground="{StaticResource Soft}"
-                        Text="Select game folder"
+                        Text="For games without a launcher: choose the folder they are in. Steam, Ubisoft, EA and Battle.net games show by themselves."
                         TextWrapping="Wrap" />
                     <Grid ColumnSpacing="8">
                         <Grid.ColumnDefinitions>
@@ -311,12 +311,14 @@
                     x:Name="ListedPanel"
                     Padding="0,12,0,8"
                     Visibility="Collapsed">
+                    <Button
+                        x:Name="ListedButton"
+                        HorizontalAlignment="Stretch"
+                        Click="ListedButton_Click"
+                        Style="{StaticResource SecondaryButton}" />
+                    <StackPanel x:Name="ListedGames" Visibility="Collapsed">
                     <TextBlock
-                        x:Name="ListedText"
-                        FontSize="13"
-                        Foreground="{StaticResource Muted}" />
-                    <TextBlock
-                        Margin="0,2,0,8"
+                        Margin="0,8,0,8"
                         FontSize="12"
                         Foreground="{StaticResource Muted}"
                         Text="Nothing to do here. If the Xbox app doesn't show one, tick it to add it anyway."
@@ -330,6 +332,7 @@
                             </Style>
                         </ItemsControl.ItemContainerStyle>
                     </ItemsControl>
+                    </StackPanel>
                 </StackPanel>
                 </StackPanel>
             </ListView.Footer>

@@ -61,13 +61,12 @@ namespace SteamGridDB.Xbox
         private enum LibraryTab
         {
             Games,
-            Apps,
             AddGames
         }
 
-        private LibraryTab selectedTab = AppSettings.ShowAppsTab ? LibraryTab.Apps : LibraryTab.Games;
+        private LibraryTab selectedTab = LibraryTab.Games;
 
-        private bool ShowingApps => selectedTab == LibraryTab.Apps;
+        private bool ShowingApps => listFilter == "apps";
 
         private XboxGameBarWidget gameBarWidget;
 
@@ -335,11 +334,6 @@ namespace SteamGridDB.Xbox
             SelectTab(LibraryTab.Games);
         }
 
-        private void AppsTab_Click(object sender, RoutedEventArgs e)
-        {
-            SelectTab(LibraryTab.Apps);
-        }
-
         private async void AddGamesTab_Click(object sender, RoutedEventArgs e)
         {
             SelectTab(LibraryTab.AddGames);
@@ -371,17 +365,12 @@ namespace SteamGridDB.Xbox
 
         private void AddGames_CountChanged(int count)
         {
-            AddGamesTabText.Text = count > 0 ? $"Add games ({count})" : "Add games";
+            AddGamesTabText.Text = count > 0 ? $"Add missing ({count})" : "Add missing";
         }
 
         private void SelectTab(LibraryTab tab)
         {
             selectedTab = tab;
-
-            if (tab != LibraryTab.AddGames)
-            {
-                AppSettings.ShowAppsTab = ShowingApps;
-            }
 
             bool adding = tab == LibraryTab.AddGames;
             AddGames.Visibility = adding ? Visibility.Visible : Visibility.Collapsed;
@@ -438,14 +427,11 @@ namespace SteamGridDB.Xbox
             }
 
             int appCount = GameEntries.Count(g => g.Platform == GamePlatform.App);
-            int gameCount = GameEntries.Count - appCount;
 
-            GamesTabText.Text = gameCount > 0 ? $"Games ({gameCount})" : "Games";
-            AppsTabText.Text = appCount > 0 ? $"Apps ({appCount})" : "Apps";
+            AppsFilter.Text = appCount > 0 ? $"Apps ({appCount})" : "Apps";
 
             ShowCard();
             StyleTab(GamesTabButton, selectedTab == LibraryTab.Games);
-            StyleTab(AppsTabButton, ShowingApps);
             StyleTab(AddGamesTabButton, selectedTab == LibraryTab.AddGames);
 
             // Only explain an empty tab once the library has actually loaded
@@ -453,10 +439,10 @@ namespace SteamGridDB.Xbox
 
             EmptyTabText.Text = filter.Length > 0
                 ? $"No games match \"{filter}\"."
-                : listFilter.Length > 0
-                ? "Nothing here matches this filter."
                 : ShowingApps
-                    ? "No custom apps yet. Add apps in the Xbox app's Apps tab with the + button, and they will show up here so you can change their icons."
+                ? "No custom apps yet. Add apps in the Xbox app's Apps tab with the + button, and they will show up here so you can change their icons."
+                : listFilter.Length > 0
+                    ? "Nothing here matches this filter."
                     : "No games found.";
             EmptyTabText.Visibility = listShown && DisplayedEntries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }

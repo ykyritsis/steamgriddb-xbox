@@ -9,8 +9,8 @@ namespace SteamGridDB.Xbox.Services
         public static readonly (string, string, string)[] Items =
         {
             ("\uE7FC", "Steam and Ubisoft games are back", "Launcher updates hid them from the Xbox app. The widget brings them back by itself."),
-            ("\uE90F", "One Fix for everything", "Fix my library finds what is wrong and repairs what you tick."),
-            ("\uE8C8", "Show each game once", "Copies you added before are found, and Fix removes them and keeps your covers."),
+            ("\uE90F", "One press fixes it", "Fix my library brings back missing games and covers and removes doubles."),
+            ("\uE8C8", "Show each game once", "Fix removes the copies you added before and keeps your covers."),
             ("\uE7B3", "EA games stay", "If they come and go in the Xbox app, Fix my library keeps them there.")
         };
     }

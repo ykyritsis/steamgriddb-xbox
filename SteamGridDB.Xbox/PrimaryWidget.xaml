@@ -39,7 +39,7 @@
                             Content="Fix my library"
                             HorizontalAlignment="Stretch"
                             Style="{StaticResource GreenButton}"
-                            ToolTipService.ToolTip="Check the library and fix what is wrong (Y)" />
+                            ToolTipService.ToolTip="Finds missing games and covers, removes doubles and refreshes the Xbox app (Y)" />
                         <Button
                             x:Name="AddGamesButton"
                             Click="AddGamesButton_Click"
@@ -64,39 +64,44 @@
                 </local:LinkCard.Actions>
             </local:LinkCard>
 
-            <!--  Games / Apps / Add games  -->
+            <!--  The two halves: fix what is there, add what is missing  -->
             <Grid Grid.Row="1" Padding="10,6,6,0">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal" Spacing="2">
+                <Grid ColumnSpacing="4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
                     <Button
                         x:Name="GamesTabButton"
-                        AutomationProperties.Name="Games"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="Fix games and covers"
                         Click="GamesTab_Click"
                         Style="{StaticResource PillTab}">
-                        <TextBlock x:Name="GamesTabText" Text="Games" />
-                    </Button>
-                    <Button
-                        x:Name="AppsTabButton"
-                        AutomationProperties.Name="Apps"
-                        Click="AppsTab_Click"
-                        Style="{StaticResource PillTab}">
-                        <TextBlock x:Name="AppsTabText" Text="Apps" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="14" Glyph="&#xE90F;" />
+                            <TextBlock Text="Fix" />
+                        </StackPanel>
                     </Button>
                     <Button
                         x:Name="AddGamesTabButton"
-                        AutomationProperties.Name="Add games"
+                        Grid.Column="1"
+                        HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="Add missing games"
                         Click="AddGamesTab_Click"
                         Style="{StaticResource PillTab}">
-                        <TextBlock x:Name="AddGamesTabText" Text="Add games" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="14" Glyph="&#xE710;" />
+                            <TextBlock x:Name="AddGamesTabText" Text="Add missing" />
+                        </StackPanel>
                     </Button>
-                </StackPanel>
+                </Grid>
                 <StackPanel
                     Grid.Column="1"
                     VerticalAlignment="Center"
@@ -115,8 +120,9 @@
                         <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="15" Glyph="&#xE712;" />
                         <Button.Flyout>
                             <MenuFlyout>
+                                <MenuFlyoutItem Click="FindCovers_Click" Text="Find better covers..." />
                                 <MenuFlyoutItem Click="RestoreChangesButton_Click" Text="Re-apply my covers" />
-                                <MenuFlyoutItem Click="UndoFixLibrary_Click" Text="Undo last Fix my library" />
+                                <MenuFlyoutItem Click="UndoFixLibrary_Click" Text="Undo last cover change" />
                                 <MenuFlyoutItem Click="CheckCoversButton_Click" Text="Check covers" />
                                 <MenuFlyoutSeparator />
                                 <MenuFlyoutItem Click="RemoveGames_Click" Text="Remove games..." />
@@ -147,24 +153,16 @@
                     Grid.Row="2"
                     Grid.ColumnSpan="3"
                     Margin="0,8,0,0"
-                    Padding="12,6,6,6"
+                    Padding="12,8"
                     Background="{StaticResource Row}"
                     CornerRadius="8"
                     Visibility="Collapsed">
                     <TextBlock
                         x:Name="FixText"
-                        Margin="0,0,80,0"
                         VerticalAlignment="Center"
                         FontSize="13"
                         Foreground="{StaticResource Amber}"
-                        TextTrimming="CharacterEllipsis" />
-                    <Button
-                        Height="30"
-                        HorizontalAlignment="Right"
-                        AutomationProperties.Name="Fix my library"
-                        Click="FixNote_Click"
-                        Content="Fix"
-                        Style="{StaticResource GreenButton}" />
+                        TextWrapping="Wrap" />
                 </Grid>
                 <TextBox
                     x:Name="SearchGamesBox"
@@ -185,13 +183,14 @@
                     <FontIcon x:Name="FilterGlyph" FontFamily="Segoe MDL2 Assets" FontSize="15" Glyph="&#xE71C;" />
                     <Button.Flyout>
                         <MenuFlyout x:Name="FilterMenu">
-                            <ToggleMenuFlyoutItem Click="Filter_Click" IsChecked="True" Tag="" Text="Everything" />
+                            <ToggleMenuFlyoutItem Click="Filter_Click" IsChecked="True" Tag="" Text="All games" />
                             <MenuFlyoutSeparator />
                             <ToggleMenuFlyoutItem Click="Filter_Click" Tag="nocover" Text="No cover" />
                             <ToggleMenuFlyoutItem Click="Filter_Click" Tag="mine" Text="Covers I chose" />
                             <ToggleMenuFlyoutItem Click="Filter_Click" Tag="xbox" Text="Xbox app covers" />
                             <ToggleMenuFlyoutItem Click="Filter_Click" Tag="added" Text="Added by me" />
                             <ToggleMenuFlyoutItem Click="Filter_Click" Tag="opti" Text="Has OptiScaler" />
+                            <ToggleMenuFlyoutItem x:Name="AppsFilter" Click="Filter_Click" Tag="apps" Text="Apps" />
                             <MenuFlyoutSeparator />
                             <ToggleMenuFlyoutItem x:Name="SortName" Click="Sort_Click" Tag="0" Text="Sort by name" />
                             <ToggleMenuFlyoutItem x:Name="SortPlatform" Click="Sort_Click" Tag="1" Text="Sort by store" />
@@ -206,7 +205,7 @@
                     Margin="0,8,0,0"
                     Visibility="Collapsed">
                     <TextBlock x:Name="FilterNoteText" VerticalAlignment="Center" FontSize="13" Foreground="{StaticResource Accent}" />
-                    <Button HorizontalAlignment="Right" Height="28" Click="ClearFilter_Click" Content="Show everything" FontSize="13" Style="{StaticResource SecondaryButton}" />
+                    <Button HorizontalAlignment="Right" Height="28" Click="ClearFilter_Click" Content="Show all games" FontSize="13" Style="{StaticResource SecondaryButton}" />
                 </Grid>
             </Grid>
 

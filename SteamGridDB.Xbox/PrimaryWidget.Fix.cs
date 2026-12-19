@@ -15,21 +15,16 @@ using SteamGridDB.Xbox.Services.Xbox;
 namespace SteamGridDB.Xbox
 {
     /// <summary>
-    /// Fix my library: one check for everything that is wrong, one dialog, one button. Which games the Xbox app really
-    /// shows comes from its own catalog (XboxCatalog), not from its lists.
+    /// Fix my library: one press repairs everything that is wrong. Which games the Xbox app really shows comes from its
+    /// own catalog (XboxCatalog), not from its lists. It only asks before it removes a game that is not installed.
     /// </summary>
     public sealed partial class PrimaryWidget
     {
-        private sealed class FixItem
-        {
-            public string Text, Detail;
-            public bool Ticked;
-            public Func<Task<string>> Run;
-            public CheckBox Box;
-        }
+        // Whether the Xbox app shows Steam games at all
+        private bool xboxShowsSteam;
 
-        // Whether the Xbox app shows Steam games at all, and whether a restart was already tried to make it
-        private bool xboxShowsSteam, steamRestartTried;
+        // One Fix at a time: it goes through several steps that each wait for the library
+        private bool fixing;
 
         // EA's games that come and go, and the games from Ubisoft Connect the Xbox app has not read yet
         private bool eaIsLate, ubisoftRestartTried;
@@ -43,7 +38,6 @@ namespace SteamGridDB.Xbox
         {
             XboxCatalog catalog = await XboxCatalog.ReadAsync();
             xboxShowsSteam = catalog.ShowsAnySteam;
-            steamRestartTried &= !xboxShowsSteam;
             eaIsLate = await Launchers.IsEaLateAsync();
             List<string> ubisoft = catalog.IsKnown ? (await Task.Run(() => LauncherLibraries.Read())).SelectMany(g => g.StoreIds).Where(id => id.StartsWith("ubi:", StringComparison.Ordinal)).ToList() : new List<string>();
             ubisoftNotShown = ubisoft.Count(id => !catalog.Shows(id));
@@ -69,171 +63,44 @@ namespace SteamGridDB.Xbox
             .ToList();
 
         /// <summary>
-        /// Whether the Xbox app finds this game by itself when it starts again: it reads Steam only then. Once it has read
-        /// Steam and still leaves a game out, or when it cannot read it, only adding the game helps.
+        /// Whether the Xbox app finds this game by itself when it starts again: it reads Steam only then. One it read and
+        /// still left out has nothing it could start, and another restart does not change that.
         /// </summary>
-        private bool RestartShows(GameEntry game) => !steamUnreadable && !steamRestartTried && (!xboxShowsSteam || game.IsPendingInXboxApp);
+        private bool RestartShows(GameEntry game) => !steamUnreadable && (!xboxShowsSteam || game.IsPendingInXboxApp && !AppSettings.SteamGamesLeftOut.Contains(game.ExternalPlatformId));
 
         private int UbisoftReturning => ubisoftRestartTried ? 0 : ubisoftNotShown;
 
         private List<KeyValuePair<string, JsonObject>> LostStillInstalled() => lostAddedGames.Where(g => AddedGamesWatch.ProgramExists(g.Value)).ToList();
 
-        /// <summary>One line above the list when something needs fixing, with the one button that fixes it.</summary>
+        /// <summary>One line above the list when something needs fixing. The green button fixes it.</summary>
         private void ShowFixNote()
         {
             // A game the Xbox app read and leaves out is its own choice, not something to fix
             int notShown = NotShownSteamGames().Count(RestartShows) + UbisoftReturning + LostStillInstalled().Count;
-            int problems = notShown + doubles.Count + missingGames.Count + (eaIsLate ? 1 : 0);
+            var wrong = new List<string>();
 
-            FixNote.Visibility = problems > 0 ? Visibility.Visible : Visibility.Collapsed;
-            FixText.Text = notShown > 0
-                ? $"{notShown} game{(notShown == 1 ? " is" : "s are")} missing from the Xbox app"
-                : doubles.Count > 0
-                    ? $"{doubles.Count} game{(doubles.Count == 1 ? " is" : "s are")} in the Xbox app twice"
-                    : eaIsLate
-                    ? "EA games are not always in the Xbox app"
-                    : $"{missingGames.Count} game{(missingGames.Count == 1 ? " is" : "s are")} not installed any more";
-        }
-
-        private FixItem eaFix;
-
-        private List<FixItem> FindFixes()
-        {
-            var fixes = new List<FixItem>();
-
-            List<KeyValuePair<string, JsonObject>> back = LostStillInstalled();
-            List<GameEntry> notShown = NotShownSteamGames();
-            int steamReturning = notShown.Count(RestartShows), ubisoftReturning = UbisoftReturning;
-            int returning = steamReturning + ubisoftReturning;
-            List<string> steam = notShown.Where(g => !RestartShows(g)).Select(g => g.ExternalPlatformId).Distinct().ToList();
-            List<DoubleGame> twice = doubles.ToList();
-            List<RemovalRow> gone = missingGames.ToList();
-
-            if (back.Count > 0)
+            if (notShown > 0)
             {
-                fixes.Add(new FixItem
-                {
-                    Text = $"Put back {Count(back.Count, "game")} the Xbox app removed",
-                    Detail = "Still installed. They come back with their cover and play time.",
-                    Ticked = true,
-                    Run = async () =>
-                    {
-                        // Games whose files are gone stay out: the Xbox app would remove them again
-                        await AddedGamesWatch.ForgetAsync(lostAddedGames.Except(back).Select(g => g.Key));
-                        int restored = await CustomLibraryWriter.RestoreEntriesAsync(back);
-
-                        return restored > 0 ? $"put back {Count(restored, "game")}" : null;
-                    }
-                });
+                wrong.Add($"{notShown} missing");
             }
 
-            if (returning > 0)
+            if (doubles.Count > 0)
             {
-                fixes.Add(new FixItem
-                {
-                    Text = $"Show {Count(returning, ubisoftReturning == 0 ? "Steam game" : steamReturning == 0 ? "Ubisoft game" : "Steam and Ubisoft game")} in the Xbox app",
-                    Detail = "The Xbox app closes and opens again, and finds them by itself.",
-                    Ticked = true,
-                    Run = async () =>
-                    {
-                        steamRestartTried |= steamReturning > 0;
-                        ubisoftRestartTried |= ubisoftReturning > 0;
-                        bool withEa = eaIsLate && eaFix?.Box?.IsChecked == true;
+                wrong.Add($"{doubles.Count} in there twice");
+            }
 
-                        return await CustomLibraryWriter.RestartXboxAppAsync(withEa) != null && (steamReturning == 0 || await SteamShownAsync()) ? "the Xbox app shows your games" : null;
-                    }
-                });
+            if (missingGames.Count > 0)
+            {
+                wrong.Add($"{missingGames.Count} not installed");
             }
 
             if (eaIsLate)
             {
-                eaFix = new FixItem
-                {
-                    Text = "Always show EA games",
-                    Detail = "The Xbox app now connects to EA only when you open an EA game, so the others come and go. This connects it each time the Xbox app starts.",
-                    Ticked = true,
-                    Run = async () =>
-                    {
-                        // Done already when the games above came back with the same restart
-                        if (returning > 0 && fixes[fixes.IndexOf(eaFix) - 1].Box.IsChecked == true || await CustomLibraryWriter.RestartXboxAppAsync(true) != null)
-                        {
-                            await Task.Delay(1500);
-                            await Launchers.StartHelperAsync(true);
-
-                            return "the Xbox app connects to EA when it starts";
-                        }
-
-                        return null;
-                    }
-                };
-
-                fixes.Add(eaFix);
+                wrong.Add("EA games come and go");
             }
 
-            if (steam.Count > 0)
-            {
-                fixes.Add(new FixItem
-                {
-                    Text = $"Add {Count(steam.Count, "Steam game")} the Xbox app leaves out",
-                    Detail = "It found nothing to start in them. Added as games of your own, they start through Steam.",
-                    Ticked = false,
-                    Run = async () =>
-                    {
-                        int added = await AddGames.AddSteamGamesAsync(steam);
-
-                        return added > 0 ? $"added {Count(added, "Steam game")}" : null;
-                    }
-                });
-            }
-
-            if (twice.Count > 0)
-            {
-                fixes.Add(new FixItem
-                {
-                    Text = $"Show {Count(twice.Count, "game")} once",
-                    Detail = "They are in the Xbox app twice. The real one stays, with your cover. The copy you added goes.",
-                    Ticked = true,
-                    Run = async () =>
-                    {
-                        foreach (DoubleGame pair in twice)
-                        {
-                            await KeepCoverOfAddedAsync(pair);
-                        }
-
-                        int removed = await CustomLibraryWriter.RemoveEntriesAsync(twice.Select(d => d.Added.XboxPlatformId).ToList());
-
-                        return removed > 0 ? $"removed {Count(removed, "double")}" : null;
-                    }
-                });
-            }
-
-            if (gone.Count > 0)
-            {
-                fixes.Add(new FixItem
-                {
-                    Text = $"Remove {Count(gone.Count, "game")} that {(gone.Count == 1 ? "is" : "are")} not installed",
-                    Detail = string.Join(", ", gone.Take(3).Select(r => r.Title)) + (gone.Count > 3 ? $" and {gone.Count - 3} more" : string.Empty),
-                    Ticked = false,
-                    Run = async () =>
-                    {
-                        int removed = await CustomLibraryWriter.RemoveEntriesAsync(gone.Select(r => r.Id).ToList());
-
-                        return removed > 0 ? $"removed {Count(removed, "uninstalled game")}" : null;
-                    }
-                });
-            }
-
-            int noCover = GameEntries.Count(g => !g.HasImage && g.Platform != GamePlatform.App && !g.IsMissing);
-
-            fixes.Add(new FixItem
-            {
-                Text = noCover > 0 ? $"Find covers ({noCover} {(noCover == 1 ? "game has" : "games have")} none)" : "Find better covers",
-                Detail = "Only games whose cover you have not chosen yourself. You can undo this from the More menu.",
-                Ticked = noCover > 0 || fixes.Count == 0,
-                Run = null   // runs last, through the cover finder
-            });
-
-            return fixes;
+            FixNote.Visibility = wrong.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            FixText.Text = string.Join("  \u2022  ", wrong);
         }
 
         /// <summary>The Xbox app takes a few seconds to read Steam after it opened.</summary>
@@ -252,90 +119,238 @@ namespace SteamGridDB.Xbox
             return false;
         }
 
-        private static string Count(int count, string what) => $"{count} {what}{(count == 1 ? string.Empty : "s")}";
-
-        /// <summary>Everything that is wrong in one list, ticked where it is safe to, and fixed with one button.</summary>
-        private async Task FixEverythingAsync()
+        /// <summary>Reads the library again after a step, so the next one sees what the Xbox app shows now.</summary>
+        private async Task ReadAgainAsync()
         {
-            List<FixItem> fixes = FindFixes();
-            var list = new StackPanel { Spacing = 6 };
-
-            foreach (FixItem fix in fixes)
+            for (int i = 0; i < 150 && IsBusy; i++)
             {
-                var text = new StackPanel { Margin = new Thickness(4, 0, 0, 0) };
-                text.Children.Add(new TextBlock { Text = fix.Text, FontSize = 14, FontWeight = Windows.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-                text.Children.Add(new TextBlock { Text = fix.Detail, FontSize = 12, Foreground = Palette.Get("Muted"), TextWrapping = TextWrapping.Wrap });
-
-                fix.Box = new CheckBox { IsChecked = fix.Ticked, Content = text, HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(8, 0, 0, 0) };
-                Windows.UI.Xaml.Automation.AutomationProperties.SetName(fix.Box, fix.Text);
-                list.Children.Add(new Border { Background = Palette.Get("Row"), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 8, 10, 8), Child = fix.Box });
+                await Task.Delay(200);
             }
 
-            ContentDialog dialog = CreateDialog("Fix my library", new ScrollViewer { Content = list, MaxHeight = 420, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, "Fix");
-
-            if (!await ConfirmAsync(dialog))
-            {
-                return;
-            }
-
-            List<FixItem> chosen = fixes.Where(f => f.Box.IsChecked == true).ToList();
-            var done = new List<string>();
-
-            foreach (FixItem fix in chosen.Where(f => f.Run != null))
-            {
-                StatusText.Text = fix.Text + "...";
-
-                try
-                {
-                    if (await fix.Run() is string result)
-                    {
-                        done.Add(result);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    System.Diagnostics.Debug.WriteLine($"Fix '{fix.Text}' failed: {ex.Message}");
-                }
-            }
-
-            if (done.Count > 0)
-            {
-                loadedManifestSignature = null;
-                manifestReloadPending = true;
-            }
-
-            // Covers last, once the games they are for are in
-            if (chosen.Any(f => f.Run == null))
-            {
-                if (manifestReloadPending)
-                {
-                    await ReloadIfManifestsChangedAsync();
-                }
-
-                await FixLibraryAsync(false);
-            }
-
-            if (done.Count > 0)
-            {
-                string summary = string.Join(", ", done);
-                StatusText.Text = char.ToUpper(summary[0]) + summary.Substring(1);
-            }
-
-            ReloadIfPending();
+            await LoadGameEntriesAsync();
         }
 
-        private async void FixNote_Click(object sender, RoutedEventArgs e) => await StartFixAsync();
+        private static string Count(int count, string what) => $"{count} {what}{(count == 1 ? string.Empty : "s")}";
+
+        /// <summary>
+        /// Everything that is wrong, one after the other. Games come back first, because only then it shows which copies
+        /// are not needed any more. Covers are last, once the games they are for are in.
+        /// </summary>
+        private async Task FixEverythingAsync()
+        {
+            var done = new List<string>();
+            List<RemovalRow> gone = missingGames.ToList();
+
+            // The one thing that is asked: such a game may be on a drive that is not connected now
+            if (gone.Count > 0)
+            {
+                ContentDialog ask = CreateDialog(
+                    $"Remove {Count(gone.Count, "game")} too?",
+                    string.Join("\n", gone.Take(6).Select(r => r.Title)) + (gone.Count > 6 ? $"\nand {gone.Count - 6} more" : string.Empty) +
+                        "\n\nThe program they start is not on this device any more.",
+                    "Remove");
+                ask.CloseButtonText = "Keep";
+
+                if (!await ConfirmAsync(ask))
+                {
+                    gone.Clear();
+                }
+            }
+
+            List<KeyValuePair<string, JsonObject>> back = LostStillInstalled();
+
+            if (back.Count > 0)
+            {
+                await StepAsync($"Putting back {Count(back.Count, "game")}...", done, async () =>
+                {
+                    // Games whose files are gone stay out: the Xbox app would remove them again
+                    await AddedGamesWatch.ForgetAsync(lostAddedGames.Except(back).Select(g => g.Key));
+                    int restored = await CustomLibraryWriter.RestoreEntriesAsync(back);
+
+                    return restored > 0 ? $"{Count(restored, "game")} put back" : null;
+                });
+            }
+
+            List<string> steam = NotShownSteamGames().Where(RestartShows).Select(g => g.ExternalPlatformId).Distinct().ToList();
+            int missing = steam.Count + UbisoftReturning;
+            bool ea = eaIsLate, restarted = false;
+
+            if (missing > 0 || ea)
+            {
+                await StepAsync(missing > 0 ? $"The Xbox app is looking for {Count(missing, "missing game")}..." : "Connecting EA to the Xbox app...", done, async () =>
+                {
+                    ubisoftRestartTried |= UbisoftReturning > 0;
+                    restarted = await CustomLibraryWriter.RestartXboxAppAsync(ea) != null;
+
+                    if (restarted && steam.Count > 0)
+                    {
+                        await SteamShownAsync();
+                    }
+
+                    if (restarted && ea)
+                    {
+                        await Task.Delay(1500);
+                        await Launchers.StartHelperAsync(true);
+                    }
+
+                    return restarted && ea ? "EA games stay now" : null;
+                });
+            }
+
+            if (restarted || back.Count > 0)
+            {
+                await ReadAgainAsync();
+            }
+
+            if (restarted && missing > 0)
+            {
+                List<string> still = NotShownSteamGames().Select(g => g.ExternalPlatformId).ToList();
+                int found = Math.Max(0, missing - steam.Count(still.Contains) - ubisoftNotShown);
+
+                if (found > 0)
+                {
+                    done.Insert(0, $"{Count(found, "missing game")} found");
+                }
+
+                // Read by the Xbox app and left out: asking it again at every Fix would only close it for nothing
+                if (xboxShowsSteam && !steamUnreadable)
+                {
+                    AppSettings.SteamGamesLeftOut = AppSettings.SteamGamesLeftOut.Union(steam.Where(still.Contains)).ToList();
+                    ShowFixNote();
+                }
+            }
+
+            List<DoubleGame> twice = doubles.ToList();
+
+            if (twice.Count > 0)
+            {
+                await StepAsync($"Showing {Count(twice.Count, "game")} once...", done, async () =>
+                {
+                    foreach (DoubleGame pair in twice)
+                    {
+                        await KeepCoverOfAddedAsync(pair);
+                    }
+
+                    int removed = await CustomLibraryWriter.RemoveEntriesAsync(twice.Select(d => d.Added.XboxPlatformId).ToList());
+
+                    return removed > 0 ? $"{Count(removed, "double")} removed" : null;
+                });
+            }
+
+            if (gone.Count > 0)
+            {
+                await StepAsync($"Removing {Count(gone.Count, "game")}...", done, async () =>
+                {
+                    int removed = await CustomLibraryWriter.RemoveEntriesAsync(gone.Select(r => r.Id).ToList());
+
+                    return removed > 0 ? $"{removed} not installed removed" : null;
+                });
+            }
+
+            if (twice.Count + gone.Count > 0)
+            {
+                await ReadAgainAsync();
+            }
+
+            if (GameEntries.Any(LacksCover))
+            {
+                int before = GameEntries.Count(LacksCover);
+                await FixLibraryAsync(false, true);
+                int covers = before - GameEntries.Count(LacksCover);
+
+                if (covers > 0)
+                {
+                    done.Add($"{Count(covers, "cover")} found");
+                }
+            }
+
+            int steamListed = GameEntries.Count(g => g.Platform == GamePlatform.Steam && !g.IsPendingInXboxApp);
+
+            // The Xbox app shows none of it before it starts again. Not now if it would drop the Steam games then
+            if ((artworkChangedSinceXboxRestart || WaitingRemovals.Count + WaitingRemovals.CoverCount > 0) && !(steamUnreadable && steamListed > 0))
+            {
+                await RefreshXboxAppAsync();
+                await ReadAgainAsync();
+            }
+
+            if (steamUnreadable && NotShownSteamGames().Count > 0)
+            {
+                done.Add("the Xbox app cannot read Steam yet: start Steam once, then press Fix again");
+            }
+
+            string summary = done.Count > 0 ? string.Join(", ", done) : "Nothing to fix. The Xbox app has your games";
+            StatusText.Text = char.ToUpper(summary[0]) + summary.Substring(1);
+        }
+
+        private static bool LacksCover(GameEntry game) => !game.HasImage && game.Platform != GamePlatform.App && !game.IsMissing;
+
+        /// <summary>One step. If it fails the others still run, and the last line says so.</summary>
+        private async Task StepAsync(string text, List<string> done, Func<Task<string>> run)
+        {
+            StatusText.Text = text;
+            IsBusy = true;
+
+            try
+            {
+                if (await run() is string result)
+                {
+                    done.Add(result);
+                }
+            }
+            catch (Exception ex)
+            {
+                done.Add("one step failed: " + ex.Message);
+                System.Diagnostics.Debug.WriteLine($"Fix '{text}' failed: {ex.Message}");
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
 
         private async Task StartFixAsync()
         {
-            if (IsBusy)
+            if (IsBusy || fixing)
             {
                 StatusText.Text = "Please wait for the current operation to finish";
 
                 return;
             }
 
-            await FixEverythingAsync();
+            fixing = true;
+            FixLibraryButton.IsEnabled = false;
+
+            try
+            {
+                await FixEverythingAsync();
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"Could not finish: {ex.Message}";
+            }
+            finally
+            {
+                fixing = false;
+                FixLibraryButton.IsEnabled = true;
+                FixLibraryButton.Focus(FocusState.Programmatic);
+
+                // Read again at the end of each step already: only what changed since
+                string result = StatusText.Text;
+                await ReloadIfManifestsChangedAsync();
+                StatusText.Text = result;
+            }
+        }
+
+        private async void FindCovers_Click(object sender, RoutedEventArgs e)
+        {
+            if (IsBusy || fixing)
+            {
+                StatusText.Text = "Please wait for the current operation to finish";
+
+                return;
+            }
+
+            await FixLibraryAsync();
         }
     }
 }
