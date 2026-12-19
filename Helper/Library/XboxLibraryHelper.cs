@@ -10,7 +10,7 @@
 //      Xbox app if it was open;
 //   3. it writes result.txt there for the widget to read.
 //
-// It ends nothing but the Xbox app's own processes and writes nothing but those two manifest files.
+// It ends nothing but the Xbox app's own processes and writes nothing but those two manifest files, and takes removed games out of its saved tiles.
 
 using System;
 using System.Collections.Generic;
@@ -92,6 +92,7 @@ internal static class XboxLibraryHelper
             {
                 File.Delete(refresh);
                 StopProcesses(MustRestart);
+                LibraryManager.SavedTiles.DropRemoved(xboxLocalState);
 
                 // "Connect EA when the Xbox app starts" in Fix my library
                 string connectEa = Path.Combine(workFolder, "ea-at-start");
@@ -139,6 +140,8 @@ internal static class XboxLibraryHelper
                     Directory.CreateDirectory(Path.GetDirectoryName(item.Value));
                     File.Copy(item.Key, item.Value, true);
                 }
+
+                LibraryManager.SavedTiles.DropRemoved(xboxLocalState);
 
                 Thread.Sleep(400);
 
