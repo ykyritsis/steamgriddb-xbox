@@ -340,7 +340,7 @@
                 </Grid.ColumnDefinitions>
 
                 <!--  Back Button  -->
-                <Button
+                <Button AutomationProperties.Name="Back"
                     Grid.Column="0"
                     Width="32"
                     Height="32"
@@ -384,7 +384,7 @@
                             <TextBlock Text="Name" />
                         </StackPanel>
                     </Button>
-                    <Button
+                    <Button AutomationProperties.Name="Search another name"
                         Width="32"
                         Height="32"
                         Click="SearchOtherName_Click"
@@ -395,7 +395,7 @@
                             FontSize="14"
                             Glyph="&#xE721;" />
                     </Button>
-                    <Button
+                    <Button AutomationProperties.Name="Use an image link"
                         Width="32"
                         Height="32"
                         Click="UseImageLink_Click"
@@ -406,7 +406,7 @@
                             FontSize="14"
                             Glyph="&#xE71B;" />
                     </Button>
-                    <Button
+                    <Button AutomationProperties.Name="Choose an image file"
                         Width="32"
                         Height="32"
                         Click="UseImageFile_Click"
@@ -524,7 +524,7 @@
                 </Grid.ColumnDefinitions>
 
                 <!--  Back Button  -->
-                <Button
+                <Button AutomationProperties.Name="Back"
                     Grid.Column="0"
                     Width="32"
                     Height="32"
@@ -661,7 +661,7 @@
                             LostFocus="GameSearchBox_LostFocus" />
 
                         <!--  Search Button  -->
-                        <Button 
+                        <Button AutomationProperties.Name="Search" 
                             x:Name="SearchGamesButton"
                             Grid.Column="1"
                             Width="40"

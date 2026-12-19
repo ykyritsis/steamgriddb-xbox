@@ -151,6 +151,7 @@
     <Compile Include="Services\ProblemReport.cs" />
     <Compile Include="Services\HelperLink.cs" />
     <Compile Include="Services\CompanionLink.cs" />
+    <Compile Include="Services\Contrast.cs" />
     <Compile Include="Services\Palette.cs" />
     <Compile Include="Models\GameEntry.cs" />
     <Compile Include="Models\GamePlatform.cs" />
@@ -201,6 +202,9 @@
       <DependentUpon>PrimaryWidget.xaml</DependentUpon>
     </Compile>
     <Compile Include="PrimaryWidget.Fix.cs">
+      <DependentUpon>PrimaryWidget.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="PrimaryWidget.Undo.cs">
       <DependentUpon>PrimaryWidget.xaml</DependentUpon>
     </Compile>
     <Compile Include="PrimaryWidget.Doubles.cs">

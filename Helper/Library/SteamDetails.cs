@@ -34,6 +34,7 @@ namespace LibraryManager
 
             var work = Work.Folder(args, "Steam");
             if (work == null) return 2;
+            if (LibraryManager.Undo.IsOff) return 0;
             Directory.CreateDirectory(work);
             using (var only = Work.Only("Steam", work))
             {
@@ -78,6 +79,7 @@ namespace LibraryManager
                 {
                     // Once every half hour also for games that are new to Steam
                     gone.WaitOne(TimeSpan.FromMinutes(5));
+                    if (LibraryManager.Undo.IsOff) return;
                     if (looked != DateTime.MinValue) EaAddOn.Report(work);
                     if (!IsSplit(steam))
                     {
@@ -132,6 +134,7 @@ namespace LibraryManager
             try
             {
                 if (steam == null) return "no Steam";
+                if (LibraryManager.Undo.IsOff) return "current";
                 var parts = Parts(steam);
                 if (parts.Length == 0) return EnsureInSteams(steam);
                 var newest = parts.Max(p => p.LastWriteTimeUtc);
@@ -164,6 +167,33 @@ namespace LibraryManager
             {
                 return "error: " + ex.Message;
             }
+        }
+
+        /// <summary>
+        /// Takes the file away again. Newer Steam versions do that themselves at every start and do not use it. Where Steam
+        /// keeps its details in it, it is only removed when something was added here, and only while Steam is closed: Steam
+        /// then makes a fresh one at its next start. False when there was nothing to take back.
+        /// </summary>
+        public static bool Undo(string steam, List<string> notes)
+        {
+            if (steam == null || IsMissing(steam)) return false;
+            var target = Target(steam);
+            var parts = Parts(steam);
+            if (parts.Length > 0)
+            {
+                if (File.GetLastWriteTimeUtc(target) > parts.Max(p => p.LastWriteTimeUtc).AddSeconds(2)) return false;   // Steam's own
+            }
+            else
+            {
+                if (!Bytes.GetString(File.ReadAllBytes(target)).Contains(Branch)) return false;
+                if (System.Diagnostics.Process.GetProcessesByName("steam").Length > 0)
+                {
+                    notes.Add("Steam is open, so its details file was left as it is. Close Steam and do this again");
+                    return false;
+                }
+            }
+            File.Delete(target);
+            return true;
         }
 
         private static byte[] Build(FileInfo[] parts, Dictionary<uint, string> games, out int apps, out int failed, out int named)

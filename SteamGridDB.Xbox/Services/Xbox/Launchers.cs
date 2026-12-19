@@ -44,6 +44,25 @@ namespace SteamGridDB.Xbox.Services.Xbox
             }
         }
 
+        private static string OffFile => Path.Combine(ApplicationData.Current.LocalFolder.Path, "Steam", "off");
+
+        /// <summary>After "Undo everything" the helper leaves the launchers' files alone (see Helper\Library\Undo.cs).</summary>
+        public static bool RepairsOff => NativeFiles.FileExists(OffFile);
+
+        public static async Task TurnRepairsOnAsync()
+        {
+            try
+            {
+                await (await StorageFile.GetFileFromPathAsync(OffFile)).DeleteAsync();
+            }
+            catch (FileNotFoundException)
+            {
+                // On already
+            }
+
+            await StartHelperAsync(true);
+        }
+
         public static bool IsFoundByXboxApp(string storeId) => prefixes.Any(p => (storeId ?? string.Empty).StartsWith(p, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>The game of a launcher that a link starts, as the Xbox app names it. Null for anything else.</summary>

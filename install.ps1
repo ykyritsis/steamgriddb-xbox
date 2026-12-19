@@ -5,17 +5,23 @@
 .DESCRIPTION
     Run it from an unzipped release (double-click Install.cmd), or use the one-line install from the README.
 
+    It only installs packages signed with this project's certificate. If you built your own fork, use -OwnBuild.
+
     It picks the package for this PC's CPU, downloading the latest release when it is not next to the script,
     trusts the package's signing certificate (one administrator prompt, only the first time), installs any
     runtime packages that are missing, installs or updates the widget, removes the older separate widgets it
     replaces, and opens the file system permission page.
 #>
+param([switch]$OwnBuild)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $repo = 'ykyritsis/steamgriddb-xbox'
 $packageName = 'SteamGridDBforXbox.Community'   # the same since its first version, so an older one is always replaced
+
+# Every release is signed with this certificate. Anything else is not from this project, wherever it was downloaded
+$signer = 'BFF084C2DE8DB1D0954F498926B9A8F95F39B3A8'
 
 # Widgets that are tabs of this one now
 $replacedPackages = 'OptiHelper.Widget', 'OptiHelper.TaskManager'
@@ -53,11 +59,29 @@ function Get-PackageFolder($arch) {
     $zip = Join-Path $work $asset.name
 
     Invoke-WebRequest $asset.browser_download_url -OutFile $zip -UseBasicParsing -Headers @{ 'User-Agent' = 'SteamGridDB-Xbox-Installer' }
+    # GitHub keeps the checksum of what was published: a download that broke off or was changed on the way differs
+    if ("sha256:$((Get-FileHash $zip -Algorithm SHA256).Hash)" -ne $asset.digest) {
+        throw 'The download is not the file that was published, so nothing was installed. Please try again.'
+    }
+
     Expand-Archive -Path $zip -DestinationPath $work -Force
 
-    Write-Host "  $($release.tag_name) downloaded"
+    Write-Host "  $($release.tag_name) downloaded and checked"
 
     return $work
+}
+
+function Assert-Signer($msixPath, $certificatePath) {
+    if ($OwnBuild) { return }
+
+    $certificate = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2 $certificatePath
+    $signature = Get-AuthenticodeSignature $msixPath
+
+    if ($certificate.Thumbprint -ne $signer -or $signature.SignerCertificate.Thumbprint -ne $signer) {
+        throw 'This package is not signed by this project, so nothing was installed. Get it from the releases page on GitHub. (Your own build? Use -OwnBuild.)'
+    }
+
+    Write-Host "  Signed by this project"
 }
 
 function Install-Certificate($certificatePath) {
@@ -72,7 +96,7 @@ function Install-Certificate($certificatePath) {
     Write-Host '  Windows will ask for administrator permission to trust the package certificate (one time only)' -ForegroundColor Yellow
 
     # A visible administrator window that runs one command (execution policy does not apply to -Command)
-    $command = "Import-Certificate -FilePath '$certificatePath' -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null"
+    $command = "Import-Certificate -FilePath '$($certificatePath.Replace("'", "''"))' -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null"
     $process = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile', '-Command', $command
 
     if ($process.ExitCode -ne 0 -or -not (Get-ChildItem Cert:\LocalMachine\TrustedPeople | Where-Object Thumbprint -eq $certificate.Thumbprint)) {
@@ -175,6 +199,7 @@ try {
     }
 
     Write-Step 'Checking the signing certificate'
+    Assert-Signer $msix.FullName $certificate.FullName
     Install-Certificate $certificate.FullName
 
     Write-Step 'Installing required Windows runtime packages'
@@ -198,8 +223,8 @@ try {
         Start-Process 'ms-settings:privacy-broadfilesystemaccess'
     }
 
-    Write-Host "`nDone! Open Game Bar (Win+G), find 'Xbox Library Manager' in the widget menu, and paste your SteamGridDB API key in its Settings (gear icon)." -ForegroundColor Green
-    Write-Host 'Get a free key at https://www.steamgriddb.com/profile/preferences/api'
+    Write-Host "`nDone! Open Game Bar (Win+G), find 'Xbox Library Manager' in the widget menu. It shows you the rest." -ForegroundColor Green
+    Write-Host 'To remove it again, with everything it changed: Uninstall.cmd, in the same zip.'
 }
 catch {
     Write-Host "`nInstallation failed: $($_.Exception.Message)" -ForegroundColor Red

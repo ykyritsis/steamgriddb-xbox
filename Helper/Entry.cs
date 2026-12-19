@@ -13,6 +13,7 @@ namespace LibraryManager
     ///   stream   the Streaming tab: Moonlight, the PC and its games, while the tab is on screen;
     ///   pads     the Controllers tab: which controllers are connected, while the tab is on screen;
     ///   steam    keeps the games of Steam and Ubisoft where the Xbox app reads them (see Library\SteamDetails.cs);
+    ///   undo     takes back what the widget changed, for uninstall.ps1 (see Library\Undo.cs);
     ///   play     what a streamed game's cover starts, from a copy outside the package (see Stream\Places.cs).
     /// </summary>
     internal static class Entry
@@ -22,6 +23,7 @@ namespace LibraryManager
         {
             // First: a game's name on the player's command line may hold any of the words below
             if (args.Length > 0 && args[0] == "play") return Stream.Player.Start(args);
+            if (args.Length > 0 && args[0] == "undo") return XboxLibraryHelper.StartUndo(args);
             // Windows puts its own arguments next to ours ("/InvokerPRAID: ..."), so look for the word anywhere.
             Func<string, bool> has = job => args.Any(a => a.Equals(job, StringComparison.OrdinalIgnoreCase));
             // These stay for as long as somebody looks. The others are done in a moment and must not be cut off

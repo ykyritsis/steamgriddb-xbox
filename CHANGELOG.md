@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.6.20
+
+**Easier to trust, and easier to undo.**
+
+**New**
+- **Undo everything,** in Settings: original covers come back, the files of Steam, Ubisoft Connect and EA go back to how they were, and OptiScaler is removed from your games. Games you added to the Xbox app stay. Repairs then stay off until you press Fix.
+- **Uninstall.cmd** in the download does the same, removes the widget and can remove its certificate.
+- **Fix says what it changes** before the first time, and asks.
+- **More contrast,** in Settings. It is on by itself when Windows uses a contrast theme.
+- **Proof of where a release was built,** and checksums. The installer checks its download and only accepts packages signed by this project. See [SECURITY.md](SECURITY.md).
+
+**Changed**
+- **OptiHelper and Task Manager are off in new installs.** Turn them on under Tabs in Settings. If you already have the widget, nothing changes.
+- **Better names for screen readers** on the buttons that only show an icon.
+
+**Fixed**
+- **"1 missing" after you removed a game yourself:** a game you take out of the Xbox app no longer counts as missing. When the Xbox app did drop games, Fix asks before it puts them back.
+
 ## 2.6.19
 
 **Games missing from the Xbox app? This version brings them back.** The Xbox app can show your Steam, Ubisoft, EA and Battle.net games by itself, but launcher updates broke that. The widget repairs what the Xbox app reads, so they show up as real games of their launcher instead of copies.

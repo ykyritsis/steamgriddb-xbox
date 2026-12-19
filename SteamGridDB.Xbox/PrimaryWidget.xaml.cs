@@ -174,6 +174,8 @@ namespace SteamGridDB.Xbox
             int apps = GameEntries.Count(g => g.Platform == GamePlatform.App);
             GamesCount.Text = games > 0 ? games.ToString() : string.Empty;
             AppsCount.Text = apps > 0 ? apps.ToString() : string.Empty;
+            Windows.UI.Xaml.Automation.AutomationProperties.SetName(GamesTab, $"Games, {games}");
+            Windows.UI.Xaml.Automation.AutomationProperties.SetName(AppsTab, $"Apps, {apps}");
             AppsTab.Visibility = apps > 0 || selectedTab == LibraryTab.Apps ? Visibility.Visible : Visibility.Collapsed;
 
             FixLibraryButton.Content = wrong.Count > 0 ? "Fix" : "Show in Xbox app";

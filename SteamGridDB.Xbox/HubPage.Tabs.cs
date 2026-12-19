@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
+using SteamGridDB.Xbox.Services;
+
 using Windows.Storage;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -52,13 +54,30 @@ namespace SteamGridDB.Xbox
                 }
             }
 
+            // The extras are there for who wants them. Somebody who had the widget before keeps what they had
+            if (firstRun && !CompanionLink.WasUsed)
+            {
+                foreach (HubTab extra in order.Where(t => t.Key == "opti" || t.Key == "tasks"))
+                {
+                    extra.IsVisible = false;
+                }
+            }
+
             if (!order.Any(t => t.IsVisible))
             {
                 order[0].IsVisible = true;
             }
 
             tabs = order.Concat(new[] { settingsTab }).ToArray();
-            LayoutTabs();
+
+            if (firstRun)
+            {
+                SaveTabs();
+            }
+            else
+            {
+                LayoutTabs();
+            }
         }
 
         private void SaveTabs()
@@ -116,7 +135,9 @@ namespace SteamGridDB.Xbox
         }
 
         /// <summary>The settings of the Library tab. They live on its page, which knows the games.</summary>
-        internal async void ShowLibrarySettings()
+        internal async void ShowLibrarySettings() => await LibraryPage().ShowSettingsAsync();
+
+        private PrimaryWidget LibraryPage()
         {
             HubTab library = tabs.First(t => t.Key == "library");
 
@@ -125,7 +146,28 @@ namespace SteamGridDB.Xbox
                 library.Frame.Navigate(library.Page, widget);
             }
 
-            await ((PrimaryWidget)library.Frame.Content).ShowSettingsAsync();
+            return (PrimaryWidget)library.Frame.Content;
+        }
+
+        internal async void UndoEverything()
+        {
+            TextBlock text = new TextBlock
+            {
+                Text = "\u2022  Every game gets its original cover back. The covers you chose are lost\n\n" +
+                    "\u2022  The files of Steam, Ubisoft Connect and EA go back to how they were, so games can go missing from the Xbox app again\n\n" +
+                    "\u2022  OptiScaler is removed from your games\n\n" +
+                    "The Xbox app restarts. Games you added to it stay.",
+                TextWrapping = TextWrapping.Wrap
+            };
+
+            if (await ShowDialogAsync("Undo everything?", new ScrollViewer { Content = text }, "Undo everything", "Cancel") != ContentDialogResult.Primary)
+            {
+                return;
+            }
+
+            PrimaryWidget library = LibraryPage();
+            Open(tabs.First(t => t.Key == "library"));
+            await library.UndoEverythingAsync();
         }
     }
 }

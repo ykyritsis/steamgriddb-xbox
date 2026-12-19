@@ -10,7 +10,8 @@
 //      Xbox app if it was open;
 //   3. it writes result.txt there for the widget to read.
 //
-// It ends nothing but the Xbox app's own processes and writes nothing but those two manifest files, and takes removed games out of its saved tiles.
+// It ends nothing but the Xbox app's own processes. It writes those two manifest files, takes removed games out of the app's
+// saved tiles, and with "undo" takes back what the widget changed (see Undo.cs).
 
 using System;
 using System.Collections.Generic;
@@ -42,6 +43,45 @@ internal static class XboxLibraryHelper
         return IsApp(name) || name.Equals("XboxPcAppFT", StringComparison.OrdinalIgnoreCase) || name.Equals("crashpad_handler", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// "undo --state folder": for uninstall.ps1, which runs a copy outside the package. With --xbox, --steam and --ubisoft it
+    /// works on other folders and leaves the Xbox app and EA's games alone, for tests.
+    /// </summary>
+    internal static int StartUndo(string[] args)
+    {
+        Func<string, string> value = name => { int at = Array.IndexOf(args, name); return at >= 0 && at + 1 < args.Length ? args[at + 1] : null; };
+        string state = value("--state"), xbox = value("--xbox");
+
+        if (state == null || !Directory.Exists(state))
+        {
+            return 2;
+        }
+
+        Console.WriteLine(xbox != null
+            ? LibraryManager.Undo.Run(state, xbox, value("--steam"), value("--ubisoft") ?? Path.Combine(xbox, "none"), false)
+            : UndoEverything(state, XboxLocalState));
+        return 0;
+    }
+
+    private static string UndoEverything(string state, string xboxLocalState)
+    {
+        bool wasOpen = IsRunning(IsApp);
+        StopProcesses(MustRestart);
+        string result = LibraryManager.Undo.Run(state, xboxLocalState, LibraryManager.SteamDetails.Folder(), null, true);
+
+        if (wasOpen && !IsRunning(IsApp))
+        {
+            Process.Start("explorer.exe", "shell:AppsFolder\\" + XboxAppUserModelId);
+        }
+
+        return result;
+    }
+
+    private static string XboxLocalState
+    {
+        get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", XboxPackageFamilyName, "LocalState"); }
+    }
+
     internal static int Start(string[] args)
     {
         string workFolder = null;
@@ -68,8 +108,16 @@ internal static class XboxLibraryHelper
                 return 0;
             }
 
-            string xboxLocalState = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", XboxPackageFamilyName, "LocalState");
+            string xboxLocalState = XboxLocalState;
+
+            // "Undo everything" in the settings
+            string undo = Path.Combine(workFolder, "undo");
+            if (File.Exists(undo))
+            {
+                File.Delete(undo);
+                WriteResult(workFolder, UndoEverything(Path.GetDirectoryName(workFolder), xboxLocalState));
+                return 0;
+            }
 
             var pending = new List<KeyValuePair<string, string>>();
             AddPending(pending, Path.Combine(workFolder, "games.manifest"),

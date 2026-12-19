@@ -513,6 +513,17 @@ namespace SteamGridDB.Xbox.Services.Xbox
         /// </summary>
         public static Task<bool> MakeEaPlacesAsync() => RunExclusiveAsync(async () => await AskHelperAsync(150, "ea-places") == "ok");
 
+        /// <summary>
+        /// Has the helper take back everything the widget changed (see Helper\Library\Undo.cs), with the Xbox app closed for a
+        /// moment. Returns what it did, or null when it could not.
+        /// </summary>
+        public static Task<string> UndoEverythingAsync() => RunExclusiveAsync(async () =>
+        {
+            string text = await AskHelperAsync(180, "undo");
+
+            return text != null && text.StartsWith("ok", StringComparison.Ordinal) ? text : null;
+        });
+
         /// <summary>What the helper answers to these requests, or null when it does not.</summary>
         private static async Task<string> AskHelperAsync(int seconds, params string[] requests)
         {

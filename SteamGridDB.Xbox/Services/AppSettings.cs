@@ -90,6 +90,13 @@ namespace SteamGridDB.Xbox.Services
             set => ApplicationData.Current.LocalSettings.Values["LookAfterCovers"] = value;
         }
 
+        /// <summary>Whether the player has read what Fix changes.</summary>
+        public static bool FixExplained
+        {
+            get => ApplicationData.Current.LocalSettings.Values["FixExplained"] is bool value && value;
+            set => ApplicationData.Current.LocalSettings.Values["FixExplained"] = value;
+        }
+
         /// <summary>
         /// Whether Xbox Store, PlayStation Store and IGN artwork is offered alongside SteamGridDB. On by default.
         /// </summary>

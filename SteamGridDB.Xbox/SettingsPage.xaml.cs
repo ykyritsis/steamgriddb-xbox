@@ -18,6 +18,8 @@ namespace SteamGridDB.Xbox
         {
             InitializeComponent();
             VersionText.Text = UpdateService.CurrentVersion.ToString(3);
+            ContrastSwitch.IsOn = Contrast.IsWanted;
+            ContrastSwitch.Toggled += (s, e) => Contrast.IsWanted = ContrastSwitch.IsOn;
         }
 
         public (string Button, string Text)[] Hints { get; } = { ("A", "Select") };
@@ -137,6 +139,8 @@ namespace SteamGridDB.Xbox
 
         private void Credits_Click(Windows.UI.Xaml.Documents.Hyperlink sender, Windows.UI.Xaml.Documents.HyperlinkClickEventArgs args) =>
             _ = HubPage.Current?.OpenLinkAsync(new System.Uri("https://github.com/ykyritsis/steamgriddb-xbox/blob/master/SteamGridDB.Xbox/Assets/Pads/CREDITS.md"));
+
+        private void Undo_Click(object sender, RoutedEventArgs e) => HubPage.Current?.UndoEverything();
 
         private void Report_Click(object sender, RoutedEventArgs e) => HubPage.Current?.ReportProblem();
     }

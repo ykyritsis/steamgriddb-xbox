@@ -126,6 +126,17 @@ namespace SteamGridDB.Xbox.Services.Artwork
             }
         }
 
+        /// <summary>Forgets every chosen cover.</summary>
+        public static async Task ClearAsync()
+        {
+            await EnsureLoadedAsync();
+
+            foreach (string key in entries.Keys.ToList())
+            {
+                await RemoveAsync(key);
+            }
+        }
+
         private static async Task SaveIndexAsync()
         {
             JsonObject root = new JsonObject();

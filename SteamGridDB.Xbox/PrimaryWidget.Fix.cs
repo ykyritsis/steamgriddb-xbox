@@ -142,6 +142,11 @@ namespace SteamGridDB.Xbox
                 wrong.Add($"{bare} without a cover");
             }
 
+            if (Launchers.RepairsOff)
+            {
+                wrong.Add("repairs are off");
+            }
+
             if (eaIsLate)
             {
                 wrong.Add("EA games come and go");
@@ -220,6 +225,24 @@ namespace SteamGridDB.Xbox
             }
 
             List<KeyValuePair<string, JsonObject>> back = LostStillInstalled();
+
+            // Asked, because the Xbox app does not say whether it or the player took them out
+            if (back.Count > 0)
+            {
+                ContentDialog ask = CreateDialog(
+                    $"Put back {Count(back.Count, "game")}?",
+                    string.Join("\n", back.Take(6).Select(g => g.Value.GetNamedString("title", "Unknown"))) + (back.Count > 6 ? $"\nand {back.Count - 6} more" : string.Empty) +
+                        "\n\nYou added these, and they are not in the Xbox app any more.",
+                    "Put back");
+                ask.CloseButtonText = "Leave out";
+
+                if (!await ConfirmAsync(ask))
+                {
+                    await AddedGamesWatch.ForgetAsync(back.Select(g => g.Key));
+                    lostAddedGames = lostAddedGames.Except(back).ToList();
+                    back.Clear();
+                }
+            }
 
             if (back.Count > 0)
             {
@@ -397,6 +420,11 @@ namespace SteamGridDB.Xbox
             {
                 StatusText.Text = "Please wait for the current operation to finish";
 
+                return;
+            }
+
+            if (!await ExplainFixAsync())
+            {
                 return;
             }
 

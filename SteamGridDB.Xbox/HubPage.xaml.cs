@@ -45,6 +45,7 @@ namespace SteamGridDB.Xbox
         private HubTab[] tabs;
         private readonly HubTab streamTab, optiTab, settingsTab;
         private HubTab current;
+        private readonly bool firstRun;
         private XboxGameBarWidget widget;
 
         public HubPage()
@@ -59,6 +60,10 @@ namespace SteamGridDB.Xbox
                 new HubTab { Key = "tasks", Name = "Task Manager", Label = TasksLabel, Button = TasksTab, Glyph = TasksGlyph, Frame = TasksFrame, Page = typeof(TasksPage) },
                 (settingsTab = new HubTab { Key = "settings", Name = "Settings", Button = SettingsTab, Glyph = SettingsGlyph, Frame = SettingsFrame, Page = typeof(SettingsPage) })
             };
+
+            // Asked before anything below saves a setting
+            firstRun = ApplicationData.Current.LocalSettings.Values.Count == 0;
+            Contrast.Apply();
             LoadTabs();
             KeyDown += HubPage_KeyDown;
             PreviewKeyDown += (s, e) => NoteControllerUse(e.Key);
@@ -67,9 +72,6 @@ namespace SteamGridDB.Xbox
         protected override async void OnNavigatedTo(NavigationEventArgs e)
         {
             widget = e.Parameter as XboxGameBarWidget;
-
-            // Asked before anything below saves a setting
-            bool firstRun = ApplicationData.Current.LocalSettings.Values.Count == 0;
 
             if (widget != null)
             {

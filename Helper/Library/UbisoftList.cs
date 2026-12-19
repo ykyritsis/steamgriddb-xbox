@@ -29,6 +29,7 @@ namespace LibraryManager
         {
             try
             {
+                if (folder == null && LibraryManager.Undo.IsOff) return "current";
                 folder = folder ?? Cache;
                 if (!File.Exists(Path.Combine(folder, "configurations.vdat"))) return "current";
                 var target = Path.Combine(folder, "configurations");
@@ -55,6 +56,21 @@ namespace LibraryManager
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException || ex is ArgumentException)
             {
                 return "error: Ubisoft: " + ex.Message;
+            }
+        }
+
+        /// <summary>Takes the games added here out again. What Ubisoft wrote itself stays. False when there was nothing of ours.</summary>
+        public static bool Undo(string folder = null)
+        {
+            var target = Path.Combine(folder ?? Cache, "configurations");
+            if (!File.Exists(target)) return false;
+            var all = Entries(Patiently(() => File.ReadAllBytes(target)));
+            if (all == null || all.RemoveAll(e => Encoding.UTF8.GetString(e).Contains(Mark)) == 0) return false;
+            if (all.Count == 0) { File.Delete(target); return true; }
+            using (var theirs = new MemoryStream())
+            {
+                foreach (var game in all) Field(theirs, 1, game);
+                return Patiently(() => Write(target, theirs.ToArray()));
             }
         }
 
@@ -93,7 +109,7 @@ namespace LibraryManager
             using (var changed = new AutoResetEvent(false))
             {
                 var last = "";
-                while (true)
+                while (!LibraryManager.Undo.IsOff)
                 {
                     changed.Reset();   // closing the key below says "changed" too
                     // Asked for before the look, so nothing falls in between. Without it there is still the look every five minutes

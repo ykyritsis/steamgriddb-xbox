@@ -8,6 +8,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+# Actions are pinned to a commit, so nobody can change what runs here by moving a tag
 jobs:
   build:
     runs-on: windows-2022
@@ -20,9 +24,9 @@ jobs:
       CERT_SUBJECT: CN=SteamGridDB for Xbox Community Build
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: microsoft/setup-msbuild@v2
+      - uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
 
       # Uses the stable certificate from repository secrets when configured (so users only trust it once),
       # otherwise creates a throwaway self-signed one for this build (e.g. pull requests from forks).
@@ -94,7 +98,7 @@ jobs:
           Copy-Item out\SteamGridDB.Xbox.Community.cer $stage
           Get-ChildItem out -Recurse -Filter '*.appx' | Where-Object { $_.Directory.Name -eq $platform } | Copy-Item -Destination "$stage\Dependencies"
           if (-not (Get-ChildItem "$stage\Dependencies")) { throw "No runtime packages found for $platform" }
-          Copy-Item install.ps1, Install.cmd $stage
+          Copy-Item install.ps1, Install.cmd, uninstall.ps1, Uninstall.cmd $stage
 
           New-Item -ItemType Directory -Force release | Out-Null
           Compress-Archive -Path "$stage\*" -DestinationPath "release\SteamGridDB.Xbox.Community_${version}_$platform.zip"
@@ -102,12 +106,12 @@ jobs:
           Copy-Item $msix.FullName "release\SteamGridDB.Xbox.Community_${version}_$platform.msix"
           Get-ChildItem $stage -Recurse | Select-Object FullName, Length
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: SteamGridDB.Xbox.Community-${{ matrix.platform }}
           path: out/
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: installer-${{ matrix.platform }}
           path: release/
@@ -117,7 +121,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Test streaming
         shell: powershell
@@ -130,6 +134,11 @@ jobs:
           & tests\streaming\closing.ps1 -Helper "$w\helper\LibraryManagerHelper.exe" -Work "$w\closing"
           if ($LASTEXITCODE) { exit 1 }
           & tests\streaming\test.ps1 -Work $w
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: Test Undo everything
+        shell: powershell
+        run: python tests\library\undo.py "$env:RUNNER_TEMP\streaming\helper\LibraryManagerHelper.exe" "$env:RUNNER_TEMP\undo"
 
   release:
     needs: [build, streaming]
@@ -137,44 +146,49 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write       # these two sign the proof of where the files were built
+      attestations: write
 
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: installer-*
           path: release
           merge-multiple: true
 
+      - name: Checksums
+        run: cd release && sha256sum *.zip *.msix | tee SHA256SUMS.txt
+
+      # Anyone can check that a file was built here from this source: gh attestation verify <file> -R <this repository>
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: |
+            release/*.zip
+            release/*.msix
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cat > notes.md <<'EOF'
+          version="${GITHUB_REF_NAME#v}"
+          awk -v want="## ${version%%-*}" '$0 == want {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "CHANGELOG.md has nothing about $version"; exit 1; }
+          cat >> notes.md <<'EOF'
+
           ## Install
 
-          **Easiest:** download the zip for your PC below (**x64** for most PCs and the ROG Ally / Xbox Ally, **ARM64** for Snapdragon), unzip it, and double-click **Install.cmd**.
+          1. Download the zip for your PC below: **x64** for most PCs and the ROG Ally / Xbox Ally, **ARM64** for Snapdragon.
+          2. Unzip it and double-click **Install.cmd**. Windows asks once to trust the project's certificate.
+          3. Open Game Bar (Win+G), add **Xbox Library Manager** and follow its guide.
 
-          **Or** paste this into PowerShell:
+          Already have it? Press **Update** in the widget. To remove it and everything it changed, double-click **Uninstall.cmd**.
 
-          ```powershell
-          irm https://raw.githubusercontent.com/ykyritsis/steamgriddb-xbox/master/install.ps1 | iex
-          ```
-
-          The installer asks for administrator permission once to trust the package certificate, then installs or updates the widget. Afterwards, allow it under *Settings > Privacy & security > File system*, open Game Bar (Win+G) and add **Xbox Library Manager**, then paste your [SteamGridDB API key](https://www.steamgriddb.com/profile/preferences/api) in its Settings.
-
-          The Microsoft Store version is not needed.
-
-          ## Changes
+          [Is it safe?](https://github.com/ykyritsis/steamgriddb-xbox#is-it-safe) | [Check a download](https://github.com/ykyritsis/steamgriddb-xbox/blob/master/SECURITY.md#check-a-download)
           EOF
-          previous=$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)
-          if [ -n "$previous" ]; then range="$previous..$GITHUB_REF_NAME"; else range="fdd334e..$GITHUB_REF_NAME"; fi  # first release: changes since the fork point
-          git log --no-merges --format='- %s' "$range" >> notes.md || git log --no-merges --format='- %s' -20 >> notes.md
           # Tags with a suffix (v1.7.16-beta.1) are test builds: published as pre-releases, which the widget's
           # updater and GitHub's "latest release" skip, so only people who download them get them
           prerelease=""
           case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease --latest=false" ;; esac
-          gh release create "$GITHUB_REF_NAME" release/*.zip release/*.msix --title "Xbox Library Manager $GITHUB_REF_NAME" --notes-file notes.md $prerelease
+          gh release create "$GITHUB_REF_NAME" release/*.zip release/*.msix release/SHA256SUMS.txt --title "Xbox Library Manager $GITHUB_REF_NAME" --notes-file notes.md $prerelease

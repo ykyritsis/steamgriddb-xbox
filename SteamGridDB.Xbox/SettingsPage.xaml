@@ -21,6 +21,7 @@
                 <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource Head}" Text="The first one opens first" />
             </Grid>
             <StackPanel x:Name="TabRows" Spacing="6" />
+            <TextBlock Margin="4,8,0,0" Style="{StaticResource Head}" Text="OptiHelper (game tuning) and Task Manager are extras. Leave them off if you only want your games in the Xbox app." TextWrapping="Wrap" />
 
             <TextBlock Margin="0,16,0,8" Style="{StaticResource Title}" Text="More" />
             <StackPanel Spacing="6">
@@ -72,6 +73,28 @@
                         <FontIcon Grid.Column="2" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{StaticResource Muted}" Glyph="&#xE76C;" />
                     </Grid>
                 </Button>
+                <Button AutomationProperties.Name="Undo everything" Click="Undo_Click" Style="{StaticResource LinkRow}">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{StaticResource Soft}" Glyph="&#xE7A7;" />
+                        <TextBlock Grid.Column="1" Text="Undo everything" />
+                        <FontIcon Grid.Column="2" FontFamily="Segoe MDL2 Assets" FontSize="11" Foreground="{StaticResource Muted}" Glyph="&#xE76C;" />
+                    </Grid>
+                </Button>
+                <Grid Height="42" Padding="14,0,8,0" Background="{StaticResource Row}" ColumnSpacing="12" CornerRadius="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{StaticResource Soft}" Glyph="&#xE793;" />
+                    <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="More contrast" />
+                    <ToggleSwitch x:Name="ContrastSwitch" Grid.Column="2" Width="48" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="More contrast" OffContent="" OnContent="" />
+                </Grid>
             </StackPanel>
             <TextBlock Margin="4,8,0,4" Style="{StaticResource Small}">
                 <Run Text="Controller photos from Wikimedia Commons." />

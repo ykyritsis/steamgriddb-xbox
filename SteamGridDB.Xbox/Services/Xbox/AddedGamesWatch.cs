@@ -63,6 +63,17 @@ namespace SteamGridDB.Xbox.Services.Xbox
                     lost.Add(new KeyValuePair<string, JsonObject>(entry.Key, game));
                 }
 
+                // Removed in the Xbox app by the player, so not missing
+                if (!seeded && WasMeant(lost.Select(g => g.Value).ToList(), known.Count))
+                {
+                    foreach (KeyValuePair<string, JsonObject> entry in lost)
+                    {
+                        known.Remove(entry.Key);
+                    }
+
+                    lost.Clear();
+                }
+
                 // Games added since are remembered too; the lost ones stay until the player decides
                 foreach (KeyValuePair<string, JsonObject> entry in now)
                 {
@@ -77,6 +88,18 @@ namespace SteamGridDB.Xbox.Services.Xbox
             }
 
             return lost;
+        }
+
+        /// <summary>
+        /// The Xbox app drops a game by itself when it cannot find its folder: a drive that is not connected, or all of them
+        /// at once after an update. One or two gone from the drive Windows is on, with their files still there, is the player.
+        /// </summary>
+        private static bool WasMeant(List<JsonObject> gone, int before)
+        {
+            string drive = System.IO.Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+
+            return gone.Count > 0 && gone.Count <= 2 && gone.Count < before && !string.IsNullOrEmpty(drive) &&
+                gone.All(g => g.GetNamedString("installLocation", string.Empty).StartsWith(drive, StringComparison.OrdinalIgnoreCase) && ProgramExists(g));
         }
 
         /// <summary>The widget removed these, or the player does not want them back.</summary>

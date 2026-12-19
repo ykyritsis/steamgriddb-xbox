@@ -32,6 +32,17 @@ Earlier versions of this widget worked around the problem by adding a copy of ea
 
 This started as a fork of [SteamGridDB for Xbox](https://github.com/lirrik/steamgriddb-xbox).
 
+## Is it safe?
+
+| | |
+|---|---|
+| **What it changes** | The Xbox app's covers and its list of games you added, and the files it reads about Steam, Ubisoft and EA games. The Steam and Ubisoft repair runs by itself. Fix says what it does and asks the first time. |
+| **What it sends** | Game names and IDs, to find covers. No account, no tracking. |
+| **How to undo it** | **Undo everything** in its settings, or **`Uninstall.cmd`** |
+| **Where it comes from** | Built by GitHub from the source you see here, with [proof you can check](SECURITY.md#check-a-download) |
+
+Tuning games and the task manager are extras, and off until you turn them on.
+
 ## What it does
 
 ### Library
@@ -104,23 +115,34 @@ PlayStation and Nintendo controllers are listed too. They only have a player num
 
 ## Install
 
-**Easiest:** get the zip from the [latest release](https://github.com/ykyritsis/steamgriddb-xbox/releases/latest) (**x64** for most PCs and the ROG Ally, **ARM64** for Snapdragon), unzip it and double-click **`Install.cmd`**.
+1. **Download** the zip from the [latest release](https://github.com/ykyritsis/steamgriddb-xbox/releases/latest): **x64** for most PCs and the ROG Ally, **ARM64** for Snapdragon.
+2. **Unzip it** and double-click **`Install.cmd`**. Windows asks once to trust the project's certificate.
+3. **Turn on Xbox Library Manager** on the Windows page the installer opens (*File system*), so it can see the Xbox app's covers.
+4. **Open Game Bar** (**Win+G** or the Xbox button) and pick **Xbox Library Manager** from the widget menu. Its guide does the rest.
 
-**Or** paste this into PowerShell, which picks the right one for your PC:
+**Updates** appear at the top of the widget: press **Update** and open it again.
+
+Something not working? Press the **gear** at the top and pick **Report a problem**.
+
+<details>
+<summary>Install with one PowerShell command instead</summary>
+
+This runs [install.ps1](install.ps1), which downloads the right zip, checks it and installs it:
 
 ```powershell
 irm https://raw.githubusercontent.com/ykyritsis/steamgriddb-xbox/master/install.ps1 | iex
 ```
 
-Then:
+</details>
 
-1. Turn on **Xbox Library Manager** under *Settings > Privacy & security > File system*. The installer opens this page.
-2. Open Game Bar (**Win+G** or the Xbox button) and pick **Xbox Library Manager** from the widget menu.
-3. The setup guide takes it from there. It also has a place for a free [SteamGridDB API key](https://www.steamgriddb.com/profile/preferences/api), which is optional and gives the widest choice of covers.
+## Uninstall
 
-Something not working? Press the **gear** at the top and pick **Report a problem**.
+- **Only undo the changes:** press the **gear**, then **Undo everything**. The widget stays, and its repairs stay off until you press Fix.
+- **Remove it all:** double-click **`Uninstall.cmd`** from the zip. It undoes the changes, removes the widget and its settings, and can remove the certificate too.
 
-**Updates** appear at the top of the widget: press **Update** and open it again. Running the installer again works too. It replaces older versions, and takes over from the separate OptiHelper and Task Manager widgets if you had them.
+Uninstalling from Windows' Settings works as well, but leaves the covers and other changes in place. Press **Undo everything** first.
+
+**What stays:** games you added to the Xbox app, games you removed, the Xbox app's setting to connect EA at startup if you let Fix turn it on, and Lossless Scaling's settings.
 
 ## How it differs from the original
 
@@ -139,14 +161,15 @@ Something not working? Press the **gear** at the top and pick **Report a problem
 
 The full list, with the reasons, is in the [changelog](CHANGELOG.md).
 
-## Is it safe?
+## More about safety
 
+- **Missing games:** the widget writes the game details of Steam and the game list of Ubisoft Connect in the form the Xbox app reads. With regular Steam it adds the program of EA games you have on Steam to Steam's own details file. For some EA games it makes an empty folder in the game's folder. A small background part starts with Windows to keep this right. You can turn it off in Windows' Settings > Apps > Startup.
 - **Anti-cheat:** OptiScaler works by placing files that the game loads, so the widget never installs it where it finds anti-cheat. Detection covers the common systems but can't promise to know every one, so don't use OptiScaler in competitive online games. Borderless and Lossless Scaling stay outside the game.
-- **What it changes:** the Xbox app's cover images and its list of custom games, files of games you install OptiScaler in, and Lossless Scaling's settings. It backs up what it replaces.
-- **What it does for missing games:** it writes the game details of Steam and the game list of Ubisoft Connect in the form the Xbox app reads. With regular Steam it adds the program of EA games you have on Steam to Steam's own details file. For some EA games it makes an empty folder in the game's folder, and it can set EA to connect when the Xbox app starts. A small background part starts with Windows to keep this right. You can turn it off in Windows' Settings > Apps > Startup.
-- **Why file system access:** Game Bar widgets run in a sandbox. Without this permission the widget can't see the Xbox app's covers or your games.
-- **What it sends:** game names and IDs, to the art and store services above, to find names and covers. It asks GitHub for updates. Streaming stays between your device and your PC. There is no account and no tracking.
-- **Antivirus warnings:** the package is signed with the project's own certificate, so Windows asks you to trust it once. A single scanner may flag the helper program, because it ends tasks and edits game files. All the source is here, and releases are built from it by [GitHub Actions](.github/workflows/build.yml).
+- **File system access:** Game Bar widgets run in a sandbox. Without this permission the widget can't see the Xbox app's covers or your games.
+- **Antivirus warnings:** a single scanner may flag the helper program, because it ends tasks and edits game files.
+- **The certificate** is the project's own, so Windows asks you to trust it once. The installer refuses packages signed by anyone else.
+
+[SECURITY.md](SECURITY.md) says how to check a download and how to report a security problem.
 
 ## Known limits
 

@@ -169,6 +169,13 @@ namespace LibraryManager.Opti
             get { var dir = Path.Combine(_root, "installs"); return Directory.Exists(dir) && Directory.EnumerateFiles(dir, "*.json").Any(); }
         }
 
+        /// <summary>The games it is in.</summary>
+        public List<string> Folders()
+        {
+            var dir = Path.Combine(_root, "installs");
+            return !Directory.Exists(dir) ? new List<string>() : Directory.GetFiles(dir, "*.json").Select(f => Json.Load<InstallRecord>(f)?.Folder).Where(f => !string.IsNullOrEmpty(f)).ToList();
+        }
+
         public InstallRecord Record(string folder) { return folder == null ? null : Json.Load<InstallRecord>(RecordPath(folder)); }
 
         private void Save(InstallRecord r) { Json.Save(RecordPath(r.Folder), r); }
