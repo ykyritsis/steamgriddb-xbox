@@ -246,10 +246,10 @@ namespace LibraryManager
                 Rename(body, own, ids, names);
 
                 string folder;
-                if (games.TryGetValue(BitConverter.ToUInt32(b, record), out folder) && NeedsProgram(body))
+                if (games.TryGetValue(BitConverter.ToUInt32(b, record), out folder) && Bytes.GetString(body).Contains(EaLink))
                 {
                     var program = SteamInstalls.EaProgram(folder);
-                    if (program != null) { body = AddProgram(body, names, program); named++; }
+                    if (program != null) { body = WithProgram(body, names, program) ?? body; named++; }
                 }
 
                 w.Write(b, record, 4);                  // app
@@ -296,10 +296,39 @@ namespace LibraryManager
         // A Steam beta branch nobody has. Steam passes over a start option that is only for another branch
         private const string Branch = "xbox-library-manager";
 
-        private static bool NeedsProgram(byte[] body)
+        /// <summary>The data the Xbox app can use for an EA game; null when it is not started by a link or is right already.</summary>
+        private static byte[] WithProgram(byte[] body, Names names, string program)
         {
             var text = Bytes.GetString(body);
-            return text.Contains(EaLink) && !text.Contains(Branch);
+            if (!text.Contains(EaLink)) return null;
+            return text.Contains(Branch) ? Respell(body, names) : AddProgram(body, names, program);
+        }
+
+        /// <summary>
+        /// Steam takes the added option over into its own files, and there writes its key as "BetaKey". That the Xbox app
+        /// does read, so the option would not count for it any more. Null when the spelling is right.
+        /// </summary>
+        private static byte[] Respell(byte[] b, Names names)
+        {
+            int right = names.Id("betakey"), p = 0, depth = 0;
+            byte[] made = null;
+            while (true)
+            {
+                var type = b[p++];
+                if (type == 8 || type == 11) { if (--depth < 0) return made; continue; }
+                var at = p;
+                p += 4;
+                if (type == 0) depth++;
+                else if (type == 1)
+                {
+                    var from = p;
+                    while (b[p++] != 0) { }
+                    if (p - from - 1 != Branch.Length || Bytes.GetString(b, from, Branch.Length) != Branch || BitConverter.ToInt32(b, at) == right) continue;
+                    if (made == null) made = (byte[])b.Clone();
+                    BitConverter.GetBytes(right).CopyTo(made, at);
+                }
+                else p += type == 7 || type == 10 ? 8 : 4;
+            }
         }
 
         /// <summary>
@@ -404,9 +433,9 @@ namespace LibraryManager
                     {
                         var body = new byte[size - 60];
                         Buffer.BlockCopy(b, p + 68, body, 0, body.Length);
-                        if (NeedsProgram(body))
+                        var more = WithProgram(body, names, program);
+                        if (more != null)
                         {
-                            var more = AddProgram(body, names, program);
                             w.Write(b, copied, p + 4 - copied);
                             w.Write(60 + more.Length);
                             w.Write(b, p + 8, 40);          // state, dates, token, and the checksum Steam compares with its server
