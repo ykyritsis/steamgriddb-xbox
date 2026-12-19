@@ -43,6 +43,7 @@ namespace SteamGridDB.Xbox
             if (source?.Tag is GameEntry gameEntry)
             {
                 lastFocusedButton = sender as Button;
+                openedWith = lastFocusedButton?.FocusState == FocusState.Keyboard ? FocusState.Keyboard : FocusState.Programmatic;
                 CurrentSelectedGame = gameEntry;
 
                 await ShowSearchPanelAsync();
@@ -246,7 +247,7 @@ namespace SteamGridDB.Xbox
             // Restore focus to the button that opened this panel
             if (restoreFocus && lastFocusedButton != null)
             {
-                lastFocusedButton.Focus(FocusState.Programmatic);
+                lastFocusedButton.Focus(openedWith);
                 lastFocusedButton = null;
             }
 

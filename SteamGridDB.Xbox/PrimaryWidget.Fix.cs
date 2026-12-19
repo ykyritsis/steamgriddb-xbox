@@ -122,7 +122,7 @@ namespace SteamGridDB.Xbox
                 wrong.Add($"{doubles.Count} in there twice");
             }
 
-            int moved = AddGames.MovedGames;
+            int moved = movedGames.Count;
 
             if (moved > 0)
             {
@@ -185,19 +185,17 @@ namespace SteamGridDB.Xbox
         private async Task FixEverythingAsync()
         {
             var done = new List<string>();
-            int moved = AddGames.MovedGames;
+            int moved = movedGames.Count;
 
             // First, so they do not count as gone below
             if (moved > 0)
             {
-                StatusText.Text = $"Finding {Count(moved, "moved game")} again...";
-                await AddGames.RepairMovedAsync();
-                moved -= AddGames.MovedGames;
-
-                if (moved > 0)
+                await StepAsync($"Finding {Count(moved, "moved game")} again...", done, async () =>
                 {
-                    done.Add($"{Count(moved, "moved game")} found again");
-                }
+                    int repaired = await RepairMovedAsync();
+
+                    return repaired > 0 ? $"{Count(repaired, "moved game")} found again" : null;
+                });
 
                 await ReadAgainAsync();
             }

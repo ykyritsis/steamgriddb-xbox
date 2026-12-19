@@ -43,8 +43,12 @@ namespace SteamGridDB.Xbox.Services.Steam
             "1391110",  // Steam Linux Runtime - Soldier
             "1628350",  // Steam Linux Runtime - Sniper
             "250820",   // SteamVR
-            "1493710"   // Proton Experimental
+            "1493710",  // Proton Experimental
+            "4099820"   // Ubisoft Connect Services: comes with Ubisoft's games on Steam
         };
+
+        /// <summary>Something Steam installs for other games. The Xbox app has it in its list but does not show it.</summary>
+        public static bool IsTool(string appId) => nonGameAppIds.Contains(appId ?? string.Empty);
 
         private static readonly Regex nonGameNamePattern = new Regex(@"^(Proton\b|Steam Linux Runtime|Steamworks\b|SteamVR\b)", RegexOptions.IgnoreCase);
 

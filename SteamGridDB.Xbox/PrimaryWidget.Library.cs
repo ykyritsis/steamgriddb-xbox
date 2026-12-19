@@ -107,7 +107,7 @@ namespace SteamGridDB.Xbox
                 await WaitingRemovals.EnsureLoadedAsync();
 
                 // The Xbox app is closed now, so what was removed while it was open can go without anyone noticing
-                if (WaitingRemovals.Count + WaitingRemovals.CoverCount > 0 && await CustomLibraryWriter.GetRunningProcessCountAsync() == 0)
+                if (WaitingRemovals.Any && await CustomLibraryWriter.GetRunningProcessCountAsync() == 0)
                 {
                     try
                     {
@@ -147,7 +147,7 @@ namespace SteamGridDB.Xbox
 
                         if (platform == GamePlatform.Custom)
                         {
-                            UseWaitingCovers(gameCacheEntries, false);
+                            UseWaitingChanges(gameCacheEntries, false);
                             lostAddedGames = await AddedGamesWatch.CheckAsync(gameCacheEntries);
                         }
                     }
@@ -173,7 +173,7 @@ namespace SteamGridDB.Xbox
                         {
                             GameEntry game = await CreateGameEntryAsync(folder, platform, entry.Value.GetObject());
 
-                            if (game != null)
+                            if (game != null && !(platform == GamePlatform.Steam && SteamLibraryScanner.IsTool(game.ExternalPlatformId)))
                             {
                                 tmpGameList.Add(game);
                             }
@@ -209,6 +209,7 @@ namespace SteamGridDB.Xbox
                 await SortOutDoublesAsync(tmpGameList);
                 await MarkMissingAsync(tmpGameList);
                 await MarkShownAsync(tmpGameList);
+                int doublesGone = await RemoveDoublesAsync(tmpGameList);
 
                 // Sort games alphabetically by name, with "Unknown" at the end, then apps
                 List<GameEntry> sortedGames = tmpGameList
@@ -225,14 +226,12 @@ namespace SteamGridDB.Xbox
                 ShowOptiScalerGames();
                 RefreshDisplayedEntries();
 
-                ListedTitles = tmpGameList.Where(g => !g.IsPendingInXboxApp && g.Name != unknownName).Select(g => g.Name).ToList();
-
                 // The line at the top says how many games there are. Here only what is worth knowing besides
-                string status = string.Empty;
+                string status = doublesGone > 0 ? $"{Count(doublesGone, "game")} you had twice now show{(doublesGone == 1 ? "s" : string.Empty)} once. " : string.Empty;
 
                 if (unreadableEntries > 0)
                 {
-                    status = $"{Count(unreadableEntries, "game")} could not be read. ";
+                    status += $"{Count(unreadableEntries, "game")} could not be read. ";
                 }
 
                 if (string.IsNullOrEmpty(AppSettings.SteamGridDbApiKey))
@@ -271,9 +270,6 @@ namespace SteamGridDB.Xbox
 
                 // Pick up a library change that arrived while busy (no-op when nothing changed)
                 ReloadIfPending();
-
-                // Only now, because games the Xbox app lists are not offered again
-                var _ = AddGames.LibraryLoadedAsync(this);
             }
         }
 
@@ -781,7 +777,7 @@ namespace SteamGridDB.Xbox
                 }
 
                 List<KeyValuePair<string, IJsonValue>> appEntries = StorageSnapshot.Copy(appCache);
-                UseWaitingCovers(appEntries, true);
+                UseWaitingChanges(appEntries, true);
 
                 foreach (KeyValuePair<string, IJsonValue> entry in appEntries)
                 {
@@ -814,14 +810,19 @@ namespace SteamGridDB.Xbox
             return apps;
         }
 
-        /// <summary>Covers moved to the widget's own file while the Xbox app was open are shown already.</summary>
-        private static void UseWaitingCovers(List<KeyValuePair<string, IJsonValue>> entries, bool apps)
+        /// <summary>Names and covers changed while the Xbox app was open are shown already.</summary>
+        private static void UseWaitingChanges(List<KeyValuePair<string, IJsonValue>> entries, bool apps)
         {
             foreach (KeyValuePair<string, IJsonValue> entry in entries)
             {
                 if (entry.Value.ValueType == JsonValueType.Object && WaitingRemovals.PathFor(entry.Key, apps) is string path)
                 {
                     entry.Value.GetObject()["imagePath"] = JsonValue.CreateStringValue(path);
+                }
+
+                if (entry.Value.ValueType == JsonValueType.Object && WaitingRemovals.NameFor(entry.Key, apps) is string name)
+                {
+                    entry.Value.GetObject()["title"] = JsonValue.CreateStringValue(name);
                 }
             }
         }
@@ -951,12 +952,6 @@ namespace SteamGridDB.Xbox
                 gameName = GetJsonString(entryObject, "title") ?? unknownName;
                 xboxPlatformId = entryId;
                 externalPlatformId = Path.Combine(GetJsonString(entryObject, "installLocation") ?? string.Empty, GetJsonString(entryObject, "executableName") ?? string.Empty);
-
-                // A Store app: its own icon is wanted, not the one of the program that starts it
-                if (GetJsonString(entryObject, "executableCommandArgs") is string arguments && arguments.StartsWith(LaunchTarget.StoreApps, StringComparison.OrdinalIgnoreCase))
-                {
-                    externalPlatformId = arguments.Substring(LaunchTarget.StoreApps.Length);
-                }
             }
             else
             {
@@ -978,6 +973,7 @@ namespace SteamGridDB.Xbox
             return new GameEntry
             {
                 Name = gameName,
+                StoreId = GamePlatformHelper.IsCustomLibrary(platform) ? null : entryId,
                 XboxPlatformId = xboxPlatformId,
                 ExternalPlatformId = externalPlatformId,
                 ImageFileName = imageFileName,

@@ -13,22 +13,22 @@
 
     <Grid
         Background="Transparent"
-        KeyDown="Page_KeyDown">
+        KeyDown="Page_KeyDown"
+        PreviewKeyDown="Page_PreviewKeyDown">
         <!--  Main Content  -->
         <Grid x:Name="MainContentPanel">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!--  One line: how the library is, the one thing to press, search and add  -->
+            <!--  One line: how the library is, and the one thing to press  -->
             <Grid Padding="10,8,10,6" ColumnSpacing="4">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Button
@@ -76,46 +76,52 @@
                     </Button.Flyout>
                 </Button>
                 <Button
-                    x:Name="BackButton"
-                    Height="36"
-                    Padding="8,0"
-                    HorizontalAlignment="Left"
-                    AutomationProperties.Name="Back to your games"
-                    Click="Back_Click"
-                    Style="{StaticResource Flat}"
-                    Visibility="Collapsed">
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <FontIcon
-                            FontFamily="Segoe MDL2 Assets"
-                            FontSize="14"
-                            Glyph="&#xE72B;" />
-                        <TextBlock Style="{StaticResource Title}" Text="Add a game" />
-                    </StackPanel>
-                </Button>
-                <Button
                     x:Name="FixLibraryButton"
                     Grid.Column="1"
                     Height="36"
-                    Margin="0,0,4,0"
                     Padding="20,0"
                     Click="FixLibraryButton_Click"
                     Content="Fix"
                     Style="{StaticResource GreenButton}"
                     Visibility="Collapsed" />
-                <Button
-                    x:Name="AddGamesButton"
-                    Grid.Column="1"
-                    Height="36"
-                    Padding="20,0"
-                    Click="AddGamesButton_Click"
-                    Style="{StaticResource GreenButton}"
-                    Visibility="Collapsed" />
+            </Grid>
+
+            <!--  Games and apps are two lists in the Xbox app, so they are here  -->
+            <Grid Grid.Row="1" Padding="10,0,10,8">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Button
+                        x:Name="GamesTab"
+                        Click="GamesTab_Click"
+                        Style="{StaticResource PillTab}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon
+                                VerticalAlignment="Center"
+                                FontFamily="Segoe MDL2 Assets"
+                                FontSize="14"
+                                Glyph="&#xE7FC;" />
+                            <TextBlock Text="Games" />
+                            <TextBlock x:Name="GamesCount" Opacity="0.6" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        x:Name="AppsTab"
+                        Click="AppsTab_Click"
+                        Style="{StaticResource PillTab}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon
+                                VerticalAlignment="Center"
+                                FontFamily="Segoe MDL2 Assets"
+                                FontSize="14"
+                                Glyph="&#xE71D;" />
+                            <TextBlock Text="Apps" />
+                            <TextBlock x:Name="AppsCount" Opacity="0.6" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
                 <Button
                     x:Name="SearchButton"
-                    Grid.Column="2"
-                    Width="36"
-                    Height="36"
-                    AutomationProperties.Name="Search your games"
+                    HorizontalAlignment="Right"
+                    AutomationProperties.Name="Search"
                     Click="SearchButton_Click"
                     Style="{StaticResource IconButton}"
                     ToolTipService.ToolTip="Search">
@@ -124,54 +130,25 @@
                         FontSize="16"
                         Glyph="&#xE721;" />
                 </Button>
-                <Button
-                    x:Name="PlusButton"
-                    Grid.Column="3"
-                    MinWidth="36"
-                    Height="36"
-                    Padding="8,0"
-                    AutomationProperties.Name="Add a game"
-                    Click="AddGamesTab_Click"
-                    Foreground="{StaticResource Soft}"
-                    Style="{StaticResource Flat}"
-                    ToolTipService.ToolTip="Add a game">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon
-                            FontFamily="Segoe MDL2 Assets"
-                            FontSize="16"
-                            Glyph="&#xE710;" />
-                        <TextBlock
-                            x:Name="PlusCount"
-                            FontSize="13"
-                            Foreground="{StaticResource Accent}"
-                            Visibility="Collapsed" />
-                    </StackPanel>
-                </Button>
             </Grid>
 
             <TextBox
                 x:Name="SearchGamesBox"
-                Grid.Row="1"
+                Grid.Row="2"
                 Height="34"
                 Margin="10,0,10,8"
                 Padding="11,6,6,0"
-                AutomationProperties.Name="Search your games"
+                AutomationProperties.Name="Search"
                 CornerRadius="8"
                 IsSpellCheckEnabled="False"
                 PlaceholderText="Search"
                 TextChanged="SearchGamesBox_TextChanged"
                 Visibility="Collapsed" />
 
-            <!--  Finds games the Xbox app does not list and adds them  -->
-            <local:AddGamesPanel
-                x:Name="AddGames"
-                Grid.Row="2"
-                Visibility="Collapsed" />
-
             <!--  Game entries list  -->
             <Grid
                 x:Name="LibraryListPanel"
-                Grid.Row="2">
+                Grid.Row="3">
                 <!--  Shown when the selected tab has nothing in it  -->
                 <TextBlock
                     x:Name="EmptyTabText"
@@ -243,16 +220,21 @@
                     </ListView.ItemContainerStyle>
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="models:GameEntry">
-                            <!--  Press a game for what you can do with it  -->
-                            <Grid>
+                            <!--  Two buttons next to each other, so a controller can go from one to the other  -->
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
                                 <Button
                                     Height="56"
-                                    Padding="8,0,56,0"
+                                    Padding="8,0,12,0"
                                     HorizontalAlignment="Stretch"
                                     HorizontalContentAlignment="Stretch"
                                     AutomationProperties.Name="{x:Bind Name, Mode=OneWay}"
                                     Background="{StaticResource Row}"
                                     Click="Game_Click"
+                                    KeyDown="Game_KeyDown"
                                     Style="{StaticResource Flat}"
                                     Tag="{x:Bind}">
                                     <Grid ColumnSpacing="12">
@@ -275,7 +257,7 @@
                                                     FontFamily="Segoe MDL2 Assets"
                                                     FontSize="18"
                                                     Foreground="{StaticResource Muted}"
-                                                    Glyph="&#xE7FC;"
+                                                    Glyph="{x:Bind PlaceholderGlyph}"
                                                     Visibility="{x:Bind PlaceholderVisibility, Mode=OneWay}" />
                                             </Grid>
                                         </Border>
@@ -289,18 +271,26 @@
                                         </StackPanel>
                                     </Grid>
                                 </Button>
+                                <!--  Green while a controller is on it: not the look of a game that is selected  -->
                                 <Button
-                                    Margin="0,0,10,0"
-                                    HorizontalAlignment="Right"
+                                    Grid.Column="1"
+                                    Width="56"
+                                    Height="56"
+                                    Padding="0"
                                     AutomationProperties.Name="{x:Bind EditLabel, Mode=OneWay}"
+                                    Background="{StaticResource Row}"
                                     Click="ChangeCover_Click"
-                                    Style="{StaticResource BoxedIconButton}"
+                                    Foreground="{StaticResource Soft}"
+                                    GotFocus="Edit_GotFocus"
+                                    KeyDown="Edit_KeyDown"
+                                    LostFocus="Edit_LostFocus"
+                                    Style="{StaticResource Flat}"
                                     Tag="{x:Bind}"
-                                    ToolTipService.ToolTip="Change cover"
+                                    ToolTipService.ToolTip="Edit"
                                     Visibility="{x:Bind CoverButtonVisibility}">
                                     <FontIcon
                                         FontFamily="Segoe MDL2 Assets"
-                                        FontSize="14"
+                                        FontSize="16"
                                         Glyph="&#xE70F;" />
                                 </Button>
                             </Grid>
@@ -310,7 +300,7 @@
             </Grid>
 
             <!--  Results and progress  -->
-            <Border x:Name="NoteBar" Grid.Row="3" Margin="14,6,14,10" Padding="12,9" Background="{StaticResource Card}" CornerRadius="8" Visibility="Collapsed">
+            <Border x:Name="NoteBar" Grid.Row="4" Margin="14,6,14,10" Padding="12,9" Background="{StaticResource Card}" CornerRadius="8" Visibility="Collapsed">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -380,6 +370,20 @@
                     VerticalAlignment="Center"
                     Orientation="Horizontal"
                     Spacing="6">
+                    <Button
+                        x:Name="RenameButton"
+                        Height="32"
+                        Padding="12,0"
+                        Click="Rename_Click"
+                        Style="{StaticResource SecondaryButton}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon
+                                FontFamily="Segoe MDL2 Assets"
+                                FontSize="14"
+                                Glyph="&#xE8AC;" />
+                            <TextBlock Text="Name" />
+                        </StackPanel>
+                    </Button>
                     <Button
                         Width="32"
                         Height="32"

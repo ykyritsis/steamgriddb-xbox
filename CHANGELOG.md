@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.6.16
+## 2.6.17
 
 The Xbox app can show games from Steam, Ubisoft, EA and Battle.net by itself. Launcher updates broke that. The widget now repairs what the Xbox app reads, so these games show as real Steam, Ubisoft or EA games and you don't need to add copies of them.
 
@@ -13,19 +13,20 @@ The Xbox app can show games from Steam, Ubisoft, EA and Battle.net by itself. La
 - A small background part starts with Windows to do this. On regular Steam it ends at once unless you have such an EA game installed. You can turn it off in Windows' Settings > Apps > Startup.
 
 **Changed**
-- **The Library tab is one list.** The line at the top says how many games you have, or what is wrong with them. The Fix button only shows when there is something to fix. Games with a problem come first.
-- **Fix is one press:** it brings back missing games, finds games that moved, removes doubles, finds missing covers and restarts the Xbox app, one after the other. It only asks before it removes a game that is not installed any more.
-- **Change a cover** with the pencil next to each game. Press the game itself to change its cover, restore the original one, change its name or program, or remove it.
-- **Add apps:** press + and then Add apps to see everything installed on your device with its icon. Tick Discord, Spotify, your browser or anything else, and they show up under My apps in the Xbox app with a matching cover. Store apps work too.
-- **+ also adds games without a launcher.** Choose the folder they are in. The widget always looks for new games and their covers, so those two options are gone.
+- **The Library tab is one list, with Games and Apps apart.** LT and RT change between them. The line at the top says what is wrong, and the Fix button only shows when there is something to fix. Games with a problem come first.
+- **An Edit button next to each game and app:** it opens the covers at once, and the name for the ones you added. On a controller, press right to reach it: it turns green.
+- **Games you had twice show once, by themselves.** The launcher's own entry stays, with the cover you chose. The copy goes from the Xbox app with its next restart.
+- **Fix is one press:** it brings back missing games, finds games that moved, finds missing covers and restarts the Xbox app, one after the other. It only asks before it removes a game that is not installed any more.
+- **Press a game** to change its cover, restore the original one, change its name or remove it.
+- **B closes the covers.**
 - **Show in Xbox app** appears after you change a cover. Check again, Find better covers and Restart the Xbox app are under the line at the top.
-- **Gone:** the Fix and Add missing halves, the filter and sort menu, the More menu, Remove several, Check covers and Undo last cover change. Your own covers are put back by themselves, and every game can go back to its original cover.
-- **No more copies of launcher games:** Fix lets the Xbox app find your games itself instead of adding copies of them, and + no longer offers games from Steam, Ubisoft, EA and Battle.net. Only a Steam game the Xbox app read and still leaves out is offered there.
-- **Copies you added earlier** are found for all four launchers and show up as "in the Xbox app twice". Fix removes the copy and keeps your cover.
+- **Gone:** adding games from the widget, the filter and sort menu, the More menu, Remove several, Check covers and Undo last cover change. Add games and apps in the Xbox app: the widget picks them up by itself. What you added before stays.
 
 **Fixed**
 - **Call of Duty: Black Ops II listed although only Zombies is installed:** Zombies shares files with the campaign, and Steam then marks the campaign as installed too. The widget took it for a game and could add it. It now tells the two apart, for every game that shares files like this. A campaign that was added this way says "Not installed", and Fix offers to remove it.
 - **The cover of your first EA, Ubisoft or Battle.net game did not show in the Xbox app:** the widget saved it under the name older Xbox apps read. A cover saved that way is put right by itself.
+- **Games called "Unknown":** the widget now takes the name the Xbox app shows when no site knows one.
+- "Ubisoft Connect Services" was listed as a game.
 - "Not in the Xbox app" was not shown for games when the Xbox app had not changed its own list for a while.
 
 ## 2.6.8

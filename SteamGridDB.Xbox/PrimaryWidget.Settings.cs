@@ -77,22 +77,12 @@ namespace SteamGridDB.Xbox
             steamPathBox.GotFocus += GameSearchBox_GotFocus;
             steamPathBox.LostFocus += GameSearchBox_LostFocus;
 
-            ToggleSwitch launchersToggle = new ToggleSwitch
-            {
-                Header = "Look for missing games in Steam, Epic, EA, Ubisoft, Battle.net and RecompLauncher",
-                IsOn = AddGames.IncludeLaunchers
-            };
-
-            CheckBox forgetBox = new CheckBox { Content = "Forget the names and programs I chose when adding games" };
-
             StackPanel panel = new StackPanel { Spacing = 16 };
             panel.Children.Add(apiKeyBox);
             panel.Children.Add(steamPathBox);
             panel.Children.Add(lockToggle);
             panel.Children.Add(lookAfterToggle);
             panel.Children.Add(storeToggle);
-            panel.Children.Add(launchersToggle);
-            panel.Children.Add(forgetBox);
 
             panel.Children.Add(new TextBlock
             {
@@ -114,7 +104,6 @@ namespace SteamGridDB.Xbox
             AppSettings.UseStoreSources = storeToggle.IsOn;
             AppSettings.LookAfterCovers = lookAfterToggle.IsOn;
             AppSettings.SteamPath = steamPathBox.Text;
-            await AddGames.ApplySettingsAsync(launchersToggle.IsOn, forgetBox.IsChecked == true);
 
             if (currentLock != lockToggle.IsOn)
             {

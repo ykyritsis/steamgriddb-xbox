@@ -26,6 +26,9 @@ namespace SteamGridDB.Xbox
             public GameEntry Added, Store;
         }
 
+        // The same words, also when written together: "TrackmaniaTurbo"
+        private const double sameTitle = 0.98;
+
         private List<DoubleGame> doubles = new List<DoubleGame>();
 
         /// <summary>
@@ -85,6 +88,43 @@ namespace SteamGridDB.Xbox
         }
 
         /// <summary>
+        /// Leaves the launcher's own game and takes out the copy, with the player's cover moved over. The Xbox app is not closed
+        /// for it: while it is open, the copy goes with its next restart.
+        /// </summary>
+        /// <returns>The number of games that were in there twice.</returns>
+        private async Task<int> RemoveDoublesAsync(List<GameEntry> games)
+        {
+            // Without Steam's details the Xbox app drops its Steam games at the next start, and the copy is all there is
+            List<DoubleGame> ready = doubles.Where(d => !d.Store.IsMissing && !d.Store.NotShown && !(steamUnreadable && d.Store.Platform == GamePlatform.Steam)).ToList();
+
+            if (ready.Count == 0)
+            {
+                return 0;
+            }
+
+            try
+            {
+                foreach (DoubleGame pair in ready)
+                {
+                    await KeepCoverOfAddedAsync(pair);
+                }
+
+                await CustomLibraryWriter.RemoveEntriesAsync(ready.Select(d => d.Added.XboxPlatformId).ToList());
+                games.RemoveAll(g => ready.Any(d => d.Added == g));
+                missingGames.RemoveAll(m => ready.Any(d => d.Added.XboxPlatformId == m.Id));
+                doubles = doubles.Except(ready).ToList();
+
+                return ready.Count;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Could not take out the doubles: {ex.Message}");   // Fix still offers it
+
+                return 0;
+            }
+        }
+
+        /// <summary>
         /// The launcher's game an added entry starts, as "steam:730"; null when it starts something else. An entry without a
         /// link starts a program: that is the same game only in that game's folder and with its title, as a mod can be there too.
         /// </summary>
@@ -97,7 +137,7 @@ namespace SteamGridDB.Xbox
 
             string program = LaunchTarget.GetFile(entry);
             ScannedGame game = string.IsNullOrEmpty(program) ? null : installed.FirstOrDefault(g => g.StoreIds.Any(Launchers.IsFoundByXboxApp) && LauncherLibraries.IsInside(program, g.InstallFolder) &&
-                StoreArtworkClient.NormaliseTitle(g.RawName) == StoreArtworkClient.NormaliseTitle(entry.Title));
+                TitleMatcher.Score(g.RawName, entry.Title) >= sameTitle);
 
             return game?.StoreIds.FirstOrDefault(shown.Contains) ?? game?.StoreIds.FirstOrDefault(Launchers.IsFoundByXboxApp);
         }

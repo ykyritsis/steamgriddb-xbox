@@ -39,13 +39,15 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private async Task ResolveGameNamesAsync(SteamGridDbClient sgdbClient, List<GameEntry> games)
         {
+            XboxCatalog catalog = await XboxCatalog.ReadAsync();
             int completed = 0;
 
             using (SemaphoreSlim throttle = new SemaphoreSlim(nameLookupConcurrency))
             {
                 IEnumerable<Task> lookups = games.Select(async game =>
                 {
-                    string cacheKey = GameInfoCache.GetKey(game.Platform.ToString(), game.ExternalPlatformId);
+                    // Added games can share a program, such as a launcher, and can be renamed: only with the name it is this game
+                    string cacheKey = GameInfoCache.GetKey(game.Platform.ToString(), game.Platform == GamePlatform.Custom ? game.ExternalPlatformId + "|" + game.Name : game.ExternalPlatformId);
                     CachedGameInfo cached = null;
 
                     try
@@ -77,7 +79,7 @@ namespace SteamGridDB.Xbox
 
                     try
                     {
-                        await ResolveGameNameAsync(sgdbClient, game);
+                        await ResolveGameNameAsync(sgdbClient, game, catalog);
 
                         // Nothing resolved usually means the network was unavailable - try again next time
                         if (game.Name != unknownName || game.HasSteamGridDBMatch)
@@ -111,7 +113,7 @@ namespace SteamGridDB.Xbox
             await GameInfoCache.SaveAsync();
         }
 
-        private async Task ResolveGameNameAsync(SteamGridDbClient sgdbClient, GameEntry game)
+        private async Task ResolveGameNameAsync(SteamGridDbClient sgdbClient, GameEntry game, XboxCatalog catalog)
         {
             string platformString = GamePlatformHelper.GamePlatformToSGDBApiString(game.Platform);
 
@@ -207,6 +209,12 @@ namespace SteamGridDB.Xbox
                 {
                     game.Name = eaName;
                 }
+            }
+
+            // No site and no launcher knows it, but the Xbox app shows it under some name
+            if (game.Name == unknownName && game.StoreId != null && catalog.TitleOf(game.StoreId) is string title)
+            {
+                game.Name = title;
             }
 
             // A known name with an exact SteamGridDB match is as good as a platform ID match (custom games, Epic, Ubisoft...)

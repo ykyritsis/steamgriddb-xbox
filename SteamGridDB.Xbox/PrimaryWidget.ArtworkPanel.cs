@@ -53,6 +53,7 @@ namespace SteamGridDB.Xbox
         internal async Task EditArtworkAsync(GameEntry game, Button opener)
         {
             lastFocusedButton = opener;
+            openedWith = opener?.FocusState == FocusState.Keyboard ? FocusState.Keyboard : FocusState.Programmatic;
             CurrentSelectedGame = game;
 
             await LoadGridSelectionPanelAsync(game);
@@ -63,7 +64,8 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private async Task LoadGridSelectionPanelAsync(GameEntry game)
         {
-            GridPanelHeaderText = $"Select artwork for {game.Name} (platform: {game.Platform}, ID: {game.XboxPlatformId})";
+            GridPanelHeaderText = game.Name;
+            RenameButton.Visibility = GamePlatformHelper.IsCustomLibrary(game.Platform) ? Visibility.Visible : Visibility.Collapsed;
 
             await FindArtworkAsync(
                 game.Name ?? $"{game.Platform} / {game.XboxPlatformId}",
@@ -108,7 +110,7 @@ namespace SteamGridDB.Xbox
 
             if (CurrentSelectedGame == game)
             {
-                GridPanelHeaderText = $"Select artwork for {game.Name} (closest SteamGridDB match: {closest.Name})";
+                GridPanelHeaderText = $"{game.Name} (closest match: {closest.Name})";
             }
 
             return await ArtworkOfAsync(client, closest.Id);
@@ -546,7 +548,7 @@ namespace SteamGridDB.Xbox
             CurrentSelectedGame = null;
 
             // Restore focus to the button that opened this panel
-            lastFocusedButton?.Focus(FocusState.Programmatic);
+            lastFocusedButton?.Focus(openedWith);
             lastFocusedButton = null;
 
             // Apply a library change that arrived while the panel was open
@@ -566,9 +568,8 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private async Task LoadGridSelectionByGameIdAsync(SteamGridDbGame game)
         {
-            GridPanelHeaderText = game.IsStoreSearchOnly
-                ? $"Select store artwork for {game.Name}"
-                : $"Select artwork for {game.Name} (SteamGridDB ID: {game.Id})";
+            GridPanelHeaderText = game.Name;
+            RenameButton.Visibility = Visibility.Collapsed;
 
             await FindArtworkAsync(game.Name, game.IsStoreSearchOnly ? (Func<SteamGridDbClient, Task<FoundArtwork>>)null : client => ArtworkOfAsync(client, game.Id), game.Name, null);
         }

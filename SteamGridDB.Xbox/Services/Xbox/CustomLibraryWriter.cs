@@ -90,9 +90,9 @@ namespace SteamGridDB.Xbox.Services.Xbox
         /// <summary>
         /// Reads every custom game (title, program and launch arguments), to recognise games that were added before.
         /// </summary>
-        public static async Task<List<CustomGameEntry>> GetEntriesAsync(bool apps = false)
+        public static async Task<List<CustomGameEntry>> GetEntriesAsync()
         {
-            JsonObject gameCache = GetGameCache(await ReadManifestAsync(apps));
+            JsonObject gameCache = GetGameCache(await ReadManifestAsync());
 
             return gameCache
                 .Where(e => e.Key != "version" && e.Value.ValueType == JsonValueType.Object)
@@ -103,14 +103,14 @@ namespace SteamGridDB.Xbox.Services.Xbox
         /// <summary>
         /// Adds the entries to the manifest, backing the current file up first. Returns the IDs of the added entries.
         /// </summary>
-        public static Task<List<string>> AddEntriesAsync(IEnumerable<CustomGameEntry> entries, bool apps = false) => RunExclusiveAsync(() => AddEntriesCoreAsync(entries, apps));
+        public static Task<List<string>> AddEntriesAsync(IEnumerable<CustomGameEntry> entries) => RunExclusiveAsync(() => AddEntriesCoreAsync(entries));
 
-        private static async Task<List<string>> AddEntriesCoreAsync(IEnumerable<CustomGameEntry> entries, bool apps)
+        private static async Task<List<string>> AddEntriesCoreAsync(IEnumerable<CustomGameEntry> entries)
         {
-            StorageFolder folder = await GetManifestFolderAsync(apps);
-            JsonObject root = await ReadManifestAsync(apps) ?? CreateEmptyManifest();
+            StorageFolder folder = await GetManifestFolderAsync();
+            JsonObject root = await ReadManifestAsync() ?? CreateEmptyManifest();
 
-            await BackupManifestAsync(folder, apps);
+            await BackupManifestAsync(folder);
 
             if (!root.ContainsKey("gameCache") || root["gameCache"].ValueType != JsonValueType.Object)
             {
@@ -147,7 +147,7 @@ namespace SteamGridDB.Xbox.Services.Xbox
                 }
             }
 
-            await CommitAsync(folder, root, apps);
+            await CommitAsync(folder, root, false);
 
             return addedIds;
         }
@@ -242,24 +242,21 @@ namespace SteamGridDB.Xbox.Services.Xbox
         }
 
         /// <summary>
-        /// Whether the library still holds the given changes (the Xbox app can undo them from its memory).
-        /// </summary>
-        public static async Task<bool> HasEntriesAsync(List<CustomGameEntry> expected)
-        {
-            List<CustomGameEntry> current = await GetEntriesAsync();
-
-            return expected.All(e => current.Any(c => c.Id == e.Id && c.Title == e.Title && c.InstallLocation == e.InstallLocation &&
-                c.ExecutableName == e.ExecutableName && c.ExecutableCommandArgs == (e.ExecutableCommandArgs ?? string.Empty)));
-        }
-
-        /// <summary>
         /// Points an existing custom entry at a new image file, backing the manifest up first.
         /// </summary>
         /// <returns>False if no entry with that ID exists.</returns>
         /// <param name="apps">True for an entry in the custom apps list, false for the custom games list.</param>
-        public static Task<bool> SetImagePathAsync(string entryId, string imagePath, bool apps = false) => RunExclusiveAsync(() => SetImagePathCoreAsync(entryId, imagePath, apps));
+        public static Task<bool> SetImagePathAsync(string entryId, string imagePath, bool apps = false) =>
+            RunExclusiveAsync(() => SetValueAsync(entryId, "imagePath", imagePath, WaitingRemovals.SetPathAsync, apps));
 
-        private static async Task<bool> SetImagePathCoreAsync(string entryId, string imagePath, bool apps)
+        /// <summary>
+        /// Gives an existing custom entry another name, backing the manifest up first.
+        /// </summary>
+        /// <returns>False if no entry with that ID exists.</returns>
+        public static Task<bool> RenameAsync(string entryId, string name, bool apps) =>
+            RunExclusiveAsync(() => SetValueAsync(entryId, "title", name, WaitingRemovals.SetNameAsync, apps));
+
+        private static async Task<bool> SetValueAsync(string entryId, string property, string value, Func<string, string, bool, Task> wait, bool apps)
         {
             StorageFolder folder = await GetManifestFolderAsync(apps);
             JsonObject root = await ReadManifestAsync(apps);
@@ -277,7 +274,7 @@ namespace SteamGridDB.Xbox.Services.Xbox
             {
                 string key = GetGameCache(root).FirstOrDefault(e => e.Value.ValueType == JsonValueType.Object && e.Value.GetObject() == entry).Key ?? entryId;
 
-                await WaitingRemovals.SetPathAsync(key, imagePath, apps);
+                await wait(key, value, apps);
                 LastChangeWaits = true;
 
                 return true;
@@ -285,7 +282,7 @@ namespace SteamGridDB.Xbox.Services.Xbox
 
             await BackupManifestAsync(folder, apps);
 
-            entry["imagePath"] = JsonValue.CreateStringValue(imagePath);
+            entry[property] = JsonValue.CreateStringValue(value);
 
             await CommitAsync(folder, root, apps);
 
@@ -364,7 +361,7 @@ namespace SteamGridDB.Xbox.Services.Xbox
             return doomed.Count;
         }
 
-        /// <summary>Whether the last cover change is still to reach the Xbox app, because that was open.</summary>
+        /// <summary>Whether the last cover or name change is still to reach the Xbox app, because that was open.</summary>
         public static bool LastChangeWaits { get; private set; }
 
         /// <summary>Whether the last removal is still to be done in the Xbox app itself, because that was open.</summary>
@@ -460,9 +457,9 @@ namespace SteamGridDB.Xbox.Services.Xbox
         /// <summary>
         /// Returns how many of the given entry IDs are currently in the manifest (to check the Xbox app did not save over them).
         /// </summary>
-        public static async Task<int> CountEntriesAsync(IEnumerable<string> ids, bool apps = false)
+        public static async Task<int> CountEntriesAsync(IEnumerable<string> ids)
         {
-            JsonObject gameCache = GetGameCache(await ReadManifestAsync(apps));
+            JsonObject gameCache = GetGameCache(await ReadManifestAsync());
 
             return ids.Count(id => gameCache.ContainsKey(id));
         }
@@ -515,13 +512,6 @@ namespace SteamGridDB.Xbox.Services.Xbox
         /// player for permission. The Xbox app has to start again after it. False when it was not allowed.
         /// </summary>
         public static Task<bool> MakeEaPlacesAsync() => RunExclusiveAsync(async () => await AskHelperAsync(150, "ea-places") == "ok");
-
-        /// <summary>Where the helper puts the installed apps and their icons, in the widget's own storage.</summary>
-        public const string AppsFolder = helperFolderName + "/apps";
-
-        /// <summary>Has the helper list the installed apps (see Helper\Library\InstalledApps.cs). Null when it did not.</summary>
-        public static Task<StorageFolder> ListInstalledAppsAsync() => RunExclusiveAsync(async () =>
-            await AskHelperAsync(45, "list-apps") != "ok" ? null : await StorageFolder.GetFolderFromPathAsync(System.IO.Path.Combine(ApplicationData.Current.LocalFolder.Path, AppsFolder.Replace('/', '\\'))));
 
         /// <summary>What the helper answers to these requests, or null when it does not.</summary>
         private static async Task<string> AskHelperAsync(int seconds, params string[] requests)
@@ -864,6 +854,11 @@ namespace SteamGridDB.Xbox.Services.Xbox
                         if (WaitingRemovals.PathFor(entry.Key, apps) is string path)
                         {
                             entry.Value.GetObject()["imagePath"] = JsonValue.CreateStringValue(path);
+                        }
+
+                        if (WaitingRemovals.NameFor(entry.Key, apps) is string name)
+                        {
+                            entry.Value.GetObject()["title"] = JsonValue.CreateStringValue(name);
                         }
                     }
 

@@ -13,15 +13,11 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
     /// </summary>
     public static class TitleMatcher
     {
-        /// <summary>Scores at or above this are used without asking the user.</summary>
-        public const double SureScore = 0.9;
-
         private static readonly Regex bracketed = new Regex(@"[\(\[\{][^\)\]\}]*[\)\]\}]");
         private static readonly Regex releaseSuffix = new Regex(@"-[A-Za-z0-9]+$");
         private static readonly Regex version = new Regex(@"(?<![A-Za-z0-9])(v\.?\s?\d+([._]\d+)*[a-z]?|build[ ._-]?\d+|\d+([._]\d+){2,}[a-z]?|\d{6,})(?![A-Za-z0-9])", RegexOptions.IgnoreCase);
         private static readonly Regex tags = new Regex(@"(?<![A-Za-z0-9])(repack|portable|multi\d*|gog|drm[ -]?free|windows|win(32|64)|x(64|86)|pc|setup|installer|early access|incl\w* dlcs?|all dlcs?)(?![A-Za-z0-9])", RegexOptions.IgnoreCase);
         private static readonly Regex joinedWords = new Regex(@"(?<=[a-z])(?=[A-Z0-9])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[0-9])(?=[A-Z][a-z])");
-        private static readonly Regex edition = new Regex(@"[\s:,-]*\b(game of the year|goty|deluxe|digital deluxe|ultimate|definitive|complete|gold|enhanced|special|legendary|anniversary|collector'?s|premium|standard|royal|director'?s cut)(\s+edition)?\s*$|[\s:,-]*\bedition\s*$", RegexOptions.IgnoreCase);
         private static readonly Regex numberedSeries = new Regex(@"^([a-z]{2,5}?)(\d{1,2}|ii|iii|iv|v|vi|vii|viii|ix|x|xi|xii|xiii|xiv|xv|xvi)$");
 
         // Names that say nothing about the game
@@ -130,42 +126,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
         }
 
         /// <summary>
-        /// Names to look a game up by, best first. Empty when the name says nothing about the game.
-        /// </summary>
-        public static List<string> GetSearchNames(string name)
-        {
-            string clean = CleanName(name);
-            var names = new List<string>();
-
-            if (IsGeneric(clean))
-            {
-                return names;
-            }
-
-            AddDistinct(names, ExpandKnownName(clean));
-
-            string[] words = StoreArtworkClient.NormaliseTitle(clean).Split(' ');
-            string expanded = string.Join(" ", words.Select(ExpandSeries));
-
-            if (expanded != string.Join(" ", words))
-            {
-                AddDistinct(names, expanded);
-            }
-
-            AddDistinct(names, clean);
-
-            string withoutEdition = edition.Replace(clean, string.Empty).Trim();
-
-            if (withoutEdition.Length > 2)
-            {
-                AddDistinct(names, withoutEdition);
-            }
-
-            return names;
-        }
-
-        /// <summary>
-        /// How well a store title fits a search name: 1 for the same title, at least SureScore when it only adds a
+        /// How well a store title fits a search name: 1 for the same title, 0.92 when it only adds a
         /// subtitle, and never above 0.6 when the sequel numbers differ.
         /// </summary>
         public static double Score(string searched, string candidate)
@@ -260,13 +221,5 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
         }
 
         private static bool IsNumber(string word) => word.All(char.IsDigit);
-
-        private static void AddDistinct(List<string> names, string name)
-        {
-            if (!string.IsNullOrWhiteSpace(name) && !names.Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase)))
-            {
-                names.Add(name);
-            }
-        }
     }
 }

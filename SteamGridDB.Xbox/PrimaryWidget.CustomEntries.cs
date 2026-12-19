@@ -31,7 +31,7 @@ namespace SteamGridDB.Xbox
 
             ContentDialog confirm = CreateDialog(
                 "Remove from the Xbox app",
-                $"Remove {entry.Name} from the Xbox app's library? This does not uninstall anything; you can add it again later.",
+                $"Remove {entry.Name} from the Xbox app's library? This does not uninstall anything; you can add it again in the Xbox app.",
                 "Remove");
 
             if (await confirm.ShowAsync() != ContentDialogResult.Primary)
@@ -40,6 +40,73 @@ namespace SteamGridDB.Xbox
             }
 
             await RunRemovalAsync(entry.Name, () => CustomLibraryWriter.RemoveEntriesAsync(new[] { entry.XboxPlatformId }, entry.Platform == GamePlatform.App));
+        }
+
+        private async void Rename_Click(object sender, RoutedEventArgs e)
+        {
+            if (CurrentSelectedGame is GameEntry entry && await RenameAsync(entry) && CurrentSelectedGame == entry)
+            {
+                await LoadGridSelectionPanelAsync(entry);   // the covers for this name
+            }
+        }
+
+        /// <summary>Another name for an added game or app. A launcher's game has the name its launcher gives it.</summary>
+        internal async Task<bool> RenameAsync(GameEntry entry)
+        {
+            if (IsBusy)
+            {
+                StatusText.Text = "Please wait for the current operation to finish";
+
+                return false;
+            }
+
+            var box = new TextBox { Text = entry.Name, IsSpellCheckEnabled = false, CornerRadius = new CornerRadius(8) };
+            box.GotFocus += GameSearchBox_GotFocus;
+            box.LostFocus += GameSearchBox_LostFocus;
+
+            if (!await ConfirmAsync(CreateDialog("Name", box, "Save")))
+            {
+                return false;
+            }
+
+            string name = box.Text.Trim();
+
+            if (name.Length == 0 || name == entry.Name)
+            {
+                return false;
+            }
+
+            IsBusy = true;
+
+            try
+            {
+                if (!await CustomLibraryWriter.RenameAsync(entry.XboxPlatformId, name, entry.Platform == GamePlatform.App))
+                {
+                    StatusText.Text = $"{entry.Name} is no longer in the Xbox app";
+
+                    return false;
+                }
+
+                entry.Name = name;
+                entry.SteamGridDbGameId = null;   // belongs to the old name
+                entry.HasSteamGridDBMatch = false;
+                StatusText.Text = CustomLibraryWriter.LastChangeWaits ? $"Now called {name} - {restartHint}" : $"Now called {name}";
+
+                // What is on screen is right already
+                loadedManifestSignature = null;
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = $"Could not change the name: {ex.Message}";
+
+                return false;
+            }
+            finally
+            {
+                IsBusy = false;
+            }
         }
 
         private async Task RunRemovalAsync(string what, Func<Task<int>> remove)

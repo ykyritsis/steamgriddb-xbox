@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 
 using Windows.Data.Json;
+using Windows.UI.Xaml;
 
 using SteamGridDB.Xbox.Models;
 using SteamGridDB.Xbox.Services;
@@ -14,9 +15,12 @@ namespace SteamGridDB.Xbox
     // What the OptiHelper tab knows, shown on the Library tab: which games have OptiScaler in them.
     public sealed partial class PrimaryWidget : IHubPage
     {
-        public (string Button, string Text)[] Hints => selectedTab == LibraryTab.AddGames
-            ? new[] { ("A", "Select"), ("Y", "Add"), ("B", "Back") }
-            : new[] { ("A", "Select"), ("Y", "Fix"), ("View", "Search"), ("X", "Restart Xbox app") };
+        // A controller is on an Edit button
+        private bool onEdit;
+
+        public (string Button, string Text)[] Hints => new[] { ("A", onEdit ? "Edit" : "Select"), ("Y", "Fix"), ("View", "Search") }
+            .Concat(AppsTab.Visibility == Visibility.Visible ? new[] { ("LT RT", "Games, Apps") } : new (string, string)[0])
+            .Concat(new[] { ("X", "Restart Xbox app") }).ToArray();
 
         public void SetActive(bool active)
         {

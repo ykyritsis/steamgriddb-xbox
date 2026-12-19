@@ -61,17 +61,12 @@ namespace SteamGridDB.Xbox
         private enum LibraryTab
         {
             Games,
-            AddGames
+            Apps
         }
 
         private LibraryTab selectedTab = LibraryTab.Games;
 
         private XboxGameBarWidget gameBarWidget;
-
-        /// <summary>
-        /// Titles of the games the Xbox app listed at the last load, so the Add games tab does not offer them again.
-        /// </summary>
-        internal List<string> ListedTitles { get; private set; } = new List<string>();
 
         internal static readonly string ThirdPartyLibrariesPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             @"AppData\Local\Packages\Microsoft.GamingApp_8wekyb3d8bbwe\LocalState\ThirdPartyLibraries");
@@ -107,6 +102,9 @@ namespace SteamGridDB.Xbox
         private static readonly HttpClient sharedHttpClient = new HttpClient();
 
         private Button lastFocusedButton;
+
+        // How it was pressed, so a controller finds its place again and a mouse leaves no mark
+        private FocusState openedWith = FocusState.Programmatic;
 
         // Set while the library is loading or a bulk operation runs, so they cannot overlap
         private bool busy;
@@ -170,11 +168,16 @@ namespace SteamGridDB.Xbox
             StateGlyph.Visibility = working ? Visibility.Collapsed : Visibility.Visible;
             StateGlyph.Glyph = wrong.Count > 0 ? "\uE7BA" : "\uE73E";
             StateGlyph.Foreground = Palette.Get(wrong.Count > 0 ? "Amber" : games > 0 ? "Accent" : "Muted");
-            StateText.Text = wrong.Count > 0 ? string.Join("  \u2022  ", wrong) : games > 0 ? Count(games, "game") : working ? "Looking for your games" : "No games yet";
+            StateText.Text = wrong.Count > 0 ? string.Join("  \u2022  ", wrong) : games > 0 ? "All set" : working ? "Looking for your games" : "No games yet";
             Windows.UI.Xaml.Automation.AutomationProperties.SetName(StateButton, StateText.Text);
 
+            int apps = GameEntries.Count(g => g.Platform == GamePlatform.App);
+            GamesCount.Text = games > 0 ? games.ToString() : string.Empty;
+            AppsCount.Text = apps > 0 ? apps.ToString() : string.Empty;
+            AppsTab.Visibility = apps > 0 || selectedTab == LibraryTab.Apps ? Visibility.Visible : Visibility.Collapsed;
+
             FixLibraryButton.Content = wrong.Count > 0 ? "Fix" : "Show in Xbox app";
-            FixLibraryButton.Visibility = selectedTab == LibraryTab.Games && !working && (wrong.Count > 0 || XboxAppIsBehind) ? Visibility.Visible : Visibility.Collapsed;
+            FixLibraryButton.Visibility = !working && (wrong.Count > 0 || XboxAppIsBehind) ? Visibility.Visible : Visibility.Collapsed;
         }
 
         // Incremented every time the artwork panel opens or closes, so late results from a previous game are discarded
@@ -254,7 +257,7 @@ namespace SteamGridDB.Xbox
             StartNotes();
 
             pageReady = true;
-            AddGames.CountChanged += AddGames_CountChanged;
+            MarkTab();
             Loaded += PrimaryWidget_Loaded;
             Unloaded += (s, e) => StopWatching();
         }
@@ -276,34 +279,9 @@ namespace SteamGridDB.Xbox
             {
                 if (sender.Visible && !IsBusy)
                 {
-                    await AddGames.RescanIfStaleAsync();
                     await CheckCoversWhenShownAsync();
                 }
             });
-        }
-
-        /// <summary>
-        /// Reserves the Xbox app's library for a change by the Add games tab. False while something else is running.
-        /// </summary>
-        internal bool TryBeginLibraryChange()
-        {
-            if (IsBusy)
-            {
-                return false;
-            }
-
-            IsBusy = true;
-
-            return true;
-        }
-
-        internal void EndLibraryChange()
-        {
-            IsBusy = false;
-
-            // Show the added games on the Games tab too
-            manifestReloadPending = true;
-            ReloadIfPending();
         }
 
         private async void PrimaryWidget_Loaded(object sender, RoutedEventArgs e)
@@ -326,32 +304,6 @@ namespace SteamGridDB.Xbox
             (FixLibraryButton.Visibility == Visibility.Visible ? FixLibraryButton : StateButton).Focus(FocusState.Programmatic);
         }
 
-        private void Back_Click(object sender, RoutedEventArgs e)
-        {
-            SelectTab(LibraryTab.Games);
-        }
-
-        private async void AddGamesTab_Click(object sender, RoutedEventArgs e)
-        {
-            SelectTab(LibraryTab.AddGames);
-
-            if (!IsBusy)
-            {
-                await AddGames.RescanIfStaleAsync();
-            }
-        }
-
-        private async void AddGamesButton_Click(object sender, RoutedEventArgs e)
-        {
-            await AddGames.AddAsync();
-        }
-
-        internal void UpdateAddButton(bool enabled, string text)
-        {
-            AddGamesButton.IsEnabled = enabled;
-            AddGamesButton.Content = text;
-        }
-
         /// <summary>
         /// The Games tab's entry for a custom game; null when it is not listed there.
         /// </summary>
@@ -360,30 +312,36 @@ namespace SteamGridDB.Xbox
             return GameEntries.FirstOrDefault(g => g.Platform == GamePlatform.Custom && string.Equals(g.XboxPlatformId, id, StringComparison.OrdinalIgnoreCase));
         }
 
-        private void AddGames_CountChanged(int count)
-        {
-            PlusCount.Text = count.ToString();
-            PlusCount.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            Windows.UI.Xaml.Automation.AutomationProperties.SetName(PlusButton, count > 0 ? $"Add a game, {count} found" : "Add a game");
-            ShowState();
-        }
+        private void GamesTab_Click(object sender, RoutedEventArgs e) => SelectTab(LibraryTab.Games);
+
+        private void AppsTab_Click(object sender, RoutedEventArgs e) => SelectTab(LibraryTab.Apps);
 
         private void SelectTab(LibraryTab tab)
         {
-            selectedTab = tab;
+            if (selectedTab == tab)
+            {
+                return;
+            }
 
-            bool adding = tab == LibraryTab.AddGames;
-            AddGames.Visibility = adding ? Visibility.Visible : Visibility.Collapsed;
-            LibraryListPanel.Visibility = adding ? Visibility.Collapsed : Visibility.Visible;
-            AddGamesButton.Visibility = AddGames.Visibility;
-            BackButton.Visibility = AddGames.Visibility;
-            StateButton.Visibility = LibraryListPanel.Visibility;
-            SearchButton.Visibility = LibraryListPanel.Visibility;
-            PlusButton.Visibility = LibraryListPanel.Visibility;
+            selectedTab = tab;
+            MarkTab();
             ShowSearch(false);
-            ShowState();
+
+            // Before its row goes, or the focus would end up at the top of the widget
+            (tab == LibraryTab.Apps ? AppsTab : GamesTab).Focus(FocusState.Keyboard);
+            RefreshDisplayedEntries();
             HubPage.Current?.ShowHints();
-            (adding ? BackButton : PlusButton).Focus(FocusState.Programmatic);
+        }
+
+        private void MarkTab()
+        {
+            foreach (Button button in new[] { GamesTab, AppsTab })
+            {
+                bool open = button == AppsTab == (selectedTab == LibraryTab.Apps);
+                button.Background = Palette.Get(open ? "Pill" : "Clear");
+                button.Foreground = Palette.Get(open ? "White" : "Muted");
+                Windows.UI.Xaml.Automation.AutomationProperties.SetItemStatus(button, open ? "open" : string.Empty);
+            }
         }
 
         private void SearchButton_Click(object sender, RoutedEventArgs e) => ShowSearch(SearchGamesBox.Visibility == Visibility.Collapsed);
@@ -408,7 +366,7 @@ namespace SteamGridDB.Xbox
         }
 
         /// <summary>
-        /// Fills the list: games with something wrong first, then by name, and apps last.
+        /// Fills the list of the open tab: what has something wrong with it first, then by name.
         /// </summary>
         private void RefreshDisplayedEntries()
         {
@@ -417,8 +375,9 @@ namespace SteamGridDB.Xbox
             string search = SearchGamesBox.Text.Trim();
 
             IEnumerable<GameEntry> items = ComingBack.Concat(GameEntries)
+                .Where(g => g.Platform == GamePlatform.App == (selectedTab == LibraryTab.Apps))
                 .Where(g => search.Length == 0 || g.Name?.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0)
-                .OrderBy(g => g.Platform == GamePlatform.App ? 2 : g.HasProblem ? 0 : 1)
+                .OrderBy(g => g.HasProblem && g.Platform != GamePlatform.App ? 0 : 1)
                 .ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase);
 
             foreach (GameEntry entry in items)
@@ -431,7 +390,7 @@ namespace SteamGridDB.Xbox
             // Only explain an empty list once the library has actually loaded
             bool listShown = GameEntriesListView.Visibility == Visibility.Visible && !IsBusy;
 
-            EmptyTabText.Text = search.Length > 0 ? $"No games match \"{search}\"." : "No games found.";
+            EmptyTabText.Text = search.Length > 0 ? $"Nothing matches \"{search}\"." : selectedTab == LibraryTab.Apps ? "No apps. Add them in the Xbox app and they show up here." : "No games found.";
             EmptyTabText.Visibility = listShown && DisplayedEntries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 

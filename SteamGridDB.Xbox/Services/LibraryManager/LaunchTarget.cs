@@ -18,12 +18,6 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
         // Opens links of other launchers (heroic://..., com.epicgames.launcher://...)
         public const string LinkOpener = @"C:\Windows\explorer.exe";
 
-        /// <summary>In front of an app's ID, for Windows to start it.</summary>
-        public const string StoreApps = @"shell:AppsFolder\";
-
-        private static readonly string[] fileTypes = { ".exe", ".bat", ".cmd", ".url" };
-
-        public static bool IsSupported(string path) => fileTypes.Contains(Path.GetExtension(path ?? string.Empty), StringComparer.OrdinalIgnoreCase);
 
         /// <summary>
         /// Fills in the entry's program, folder and arguments.
@@ -101,38 +95,6 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
             bool isPlainProgram = GetFile(entry) == Path.Combine(entry.InstallLocation, entry.ExecutableName);
 
             return string.IsNullOrEmpty(newArguments) && isPlainProgram ? entry.ExecutableCommandArgs : newArguments;
-        }
-
-        /// <summary>
-        /// What starts the game, in a few words for the list.
-        /// </summary>
-        public static string Describe(CustomGameEntry entry)
-        {
-            string file = GetFile(entry);
-
-            if (file != null)
-            {
-                return Path.GetFileName(file);
-            }
-
-            string scheme = Regex.Match(entry.ExecutableCommandArgs, @"([A-Za-z][A-Za-z0-9+.\-]*)://").Groups[1].Value.ToLowerInvariant();
-
-            switch (scheme)
-            {
-                case "":
-                    return "Starts with " + RecompLauncherLibrary.SourceName;
-                case "steam":
-                    return "Starts with Steam";
-                case "uplay":
-                    return "Starts with Ubisoft Connect";
-                case "com.epicgames.launcher":
-                    return "Starts with Epic Games";
-                case "http":
-                case "https":
-                    return "Opens a web page";
-                default:
-                    return "Starts with " + scheme;
-            }
         }
 
         /// <summary>RecompLauncher's ID of the game; empty for other entries.</summary>

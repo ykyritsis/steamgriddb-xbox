@@ -15,6 +15,7 @@ namespace SteamGridDB.Xbox.Services.Xbox
     public sealed class XboxCatalog
     {
         private readonly HashSet<string> shown = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> titles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private DateTime written;
 
         /// <summary>False when there is no catalog to go by: then nothing is judged.</summary>
@@ -44,6 +45,11 @@ namespace SteamGridDB.Xbox.Services.Xbox
                         if (item.TryGetValue("storeId", out IJsonValue id) && id.ValueType == JsonValueType.String)
                         {
                             catalog.shown.Add(Plain(id.GetString()));
+
+                            if (item.TryGetValue("title", out IJsonValue title) && title.ValueType == JsonValueType.String)
+                            {
+                                catalog.titles[Plain(id.GetString())] = title.GetString().Replace("™", string.Empty).Replace("®", string.Empty).Trim();
+                            }
                         }
                     }
 
@@ -86,6 +92,9 @@ namespace SteamGridDB.Xbox.Services.Xbox
 
         /// <summary>A game of a launcher, as "ubi:5870".</summary>
         public bool Shows(string storeId) => shown.Contains(storeId);
+
+        /// <summary>The name the Xbox app shows for a game of a launcher, as "ea:71061"; null when it has none.</summary>
+        public string TitleOf(string storeId) => titles.TryGetValue(storeId, out string title) && title.Length > 0 ? title : null;
 
         public bool ShowsSteam(string appId) => shown.Contains("steam:" + appId);
 

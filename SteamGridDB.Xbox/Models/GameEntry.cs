@@ -341,7 +341,10 @@ namespace SteamGridDB.Xbox.Models
             }
         }
 
-        public string EditLabel => $"Change the cover of {Name}";
+        /// <summary>What the Xbox app calls a launcher's game, as "steam:730"; null for what was added by hand.</summary>
+        public string StoreId { get; set; }
+
+        public string EditLabel => $"Edit {Name}";
 
         /// <summary>The Xbox app does not know this game yet, so there is nowhere to put a cover.</summary>
         public Visibility CoverButtonVisibility => ImageFolder != null || GamePlatformHelper.IsCustomLibrary(Platform) ? Visibility.Visible : Visibility.Collapsed;
@@ -351,6 +354,8 @@ namespace SteamGridDB.Xbox.Models
         /// <summary>After the store's name in the list: what is wrong with this game, or nothing.</summary>
         public string ProblemLabel => !HasProblem ? string.Empty
             : "  \u2022  " + (IsMissing ? "Not installed" : NotShown || IsPendingInXboxApp ? "Not in the Xbox app" : "No cover");
+
+        public string PlaceholderGlyph => Platform == GamePlatform.App ? "\uE71D" : "\uE7FC";
 
         public double CoverOpacity => IsMissing ? 0.35 : 1;
 

@@ -145,12 +145,6 @@ namespace SteamGridDB.Xbox.Services.Artwork
             }
 
             StorageFile program = await StorageFile.GetFileFromPathAsync(launchTarget);
-
-            if (launchTarget.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
-            {
-                return await program.OpenReadAsync();   // the icon itself, from the list of installed apps
-            }
-
             StorageItemThumbnail thumbnail = await program.GetThumbnailAsync(ThumbnailMode.SingleItem, requestedIconSize, ThumbnailOptions.ResizeThumbnail);
 
             return thumbnail;

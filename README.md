@@ -31,14 +31,13 @@ This started as a fork of [SteamGridDB for Xbox](https://github.com/lirrik/steam
 
 <img src="docs/library.png" alt="The Library tab with a cover for every game" width="330" align="right">
 
-- **One list, one Fix button.** The top line says how many games you have or what is wrong. Fix shows only when it is needed: it brings back missing games, removes doubles and finds covers, in one press.
+- **One list, one Fix button.** The top line says how many games you have or what is wrong. Fix shows only when it is needed: it brings back missing games, finds games that moved and finds covers, in one press. Doubles go by themselves.
 - **Steam, EA, Ubisoft and Battle.net games show by themselves.** The widget repairs what the Xbox app reads from each launcher, so they are real entries, not copies.
 - **Square art from more places:** SteamGridDB, plus the Xbox, PlayStation and Nintendo stores and IGN. It works without a SteamGridDB key too.
 - **Your own image** from a link or a file.
 - **Covers that stay:** the ones you picked are put back if the Xbox app resets them, and newly installed games get a cover by themselves.
-- **Press + to add games** without a launcher: any folder of DRM-free games, Epic or [RecompLauncher](https://github.com/elripalda/RecompLauncher). Name, program and cover are found for you.
-- **Press a game** to change its cover, go back to the original, or remove one you added. Games that moved are found again by Fix.
-- **Apps too:** pick any installed app from a list, and it shows up under My apps in the Xbox app with its own cover.
+- **Edit** next to each game opens its covers. Press the game itself to go back to the original or remove one you added. Games that moved are found again by Fix.
+- **Apps too:** what you added to My apps in the Xbox app has a list of its own here, with names and covers you can change.
 
 <br clear="right">
 

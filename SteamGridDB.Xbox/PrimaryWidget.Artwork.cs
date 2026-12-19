@@ -42,7 +42,7 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private async void ForceRestartButton_Click(object sender, RoutedEventArgs e) => await AskAndRefreshAsync(true);
 
-        private static bool XboxAppIsBehind => artworkChangedSinceXboxRestart || WaitingRemovals.Count + WaitingRemovals.CoverCount > 0;
+        private static bool XboxAppIsBehind => artworkChangedSinceXboxRestart || WaitingRemovals.Any;
 
         /// <param name="ask">Asked anyway when the restart would cost the player their Steam games.</param>
         private async Task AskAndRefreshAsync(bool ask)

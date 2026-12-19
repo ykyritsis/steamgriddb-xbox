@@ -3,7 +3,7 @@
   <!-- The widget's full-trust helper (see Entry.cs). .NET Framework 4.8 ships with every Windows 10/11 PC, so nothing
        extra is installed; modern C# still works for the language features it uses. -->
   <PropertyGroup>
-    <Version>2.6.16</Version>
+    <Version>2.6.17</Version>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
     <LangVersion>latest</LangVersion>
@@ -26,7 +26,6 @@
     <Reference Include="System.Drawing" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Web.Extensions" />
-    <Reference Include="Microsoft.CSharp" />
   </ItemGroup>
 
 </Project>

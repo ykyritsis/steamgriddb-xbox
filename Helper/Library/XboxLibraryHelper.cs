@@ -68,16 +68,6 @@ internal static class XboxLibraryHelper
                 return 0;
             }
 
-            // "Add apps": what is installed, with icons
-            string listApps = Path.Combine(workFolder, "list-apps");
-            if (File.Exists(listApps))
-            {
-                File.Delete(listApps);
-                LibraryManager.InstalledApps.Write(Path.Combine(workFolder, "apps"));
-                WriteResult(workFolder, "ok");
-                return 0;
-            }
-
             string xboxLocalState = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", XboxPackageFamilyName, "LocalState");
 

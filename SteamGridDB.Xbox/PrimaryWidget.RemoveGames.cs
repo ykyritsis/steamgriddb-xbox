@@ -64,7 +64,7 @@ namespace SteamGridDB.Xbox
             missingGames = missing.OrderBy(r => r.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
         }
 
-        private static async Task<List<RemovalRow>> CheckAddedGamesAsync(HashSet<string> steam)
+        private async Task<List<RemovalRow>> CheckAddedGamesAsync(HashSet<string> steam)
         {
             List<ScannedGame> recomps = await Task.Run(() =>
             {
@@ -99,6 +99,8 @@ namespace SteamGridDB.Xbox
                     IsMissing = problem != null && !problem.EndsWith("is not connected", StringComparison.Ordinal)
                 });
             }
+
+            await Task.Run(() => FindMoved(games, recomps));
 
             return rows;
         }

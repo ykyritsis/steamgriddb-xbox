@@ -221,13 +221,9 @@ namespace SteamGridDB.Xbox
                 Add("Restore original cover", RestoreBackup_Click);
             }
 
-            if (game.Platform == GamePlatform.Custom)
-            {
-                Add("Change name or program", async (s, a) => await AddGames.EditAddedAsync(game));
-            }
-
             if (GamePlatformHelper.IsCustomLibrary(game.Platform))
             {
+                Add("Change name", async (s, a) => await RenameAsync(game));
                 Add("Remove from the Xbox app", RemoveCustomEntry_Click);
             }
 
@@ -261,47 +257,119 @@ namespace SteamGridDB.Xbox
             }
         }
 
+        // Right goes from a game to its Edit button and Left back, whatever the list makes of these keys
+        private void Game_KeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (IsRight(e.Key) && ((Grid)((Button)sender).Parent).Children[1] is Button edit && edit.Visibility == Visibility.Visible)
+            {
+                e.Handled = edit.Focus(FocusState.Keyboard);
+            }
+        }
+
+        private void Edit_KeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (IsLeft(e.Key))
+            {
+                e.Handled = ((Button)((Grid)((Button)sender).Parent).Children[0]).Focus(FocusState.Keyboard);
+            }
+            else if (IsRight(e.Key))
+            {
+                e.Handled = true;   // nothing further to the right
+            }
+        }
+
+        private static bool IsRight(VirtualKey key) => key == VirtualKey.GamepadDPadRight || key == VirtualKey.GamepadLeftThumbstickRight || key == VirtualKey.Right;
+
+        private static bool IsLeft(VirtualKey key) => key == VirtualKey.GamepadDPadLeft || key == VirtualKey.GamepadLeftThumbstickLeft || key == VirtualKey.Left;
+
+        private void Edit_GotFocus(object sender, RoutedEventArgs e)
+        {
+            var button = (Button)sender;
+
+            if (button.FocusState == FocusState.Keyboard)
+            {
+                button.Background = Palette.Get("Accent");
+                button.Foreground = Palette.Get("Surface");
+                onEdit = true;
+                HubPage.Current?.ShowHints();
+            }
+        }
+
+        private void Edit_LostFocus(object sender, RoutedEventArgs e)
+        {
+            var button = (Button)sender;
+            button.Background = Palette.Get("Row");
+            button.Foreground = Palette.Get("Soft");
+
+            if (onEdit)
+            {
+                onEdit = false;
+                HubPage.Current?.ShowHints();
+            }
+        }
+
+        /// <summary>The triggers change between games and apps. Asked before the list, which would turn a page with them.</summary>
+        private void Page_PreviewKeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if ((e.Key == VirtualKey.GamepadLeftTrigger || e.Key == VirtualKey.GamepadRightTrigger) && !IsInTheMiddle && AppsTab.Visibility == Visibility.Visible)
+            {
+                e.Handled = true;
+
+                if (!e.KeyStatus.WasKeyDown)
+                {
+                    SelectTab(e.Key == VirtualKey.GamepadRightTrigger ? LibraryTab.Apps : LibraryTab.Games);
+                }
+            }
+        }
+
         /// <summary>
-        /// Controller shortcuts: Y presses the button at the top, X restarts the Xbox app, View searches and B goes back from adding.
+        /// Controller shortcuts: Y presses the button at the top, X restarts the Xbox app, View searches and B closes the editor.
         /// </summary>
         private void Page_KeyDown(object sender, KeyRoutedEventArgs e)
         {
             // Ignore presses while a dialog is open: a second ContentDialog cannot be shown
-            if (e.Handled || IsBusy || fixing || Windows.UI.Xaml.Media.VisualTreeHelper.GetOpenPopups(Window.Current).Count > 0)
+            if (e.Handled || Windows.UI.Xaml.Media.VisualTreeHelper.GetOpenPopups(Window.Current).Count > 0)
+            {
+                return;
+            }
+
+            if (IsInTheMiddle)
+            {
+                if (e.Key == VirtualKey.GamepadB || e.Key == VirtualKey.Escape)
+                {
+                    e.Handled = true;
+
+                    if (GridSelectionPanel.Visibility == Visibility.Visible)
+                    {
+                        CloseGridPanel_Click(this, new RoutedEventArgs());
+                    }
+                    else
+                    {
+                        CloseSearchPanel_Click(this, new RoutedEventArgs());
+                    }
+                }
+
+                return;
+            }
+
+            if (IsBusy || fixing)
             {
                 return;
             }
 
             switch (e.Key)
             {
-                case VirtualKey.GamepadY:
+                case VirtualKey.GamepadY when FixLibraryButton.Visibility == Visibility.Visible:
                     e.Handled = true;
-
-                    if (selectedTab != LibraryTab.AddGames)
-                    {
-                        if (FixLibraryButton.Visibility == Visibility.Visible)
-                        {
-                            FixLibraryButton_Click(FixLibraryButton, new RoutedEventArgs());
-                        }
-                    }
-                    else if (AddGamesButton.IsEnabled)
-                    {
-                        AddGamesButton_Click(AddGamesButton, new RoutedEventArgs());
-                    }
-
+                    FixLibraryButton_Click(FixLibraryButton, new RoutedEventArgs());
                     break;
                 case VirtualKey.GamepadX:
                     e.Handled = true;
                     ForceRestartButton_Click(this, new RoutedEventArgs());
                     break;
-                case VirtualKey.GamepadView when selectedTab != LibraryTab.AddGames:
+                case VirtualKey.GamepadView:
                     e.Handled = true;
                     ShowSearch(SearchGamesBox.Visibility == Visibility.Collapsed);
-                    break;
-                case VirtualKey.GamepadB when selectedTab == LibraryTab.AddGames:
-                case VirtualKey.Escape when selectedTab == LibraryTab.AddGames:
-                    e.Handled = true;
-                    SelectTab(LibraryTab.Games);
                     break;
             }
         }

@@ -9,7 +9,7 @@ using Windows.Storage;
 namespace SteamGridDB.Xbox.Services.Xbox
 {
     /// <summary>
-    /// Changes made while the Xbox app was open: games and apps removed, and covers moved to a file of the widget's own. The Xbox app would undo the change unless it is
+    /// Changes made while the Xbox app was open: games and apps removed or renamed, and covers moved to a file of the widget's own. The Xbox app would undo the change unless it is
     /// restarted, and nobody wants it to close in front of them. So the widget leaves them out from that moment on, and they
     /// go from the Xbox app's own list with its next restart.
     /// </summary>
@@ -23,6 +23,9 @@ namespace SteamGridDB.Xbox.Services.Xbox
         // Key in the library -> the cover file it is to use
         private static Dictionary<string, string>[] paths;
 
+        // Key in the library -> the name it is to have
+        private static Dictionary<string, string>[] names;
+
         public static async Task EnsureLoadedAsync()
         {
             if (lists != null)
@@ -32,6 +35,7 @@ namespace SteamGridDB.Xbox.Services.Xbox
 
             var loaded = new[] { Empty(), Empty() };
             var loadedPaths = new[] { Empty(), Empty() };
+            var loadedNames = new[] { Empty(), Empty() };
 
             try
             {
@@ -48,6 +52,11 @@ namespace SteamGridDB.Xbox.Services.Xbox
                         {
                             loadedPaths[i][entry.Key] = entry.Value.GetString();
                         }
+
+                        foreach (KeyValuePair<string, IJsonValue> entry in root.GetNamedObject(i == 1 ? "appNames" : "gameNames", new JsonObject()))
+                        {
+                            loadedNames[i][entry.Key] = entry.Value.GetString();
+                        }
                     }
                 }
             }
@@ -57,6 +66,7 @@ namespace SteamGridDB.Xbox.Services.Xbox
             }
 
             paths = paths ?? loadedPaths;
+            names = names ?? loadedNames;
             lists = lists ?? loaded;
         }
 
@@ -66,13 +76,12 @@ namespace SteamGridDB.Xbox.Services.Xbox
 
         private static Dictionary<string, string> Paths(bool apps) => paths == null ? Empty() : paths[apps ? 1 : 0];
 
-        /// <summary>Removals the Xbox app has not had yet.</summary>
-        public static int Count => List(false).Count + List(true).Count;
+        private static Dictionary<string, string> Names(bool apps) => names == null ? Empty() : names[apps ? 1 : 0];
 
-        /// <summary>Covers the Xbox app is not pointed at yet.</summary>
-        public static int CoverCount => Paths(false).Count + Paths(true).Count;
+        /// <summary>Whether there is something the Xbox app has not had yet.</summary>
+        public static bool Any => CountOf(false) + CountOf(true) > 0;
 
-        public static int CountOf(bool apps) => List(apps).Count + Paths(apps).Count;
+        public static int CountOf(bool apps) => List(apps).Count + Paths(apps).Count + Names(apps).Count;
 
         /// <summary>The cover file an entry is to use, or null.</summary>
         public static string PathFor(string key, bool apps) => Paths(apps).TryGetValue(key, out string path) ? path : null;
@@ -81,6 +90,16 @@ namespace SteamGridDB.Xbox.Services.Xbox
         {
             await EnsureLoadedAsync();
             Paths(apps)[key] = path;
+            await SaveAsync();
+        }
+
+        /// <summary>The name an entry is to have, or null.</summary>
+        public static string NameFor(string key, bool apps) => Names(apps).TryGetValue(key, out string name) ? name : null;
+
+        public static async Task SetNameAsync(string key, string name, bool apps)
+        {
+            await EnsureLoadedAsync();
+            Names(apps)[key] = name;
             await SaveAsync();
         }
 
@@ -107,6 +126,7 @@ namespace SteamGridDB.Xbox.Services.Xbox
             {
                 List(apps).Clear();
                 Paths(apps).Clear();
+                Names(apps).Clear();
                 await SaveAsync();
             }
 
@@ -136,6 +156,15 @@ namespace SteamGridDB.Xbox.Services.Xbox
                 }
 
                 root[i == 1 ? "appCovers" : "gameCovers"] = covers;
+
+                var titles = new JsonObject();
+
+                foreach (KeyValuePair<string, string> entry in names[i])
+                {
+                    titles[entry.Key] = JsonValue.CreateStringValue(entry.Value);
+                }
+
+                root[i == 1 ? "appNames" : "gameNames"] = titles;
             }
 
             StorageFile file = await ApplicationData.Current.LocalFolder.CreateFileAsync(fileName, CreationCollisionOption.ReplaceExisting);
