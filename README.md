@@ -9,7 +9,7 @@
   <a href="LICENSE.txt"><img src="https://img.shields.io/github/license/ykyritsis/steamgriddb-xbox?color=555" alt="Licence"></a>
 </p>
 
-**Xbox Library Manager** is one Xbox Game Bar widget for looking after your PC games. It gives every game in the Xbox app a proper cover, adds the games the app misses, streams the games of your gaming PC, tunes the game you are playing, and shows what your PC is busy with. It is made for handhelds like the ROG Xbox Ally and works the same on a desktop.
+**Xbox Library Manager** is one Xbox Game Bar widget for looking after your PC games. It gives every game in the Xbox app a proper cover, brings back the Steam, EA and Ubisoft games the app misses, streams the games of your gaming PC, tunes the game you are playing, and shows what your PC is busy with. It is made for handhelds like the ROG Xbox Ally and works the same on a desktop.
 
 [**Download**](https://github.com/ykyritsis/steamgriddb-xbox/releases/latest) · [Install](#install) · [What it does](#what-it-does) · [How it differs from the original](#how-it-differs-from-the-original) · [Is it safe?](#is-it-safe) · [Changelog](CHANGELOG.md)
 
@@ -121,8 +121,8 @@ Something not working? Press the **gear** at the top and pick **Report a problem
 | **Without an API key** | Nothing loads | Works, with store covers |
 | **Covers** | Saved as downloaded, could be overwritten | Converted to the right format, cropped square, protected |
 | **Missing games** | One bad entry hid the rest of that store | Every entry is read on its own |
-| **Games the Xbox app misses** | – | Found and added, with name, program and cover |
-| **Games and apps you added** | Covers, if they had one already | Covers, icons, edit, repair, remove one or several |
+| **Games the Xbox app misses** | – | What the app reads from Steam, EA and Ubisoft is repaired, so it finds them itself |
+| **Games and apps you added** | Covers, if they had one already | Covers, icons, rename, repair, remove, doubles found |
 | **Streaming from your PC** | – | Moonlight games, also as covers in the Xbox app |
 | **Game tuning** | – | OptiScaler, Lossless Scaling, borderless |
 | **System monitor** | – | Task Manager tab |
@@ -134,6 +134,7 @@ The full list, with the reasons, is in the [changelog](CHANGELOG.md).
 
 - **Anti-cheat:** OptiScaler works by placing files that the game loads, so the widget never installs it where it finds anti-cheat. Detection covers the common systems but can't promise to know every one, so don't use OptiScaler in competitive online games. Borderless and Lossless Scaling stay outside the game.
 - **What it changes:** the Xbox app's cover images and its list of custom games, files of games you install OptiScaler in, and Lossless Scaling's settings. It backs up what it replaces.
+- **What it does for missing games:** it writes the game details of Steam and the game list of Ubisoft Connect in the form the Xbox app reads. With regular Steam it adds the program of EA games you have on Steam to Steam's own details file. For some EA games it makes an empty folder in the game's folder, and it can set EA to connect when the Xbox app starts. A small background part starts with Windows to keep this right. You can turn it off in Windows' Settings > Apps > Startup.
 - **Why file system access:** Game Bar widgets run in a sandbox. Without this permission the widget can't see the Xbox app's covers or your games.
 - **What it sends:** game names and IDs, to the art and store services above, to find names and covers. It asks GitHub for updates. Streaming stays between your device and your PC. There is no account and no tracking.
 - **Antivirus warnings:** the package is signed with the project's own certificate, so Windows asks you to trust it once. A single scanner may flag the helper program, because it ends tasks and edits game files. All the source is here, and releases are built from it by [GitHub Actions](.github/workflows/build.yml).
@@ -142,7 +143,7 @@ The full list, with the reasons, is in the [changelog](CHANGELOG.md).
 
 - The Xbox app shows a new cover after it restarts. **Show in Xbox app** does that for you.
 - The built-in launcher tiles (Steam, Battle.net, EA app and so on) are part of the Xbox app and can't be changed.
-- The Xbox app's custom game list has no official documentation, so an update to the app could break adding games until this widget catches up.
+- The Xbox app's custom game list has no official documentation, so an update to the app could break changing it until this widget catches up.
 - Streaming needs a PC that is already paired in Moonlight. **End stream** depends on the PC: while a game is still loading, Vibeshine has taken up to three minutes to close it, and it can lose track of slow starting games and leave them open.
 - SteamGridDB results show the first 50 square covers and 50 icons. Demos need a manual search.
 - 3x and 4x XeSS frame generation need an Intel Arc GPU.

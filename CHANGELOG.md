@@ -2,10 +2,16 @@
 
 ## 2.6.19
 
-The Xbox app can show games from Steam, Ubisoft, EA and Battle.net by itself. Launcher updates broke that. The widget now repairs what the Xbox app reads, so these games show as real Steam, Ubisoft or EA games and you don't need to add copies of them.
+**Games missing from the Xbox app? This version brings them back.** The Xbox app can show your Steam, Ubisoft, EA and Battle.net games by itself, but launcher updates broke that. The widget repairs what the Xbox app reads, so they show up as real games of their launcher instead of copies.
+
+- **One Fix button** finds missing games, removes doubles and fills in covers.
+- **A simpler Library,** with games and apps apart and an Edit button you can reach with a controller.
+- **Gone:** adding games from the widget. Add them in the Xbox app, and the widget picks them up.
+
+The details:
 
 **New**
-- **Steam games show by themselves again:** newer Steam versions (now in the Steam beta) keep their game details in a new format and remove the file the Xbox app reads. The widget makes that file from Steam's own data and puts it back each time Steam removes it.
+- **Steam games show by themselves again:** newer Steam versions (first seen in the Steam beta) keep their game details in a new format and remove the file the Xbox app reads. The widget makes that file from Steam's own data and puts it back each time Steam removes it.
 - **EA games you have on Steam, such as EA SPORTS FC 27, show as Steam games:** Steam starts these through a link to the EA app, and the Xbox app leaves out a game it finds no program for. The widget now looks the program up in the game's own folder. The game still starts through Steam. This works with the Steam beta and with regular Steam. On regular Steam the widget adds the program to Steam's own file, only for these games, and changes nothing else in it.
 - **Ubisoft Connect games show by themselves again:** Ubisoft Connect moved its game list to a file the Xbox app can't read. The widget writes the small list the Xbox app looks for. It only contains what is installed on your PC, and the files Ubisoft Connect uses are not changed. A new game shows within seconds after its download, without restarting the Xbox app. A download that is not finished, or was cancelled, is left out.
 - **EA games the Xbox app leaves out:** it looks for a game's program at the top of the game's folder and skips games that keep it further down, such as Syndicate. Fix adds an empty folder with the program's name there, which is all the Xbox app checks for. No game files are changed. Windows may ask for permission once.
@@ -16,7 +22,7 @@ The Xbox app can show games from Steam, Ubisoft, EA and Battle.net by itself. La
 - **The Library tab is one list, with Games and Apps apart.** LT and RT change between them. The line at the top says what is wrong, and the Fix button only shows when there is something to fix. Games with a problem come first.
 - **An Edit button next to each game and app:** it opens the covers at once, and the name for the ones you added. On a controller, press right to reach it: it turns green.
 - **Games you have twice** are found by themselves, also when only the name is the same. They are at the top of the list, marked Double. Press Fix: the launcher's own entry stays, with the cover you chose, and the copy goes. It asks first when only the name says they are the same.
-- **Fix is one press:** it brings back missing games, finds games that moved, removes doubles, finds missing covers and restarts the Xbox app, one after the other. It only asks before it removes a game that is not installed any more.
+- **Fix is one press:** it brings back missing games, finds games that moved, removes doubles, finds missing covers and restarts the Xbox app, one after the other. It asks before it removes a game that is not installed any more.
 - **Press a game** to change its cover, restore the original one, change its name or remove it.
 - **B closes the covers.**
 - **Show in Xbox app** appears after you change a cover. Check again, Find better covers and Restart the Xbox app are under the line at the top.
