@@ -14,7 +14,8 @@ namespace LibraryManager
     /// Keeps Steam's game details where the Xbox app reads them. The Xbox app knows one file, appcache\appinfo.vdf, and
     /// shows no Steam games when it is not there at its start. Newer Steam versions keep the same details in 256 files,
     /// appcache\appinfo\appinfo_00.vdf to _ff.vdf, and remove the one file each time Steam starts. This puts it back from
-    /// those. It writes nothing but that one file, and nothing at all where Steam still keeps it itself.
+    /// those, with the program of games that Steam starts through a link (see SteamInstalls). It writes nothing but that
+    /// one file, and nothing at all where Steam still keeps it itself.
     /// </summary>
     internal static class SteamDetails
     {
@@ -72,7 +73,7 @@ namespace LibraryManager
                     // Once every half hour also for games that are new to Steam
                     gone.WaitOne(TimeSpan.FromMinutes(5));
                     if (!IsSplit(steam)) return;   // Steam went back to the one file
-                    if (!IsMissing(steam) && DateTime.UtcNow - looked < TimeSpan.FromMinutes(30)) continue;
+                    if (!IsMissing(steam) && DateTime.UtcNow - looked < TimeSpan.FromMinutes(30) && Installed(steam) == _madeFor) continue;
                     looked = DateTime.UtcNow;
                     var result = Ensure(steam);
                     if (result == "current") continue;
@@ -86,6 +87,11 @@ namespace LibraryManager
                 }
             }
         }
+
+        // The games the file was made for: one installed since may be started through a link
+        private static string _madeFor;
+
+        private static string Installed(string steam) { return string.Join(",", SteamInstalls.Read(steam).Keys.OrderBy(id => id)); }
 
         private static string Target(string steam) { return Path.Combine(steam, "appcache", "appinfo.vdf"); }
 
@@ -110,12 +116,20 @@ namespace LibraryManager
                 var newest = parts.Max(p => p.LastWriteTimeUtc);
                 var target = Target(steam);
                 var missing = IsMissing(steam);
-                if (!missing && File.GetLastWriteTimeUtc(target) >= newest.AddSeconds(-2)) return "current";
+                var games = SteamInstalls.Read(steam);
+                var installed = string.Join(",", games.Keys.OrderBy(id => id));
+                // Not known after a start: then it is made once more, and nothing is written when it comes out the same
+                if (!missing && installed == _madeFor && File.GetLastWriteTimeUtc(target) >= newest.AddSeconds(-2)) return "current";
+                // Steam's own, newer file stays as it is
+                if (!missing && File.GetLastWriteTimeUtc(target) > newest.AddSeconds(2)) return "current";
 
-                int apps, failed;
-                var made = Build(parts, out apps, out failed);
+                int apps, failed, named;
+                var made = Build(parts, games, out apps, out failed, out named);
                 // Better the older one than one with holes
                 if (apps == 0 || failed > 0 && !missing) return "error: " + failed + " of " + parts.Length + " files could not be read";
+
+                _madeFor = installed;
+                if (!missing && made.Length == new FileInfo(target).Length && made.SequenceEqual(File.ReadAllBytes(target))) return "current";
 
                 var temp = target + ".xlm";
                 File.WriteAllBytes(temp, made);
@@ -123,7 +137,7 @@ namespace LibraryManager
                 File.SetLastWriteTimeUtc(temp, newest);
                 if (File.Exists(target)) File.Delete(target);
                 File.Move(temp, target);
-                return "made, " + apps + " apps" + (failed > 0 ? ", " + failed + " files could not be read" : "");
+                return "made, " + apps + " apps, " + named + " EA games named" + (failed > 0 ? ", " + failed + " files could not be read" : "");
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Security.SecurityException)
             {
@@ -131,11 +145,11 @@ namespace LibraryManager
             }
         }
 
-        private static byte[] Build(FileInfo[] parts, out int apps, out int failed)
+        private static byte[] Build(FileInfo[] parts, Dictionary<uint, string> games, out int apps, out int failed, out int named)
         {
             var names = new Names();
             names.Id("appinfo");
-            apps = failed = 0;
+            apps = failed = named = 0;
             using (var sha = SHA1.Create())
             using (var all = new MemoryStream(16 * 1024 * 1024))
             using (var w = new BinaryWriter(all))
@@ -148,9 +162,11 @@ namespace LibraryManager
                     for (var attempt = 0; ; attempt++)
                     {
                         var start = all.Position;
+                        var found = 0;
                         try
                         {
-                            apps += Add(File.ReadAllBytes(part.FullName), w, names, sha);
+                            apps += Add(File.ReadAllBytes(part.FullName), w, names, sha, games, ref found);
+                            named += found;
                             break;
                         }
                         catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is ArgumentException || ex is IndexOutOfRangeException || ex is UnauthorizedAccessException)
@@ -176,7 +192,7 @@ namespace LibraryManager
         }
 
         /// <summary>One of the 256: a header, a record per app, the names its data uses, and the data.</summary>
-        private static int Add(byte[] b, BinaryWriter w, Names names, SHA1 sha)
+        private static int Add(byte[] b, BinaryWriter w, Names names, SHA1 sha, Dictionary<uint, string> games, ref int named)
         {
             if (b.Length < HeaderBytes || BitConverter.ToUInt32(b, 0) != NewMagic || BitConverter.ToInt32(b, 4) != 1) throw new InvalidDataException();
             int count = BitConverter.ToInt32(b, 16), recordBytes = BitConverter.ToInt32(b, 20), nameCount = BitConverter.ToInt32(b, 24), nameBytes = BitConverter.ToInt32(b, 28);
@@ -203,6 +219,13 @@ namespace LibraryManager
                 var body = new byte[size - 20];
                 Buffer.BlockCopy(b, from + 20, body, 0, body.Length);
                 Rename(body, own, ids, names);
+
+                string folder;
+                if (games.TryGetValue(BitConverter.ToUInt32(b, record), out folder) && Bytes.GetString(body).Contains(EaLink))
+                {
+                    var program = SteamInstalls.EaProgram(folder);
+                    if (program != null) { body = Name(body, names, program); named++; }
+                }
 
                 w.Write(b, record, 4);                  // app
                 w.Write(60 + body.Length);              // bytes that follow
@@ -240,6 +263,40 @@ namespace LibraryManager
                 }
             }
             if (p != b.Length) throw new InvalidDataException();
+        }
+
+        // "steam2ea://launchgame/..." now, "link2ea://launchgame/..." in older ones
+        private const string EaLink = "2ea://launchgame/";
+
+        /// <summary>The same data with the program where EA's link was. Only texts that begin with the link change.</summary>
+        private static byte[] Name(byte[] b, Names names, string program)
+        {
+            var executable = names.Id("executable");
+            using (var made = new MemoryStream(b.Length + 256))
+            {
+                int p = 0, copied = 0, depth = 0;
+                while (true)
+                {
+                    var type = b[p++];
+                    if (type == 8 || type == 11) { if (--depth < 0) break; continue; }
+                    var key = BitConverter.ToInt32(b, p);
+                    p += 4;
+                    if (type == 0) depth++;
+                    else if (type == 1)
+                    {
+                        var from = p;
+                        while (b[p++] != 0) { }
+                        if (key != executable || !Bytes.GetString(b, from, p - from - 1).Contains(EaLink)) continue;
+                        made.Write(b, copied, from - copied);
+                        var text = Encoding.UTF8.GetBytes(program);
+                        made.Write(text, 0, text.Length);
+                        copied = p - 1;   // the end of the text stays
+                    }
+                    else p += type == 7 || type == 10 ? 8 : 4;
+                }
+                made.Write(b, copied, b.Length - copied);
+                return made.ToArray();
+            }
         }
 
         private sealed class Names
