@@ -58,9 +58,9 @@
                         <FontIcon FontFamily="Segoe UI" FontSize="14" FontWeight="SemiBold" Glyph="3" />
                     </Border>
                     <StackPanel Grid.Column="1" Spacing="8">
-                        <TextBlock FontSize="15" FontWeight="SemiBold" Text="Fix your library" />
-                        <TextBlock Style="{StaticResource Head}" Text="Finds a good cover for every game. You see the list before anything changes, and you can undo it." TextWrapping="Wrap" />
-                        <Button x:Name="FixButton" Click="Fix_Click" Content="Fix my library" IsEnabled="False" Style="{StaticResource GreenButton}" />
+                        <TextBlock FontSize="15" FontWeight="SemiBold" Text="Find covers" />
+                        <TextBlock Style="{StaticResource Head}" Text="Finds a good cover for every game. You see the list before anything changes, and each game keeps its old cover to go back to." TextWrapping="Wrap" />
+                        <Button x:Name="FixButton" Click="Fix_Click" Content="Find covers" IsEnabled="False" Style="{StaticResource GreenButton}" />
                     </StackPanel>
                 </Grid>
             </StackPanel>

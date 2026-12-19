@@ -82,42 +82,22 @@
                     <TextBlock
                         FontSize="13"
                         Foreground="{StaticResource Soft}"
-                        Text="For games without a launcher: choose the folder they are in. Steam, Ubisoft, EA and Battle.net games show by themselves."
+                        Text="For games without a launcher. Steam, Ubisoft, EA and Battle.net games show by themselves."
                         TextWrapping="Wrap" />
-                    <Grid ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBox
-                            x:Name="FolderBox"
-                            Height="34"
-                            Padding="11,6,6,0"
-                            AutomationProperties.Name="Game folder"
-                            CornerRadius="8"
-                            IsSpellCheckEnabled="False"
-                            KeyDown="FolderBox_KeyDown"
-                            PlaceholderText="Type or browse to a folder" />
-                        <Button
-                            Grid.Column="1"
-                            AutomationProperties.Name="Browse for a folder"
-                            Click="BrowseButton_Click"
-                            Style="{StaticResource BoxedIconButton}"
-                            ToolTipService.ToolTip="Browse">
+                    <Button
+                        x:Name="FolderButton"
+                        Height="40"
+                        HorizontalAlignment="Stretch"
+                        Click="FolderButton_Click"
+                        Style="{StaticResource SecondaryButton}">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
                             <FontIcon
                                 FontFamily="Segoe MDL2 Assets"
                                 FontSize="16"
                                 Glyph="&#xE838;" />
-                        </Button>
-                        <Button
-                            x:Name="ScanButton"
-                            Grid.Column="2"
-                            Click="ScanButton_Click"
-                            Content="Scan folder"
-                            Height="34"
-                            Style="{StaticResource SecondaryButton}" />
-                    </Grid>
+                            <TextBlock Text="Choose a games folder" />
+                        </StackPanel>
+                    </Button>
 
                     <!--  The folders the user chose  -->
                     <ItemsControl
@@ -160,182 +140,14 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <CheckBox
-                            x:Name="ArtworkCheckBox"
-                            MinWidth="0"
-                            AutomationProperties.Name="Automatically retrieve game artwork"
-                            Click="OptionCheckBox_Click">
-                            <TextBlock
-                                FontSize="13"
-                                Text="Get covers automatically"
-                                TextWrapping="Wrap" />
-                        </CheckBox>
-                        <CheckBox
-                            x:Name="DetectCheckBox"
-                            Grid.Column="1"
-                            MinWidth="0"
-                            AutomationProperties.Name="Automatically detect new games"
-                            Click="OptionCheckBox_Click">
-                            <TextBlock
-                                FontSize="13"
-                                Text="Look for new games"
-                                TextWrapping="Wrap" />
-                        </CheckBox>
-                    </Grid>
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock
-                            x:Name="CountText"
-                            VerticalAlignment="Center"
-                            FontSize="13"
-                            Foreground="{StaticResource Muted}"
-                            Text="Waiting for your library to load..."
-                            TextWrapping="Wrap" />
-                    </Grid>
+                    <TextBlock
+                        x:Name="CountText"
+                        FontSize="13"
+                        Foreground="{StaticResource Muted}"
+                        Text="Waiting for your library to load..."
+                        TextWrapping="Wrap" />
                 </StackPanel>
             </ListView.Header>
-            <ListView.Footer>
-                <StackPanel>
-                <!--  Games the Xbox app already has in its custom library  -->
-                <StackPanel
-                    x:Name="AddedPanel"
-                    Padding="0,12,0,8"
-                    Visibility="Collapsed">
-                    <Grid
-                        MinHeight="32"
-                        Margin="0,0,0,4">
-                        <TextBlock
-                            x:Name="AddedText"
-                            VerticalAlignment="Center"
-                            FontSize="13"
-                            Foreground="{StaticResource Muted}" />
-                        <StackPanel
-                            HorizontalAlignment="Right"
-                            Orientation="Horizontal"
-                            Spacing="4">
-                            <Button
-                                x:Name="RepairButton"
-                                Height="32"
-                                Margin="0,0,4,0"
-                                Click="RepairButton_Click"
-                                Style="{StaticResource GreenButton}"
-                                ToolTipService.ToolTip="Point these games at the program they start with now"
-                                Visibility="Collapsed" />
-                            <Button
-                                Height="32"
-                                Click="RemoveSeveralButton_Click"
-                                Content="Remove several"
-                                Style="{StaticResource SecondaryButton}"
-                                ToolTipService.ToolTip="Tick the games to take out of the Xbox app" />
-                        </StackPanel>
-                    </Grid>
-                    <ItemsControl ItemsSource="{x:Bind AddedRows}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="models:AddedGameRow">
-                                <Grid
-                                    Height="56"
-                                    Margin="0,0,0,6"
-                                    Padding="8,0,8,0"
-                                    Background="{StaticResource Row}"
-                                    CornerRadius="8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="40" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <Border
-                                        Width="40"
-                                        Height="40"
-                                        Background="{StaticResource Card}"
-                                        CornerRadius="6">
-                                        <Image
-                                            Source="{x:Bind Cover.Image, Mode=OneWay}"
-                                            Stretch="UniformToFill" />
-                                    </Border>
-                                    <StackPanel
-                                        Grid.Column="1"
-                                        Margin="12,0,8,0"
-                                        VerticalAlignment="Center">
-                                        <TextBlock
-                                            FontSize="14"
-                                            Text="{x:Bind Title}"
-                                            TextTrimming="CharacterEllipsis"
-                                            ToolTipService.ToolTip="{x:Bind Title}" />
-                                        <TextBlock
-                                            FontSize="12"
-                                            Foreground="{x:Bind DetailBrush}"
-                                            Text="{x:Bind Detail}"
-                                            TextTrimming="CharacterEllipsis"
-                                            ToolTipService.ToolTip="{x:Bind Detail}" />
-                                    </StackPanel>
-                                    <Button
-                                        Grid.Column="2"
-                                        AutomationProperties.Name="{x:Bind EditLabel}"
-                                        Click="EditAddedButton_Click"
-                                        Style="{StaticResource IconButton}"
-                                        Tag="{x:Bind}"
-                                        ToolTipService.ToolTip="Change artwork, name or program">
-                                        <FontIcon
-                                            FontFamily="Segoe MDL2 Assets"
-                                            FontSize="16"
-                                            Glyph="&#xE70F;" />
-                                    </Button>
-                                    <Button
-                                        Grid.Column="3"
-                                        AutomationProperties.Name="{x:Bind RemoveLabel}"
-                                        Click="RemoveAddedButton_Click"
-                                        Style="{StaticResource IconButton}"
-                                        Tag="{x:Bind}"
-                                        ToolTipService.ToolTip="Remove from the Xbox app">
-                                        <FontIcon
-                                            FontFamily="Segoe MDL2 Assets"
-                                            FontSize="16"
-                                            Glyph="&#xE74D;" />
-                                    </Button>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-                <!--  Found, but the Xbox app has them or they are a second copy  -->
-                <StackPanel
-                    x:Name="ListedPanel"
-                    Padding="0,12,0,8"
-                    Visibility="Collapsed">
-                    <Button
-                        x:Name="ListedButton"
-                        HorizontalAlignment="Stretch"
-                        Click="ListedButton_Click"
-                        Style="{StaticResource SecondaryButton}" />
-                    <StackPanel x:Name="ListedGames" Visibility="Collapsed">
-                    <TextBlock
-                        Margin="0,8,0,8"
-                        FontSize="12"
-                        Foreground="{StaticResource Muted}"
-                        Text="Nothing to do here. If the Xbox app doesn't show one, tick it to add it anyway."
-                        TextWrapping="Wrap" />
-                    <ItemsControl
-                        ItemTemplate="{StaticResource FoundGame}"
-                        ItemsSource="{x:Bind ListedRows}">
-                        <ItemsControl.ItemContainerStyle>
-                            <Style TargetType="ContentPresenter">
-                                <Setter Property="Margin" Value="0,0,0,6" />
-                            </Style>
-                        </ItemsControl.ItemContainerStyle>
-                    </ItemsControl>
-                    </StackPanel>
-                </StackPanel>
-                </StackPanel>
-            </ListView.Footer>
             <ListView.ItemContainerStyle>
                 <Style TargetType="ListViewItem">
                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />

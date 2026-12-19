@@ -56,8 +56,6 @@ namespace SteamGridDB.Xbox
 
             /// <summary>Null when the game keeps starting through its launcher.</summary>
             public ExeCandidate Program { get; set; }
-
-            public bool WantsArtwork { get; set; }
         }
 
         /// <summary>
@@ -65,7 +63,7 @@ namespace SteamGridDB.Xbox
         /// </summary>
         private async Task EditGameAsync(LibraryGameRow row)
         {
-            GameEdit edit = await AskNameAndProgramAsync("Name and program", row.Title, row.Suggestions, row.Game.Executables, row.Executable, $"Starts with {row.Game.Source}", false);
+            GameEdit edit = await AskNameAndProgramAsync("Name and program", row.Title, row.Suggestions, row.Game.Executables, row.Executable, $"Starts with {row.Game.Source}");
 
             if (edit == null)
             {
@@ -88,27 +86,20 @@ namespace SteamGridDB.Xbox
         }
 
         /// <summary>
-        /// Edits a game that is already in the Xbox app: its name, the file it starts with, or its artwork.
+        /// Edits a game that is already in the Xbox app: its name or the file it starts with.
         /// </summary>
-        private async Task EditAddedGameAsync(AddedGameRow row, Button opener)
+        private async Task EditAddedGameAsync(AddedGame game)
         {
-            CustomGameEntry entry = row.Game.Entry;
+            CustomGameEntry entry = game.Entry;
             string file = LaunchTarget.GetFile(entry);
             ExeCandidate current = file == null ? null : new ExeCandidate { Path = file, RelativePath = Path.GetFileName(file) };
-            List<ExeCandidate> programs = row.Game.Replacement?.Executables ?? new List<ExeCandidate>();
-            ExeCandidate start = row.Game.Problem != null && programs.Count > 0 ? programs[0] : current;
+            List<ExeCandidate> programs = game.Replacement?.Executables ?? new List<ExeCandidate>();
+            ExeCandidate start = game.Problem != null && programs.Count > 0 ? programs[0] : current;
 
-            GameEdit edit = await AskNameAndProgramAsync("Edit game", entry.Title, new List<string>(), programs, start, LaunchTarget.Describe(entry), row.Cover != null);
+            GameEdit edit = await AskNameAndProgramAsync("Name and program", entry.Title, new List<string>(), programs, start, LaunchTarget.Describe(entry));
 
             if (edit == null)
             {
-                return;
-            }
-
-            if (edit.WantsArtwork)
-            {
-                await host.EditArtworkAsync(row.Cover, opener);
-
                 return;
             }
 
@@ -138,7 +129,7 @@ namespace SteamGridDB.Xbox
 
         /// <param name="launcherText">Shown while the game has no program of its own.</param>
         /// <returns>Null when cancelled.</returns>
-        private async Task<GameEdit> AskNameAndProgramAsync(string heading, string title, List<string> otherTitles, List<ExeCandidate> candidates, ExeCandidate program, string launcherText, bool offerArtwork)
+        private async Task<GameEdit> AskNameAndProgramAsync(string heading, string title, List<string> otherTitles, List<ExeCandidate> candidates, ExeCandidate program, string launcherText)
         {
             if (busy || dialogOpen)
             {
@@ -146,7 +137,6 @@ namespace SteamGridDB.Xbox
             }
 
             List<ExeCandidate> programs = candidates.ToList();
-            bool wantsArtwork = false;
 
             while (true)
             {
@@ -200,27 +190,9 @@ namespace SteamGridDB.Xbox
 
                 ContentDialog dialog = host.CreateDialog(heading, new ScrollViewer { Content = content, Padding = new Thickness(0, 0, 14, 0) }, "Save", "Choose file");
 
-                if (offerArtwork)
-                {
-                    var artworkButton = new Button { Content = "Change artwork", HorizontalAlignment = HorizontalAlignment.Stretch, Height = 36, CornerRadius = new CornerRadius(4) };
-
-                    artworkButton.Click += (s, e) =>
-                    {
-                        wantsArtwork = true;
-                        dialog.Hide();
-                    };
-
-                    content.Children.Add(artworkButton);
-                }
-
                 ContentDialogResult result = await ShowDialogAsync(dialog);
 
                 title = nameBox.Text.Trim();
-
-                if (wantsArtwork)
-                {
-                    return new GameEdit { WantsArtwork = true };
-                }
 
                 if (result == ContentDialogResult.Secondary)
                 {

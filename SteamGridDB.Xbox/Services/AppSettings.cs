@@ -14,6 +14,7 @@ namespace SteamGridDB.Xbox.Services
         private const string storeSourcesSetting = "UseStoreSources";
         private const string steamPathSetting = "SteamPath";
         // With the version: a newer widget may know how to make the Xbox app show them
+        private const string coversNotFoundSetting = "CoversNotFound-" + News.Version;
         private const string steamGamesLeftOutSetting = "SteamGamesLeftOut-" + News.Version;
 
         /// <summary>Steam games the Xbox app read and did not show, because it finds nothing to start in them.</summary>
@@ -23,13 +24,12 @@ namespace SteamGridDB.Xbox.Services
             set => ApplicationData.Current.LocalSettings.Values[steamGamesLeftOutSetting] = string.Join(",", value);
         }
 
-        /// <summary>
-        /// Sort order chosen above the game list (0 name, 1 platform, 2 missing covers first).
-        /// </summary>
-        public static int LibrarySort
+        /// <summary>Games no site has a cover for. Not asked again by Fix until the next version.</summary>
+        public static System.Collections.Generic.List<string> CoversNotFound
         {
-            get => ApplicationData.Current.LocalSettings.Values["LibrarySort"] is int value ? value : 0;
-            set => ApplicationData.Current.LocalSettings.Values["LibrarySort"] = value;
+            get => new System.Collections.Generic.List<string>((ApplicationData.Current.LocalSettings.Values[coversNotFoundSetting] as string ?? string.Empty).Split(new[] { '\n' }, System.StringSplitOptions.RemoveEmptyEntries));
+            // Windows keeps at most 8 KB here
+            set => ApplicationData.Current.LocalSettings.Values[coversNotFoundSetting] = string.Join("\n", value.GetRange(System.Math.Max(0, value.Count - 60), System.Math.Min(60, value.Count)));
         }
 
         /// <summary>

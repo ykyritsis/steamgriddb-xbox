@@ -60,8 +60,7 @@ namespace SteamGridDB.Xbox
             offScreen.Remove(game);
             offScreen.Add(game);
 
-            // Under Add games the list of added games shows covers as well
-            while (offScreen.Count > picturesKept && selectedTab != LibraryTab.AddGames)
+            while (offScreen.Count > picturesKept)
             {
                 if (offScreen[0] != CurrentSelectedGame)
                 {
@@ -114,7 +113,7 @@ namespace SteamGridDB.Xbox
         private async void LibraryShown()
         {
             letGoTimer?.Stop();
-            await ShowPicturesAsync(selectedTab == LibraryTab.AddGames ? AddGames.AddedGames.Concat(onScreen) : onScreen);
+            await ShowPicturesAsync(onScreen);
         }
 
         /// <summary>Another tab is open or the widget is hidden. Not at once: going back and forth between tabs should cost nothing.</summary>

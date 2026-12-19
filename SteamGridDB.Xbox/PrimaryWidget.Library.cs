@@ -223,32 +223,20 @@ namespace SteamGridDB.Xbox
 
                 ShowOptiScalerGames();
                 RefreshDisplayedEntries();
-                ShowFixNote();
 
                 ListedTitles = tmpGameList.Where(g => !g.IsPendingInXboxApp && g.Name != unknownName).Select(g => g.Name).ToList();
 
-                int gameCount = tmpGameList.Count;
-                string status = $"Found {gameCount} game{(gameCount == 1 ? string.Empty : "s")}" +
-                    (apps.Count > 0 ? $" and {apps.Count} app{(apps.Count == 1 ? string.Empty : "s")}" : string.Empty);
-
-                if (pendingSteamGames > 0 && !steamUnreadable)
-                {
-                    status += $", {pendingSteamGames} new Steam game{(pendingSteamGames == 1 ? " is" : "s are")} not in the Xbox app yet (it adds them when it restarts)";
-                }
-
-                if (WaitingRemovals.Count + WaitingRemovals.CoverCount > 0)
-                {
-                    status += ". The Xbox app gets your latest changes when you press Refresh Xbox app";
-                }
+                // The line at the top says how many games there are. Here only what is worth knowing besides
+                string status = string.Empty;
 
                 if (unreadableEntries > 0)
                 {
-                    status += $", {unreadableEntries} manifest entr{(unreadableEntries == 1 ? "y" : "ies")} could not be read";
+                    status = $"{Count(unreadableEntries, "game")} could not be read. ";
                 }
 
                 if (string.IsNullOrEmpty(AppSettings.SteamGridDbApiKey))
                 {
-                    status += ". Add a SteamGridDB API key in Settings for automatic matching";
+                    status += "Add a SteamGridDB key in Settings for more covers. ";
                 }
 
                 StatusText.Text = status;
@@ -257,14 +245,14 @@ namespace SteamGridDB.Xbox
 
                 if (movedCovers > 0)
                 {
-                    StatusText.Text = status + $". Moved {movedCovers} of your cover{(movedCovers == 1 ? string.Empty : "s")} to the Xbox app's new file names - {restartHint}";
+                    StatusText.Text = status + $"Moved {movedCovers} of your cover{(movedCovers == 1 ? string.Empty : "s")} to the Xbox app's new file names - {restartHint}";
                 }
 
                 string looked = await LookAfterCoversAsync();
 
                 if (movedCovers == 0 || looked != null)
                 {
-                    StatusText.Text = looked == null ? status : $"{status}. {looked}";
+                    StatusText.Text = status + looked;
                 }
 
                 await WatchManifestsAsync(thirdPartyFolder);
@@ -733,7 +721,7 @@ namespace SteamGridDB.Xbox
                 await ReloadIfManifestsChangedAsync();
             }
 
-            UpdateForceRestartButton();
+            ShowState();
         }
 
         /// <summary>

@@ -235,6 +235,7 @@ namespace SteamGridDB.Xbox.Models
                     OnPropertyChanged(nameof(ImageVisibility));
                     OnPropertyChanged(nameof(PlaceholderVisibility));
                     OnPropertyChanged(nameof(ArtworkStatus));
+                    OnPropertyChanged(nameof(ProblemLabel));
                 }
             }
         }
@@ -248,7 +249,7 @@ namespace SteamGridDB.Xbox.Models
             {
                 if (IsMissing || NotShown)
                 {
-                    return string.Empty;   // MissingLabel says what matters
+                    return string.Empty;   // ProblemLabel says what matters
                 }
 
                 if (IsPendingInXboxApp)
@@ -304,7 +305,7 @@ namespace SteamGridDB.Xbox.Models
         private bool notShown;
 
         /// <summary>
-        /// Installed, but the Xbox app does not show it (its own catalog says so). Fix my library adds it back.
+        /// Installed, but the Xbox app does not show it (its own catalog says so). Fix adds it back.
         /// </summary>
         public bool NotShown
         {
@@ -316,7 +317,7 @@ namespace SteamGridDB.Xbox.Models
                     notShown = value;
                     OnPropertyChanged();
                     OnPropertyChanged(nameof(ArtworkStatus));
-                    OnPropertyChanged(nameof(MissingLabel));
+                    OnPropertyChanged(nameof(ProblemLabel));
                 }
             }
         }
@@ -334,13 +335,17 @@ namespace SteamGridDB.Xbox.Models
                     isMissing = value;
                     OnPropertyChanged();
                     OnPropertyChanged(nameof(ArtworkStatus));
-                    OnPropertyChanged(nameof(MissingLabel));
+                    OnPropertyChanged(nameof(ProblemLabel));
                     OnPropertyChanged(nameof(CoverOpacity));
                 }
             }
         }
 
-        public string MissingLabel => IsMissing ? "Not installed" : NotShown ? "Not in the Xbox app" : string.Empty;
+        public bool HasProblem => IsMissing || NotShown || IsPendingInXboxApp || !HasImage;
+
+        /// <summary>After the store's name in the list: what is wrong with this game, or nothing.</summary>
+        public string ProblemLabel => !HasProblem ? string.Empty
+            : "  \u2022  " + (IsMissing ? "Not installed" : NotShown || IsPendingInXboxApp ? "Not in the Xbox app" : "No cover");
 
         public double CoverOpacity => IsMissing ? 0.35 : 1;
 
@@ -376,7 +381,7 @@ namespace SteamGridDB.Xbox.Models
                     case GamePlatform.BattleNet:
                         return "Battle.net";
                     case GamePlatform.Custom:
-                        return "Custom";
+                        return "Added by you";
                     default:
                         return Platform.ToString();
                 }

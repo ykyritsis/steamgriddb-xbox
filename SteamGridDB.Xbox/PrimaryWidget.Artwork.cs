@@ -34,13 +34,18 @@ namespace SteamGridDB.Xbox
     public sealed partial class PrimaryWidget
     {
         // The Xbox app reads a cover only when it starts, and covers are overwritten in place. Once a cover has changed,
-        // the Force restart button is highlighted until the Xbox app is restarted to show it
+        // the line at the top offers to show it there, which restarts the Xbox app
         private static bool artworkChangedSinceXboxRestart;
 
         /// <summary>
         /// Closes and reopens the Xbox app so it reads the current covers. Only runs when the user asks for it.
         /// </summary>
-        private async void ForceRestartButton_Click(object sender, RoutedEventArgs e)
+        private async void ForceRestartButton_Click(object sender, RoutedEventArgs e) => await AskAndRefreshAsync(true);
+
+        private static bool XboxAppIsBehind => artworkChangedSinceXboxRestart || WaitingRemovals.Count + WaitingRemovals.CoverCount > 0;
+
+        /// <param name="ask">Asked anyway when the restart would cost the player their Steam games.</param>
+        private async Task AskAndRefreshAsync(bool ask)
         {
             if (IsBusy || fixing)
             {
@@ -51,19 +56,22 @@ namespace SteamGridDB.Xbox
 
             // A restart is when the Xbox app looks at Steam again, and right now it would find nothing there
             int steamListed = GameEntries.Count(g => g.Platform == GamePlatform.Steam && !g.IsPendingInXboxApp);
+            ContentDialog confirm = null;
 
-            ContentDialog confirm = steamUnreadable && steamListed > 0
-                ? CreateDialog(
-                    "Refresh the Xbox app?",
+            if (steamUnreadable && steamListed > 0)
+            {
+                confirm = CreateDialog(
+                    "Restart the Xbox app?",
                     $"The Xbox app cannot read Steam's game details right now. When it restarts it will drop your {steamListed} Steam game{(steamListed == 1 ? string.Empty : "s")} and say they were uninstalled. They stay installed. " +
                     "Start Steam once and open this widget again first: it puts the details back.",
-                    "Refresh anyway")
-                : CreateDialog(
-                    "Refresh the Xbox app?",
-                    "The Xbox app closes and reopens so it shows the current covers. Anything open in it will close.",
-                    "Refresh");
+                    "Restart anyway");
+            }
+            else if (ask)
+            {
+                confirm = CreateDialog("Restart the Xbox app?", "It closes and opens again. Anything open in it will close.", "Restart");
+            }
 
-            if (await ConfirmAsync(confirm))
+            if (confirm == null || await ConfirmAsync(confirm))
             {
                 await RefreshXboxAppAsync();
             }
@@ -75,7 +83,7 @@ namespace SteamGridDB.Xbox
 
             try
             {
-                StatusText.Text = "Refreshing the Xbox app...";
+                StatusText.Text = "Restarting the Xbox app...";
 
                 // Games removed while it was open go at the same time
                 bool? restarted = await CustomLibraryWriter.ApplyWaitingRemovalsAsync() && CustomLibraryWriter.LastCommitReopenedXboxApp
@@ -100,58 +108,25 @@ namespace SteamGridDB.Xbox
 
                 artworkChangedSinceXboxRestart = false;
                 StatusText.Text = launched
-                    ? "The Xbox app refreshed and is showing the current covers"
+                    ? "The Xbox app is up to date"
                     : "The Xbox app could not be reopened - open it from the Start menu";
             }
             catch (Exception ex)
             {
-                StatusText.Text = $"Could not refresh the Xbox app: {ex.Message}";
+                StatusText.Text = $"Could not restart the Xbox app: {ex.Message}";
             }
             finally
             {
                 IsBusy = false;
-                UpdateForceRestartButton();
+                ShowState();
             }
         }
 
-        /// <summary>
-        /// Highlights the Force restart button while covers have changed since the Xbox app last started.
-        /// </summary>
-        private void UpdateForceRestartButton()
-        {
-            ForceRestartButton.Style = Palette.Style(artworkChangedSinceXboxRestart || WaitingRemovals.Count + WaitingRemovals.CoverCount > 0 ? "AttentionButton" : "SecondaryButton");
-            ShowCard();
-        }
+        /// <summary>The one button: puts right what is wrong or, with nothing wrong, shows your changes in the Xbox app.</summary>
+        private async void FixLibraryButton_Click(object sender, RoutedEventArgs e) => await PressMainButtonAsync();
 
-        /// <summary>Checks the whole library and fixes what is wrong.</summary>
-        private async void FixLibraryButton_Click(object sender, RoutedEventArgs e) => await StartFixAsync();
+        private Task PressMainButtonAsync() => WhatIsWrong().Count > 0 ? StartFixAsync() : AskAndRefreshAsync(false);
 
-        private async void RestoreChangesButton_Click(object sender, RoutedEventArgs e)
-        {
-            if (IsBusy)
-            {
-                StatusText.Text = "Please wait for the current operation to finish";
-
-                return;
-            }
-
-            ContentDialog confirmDialog = CreateDialog(
-                "Re-apply my covers",
-                "This puts back every cover you chose with this widget (useful if the Xbox app reset them).\n\n" +
-                "Do you want to continue?",
-                "Re-apply my covers");
-
-            ContentDialogResult result = await confirmDialog.ShowAsync();
-
-            if (result == ContentDialogResult.Primary)
-            {
-                await RestoreAllChangesAsync();
-            }
-        }
-
-        /// <summary>
-        /// Automatically downloads the best artwork for games with a match and no backup.
-        /// </summary>
         /// <summary>
         /// Picks artwork automatically: highest-scored SteamGridDB grid, then icon, then exact-title store art.
         /// </summary>
@@ -214,107 +189,6 @@ namespace SteamGridDB.Xbox
             return string.IsNullOrEmpty(platformString)
                 ? new List<SteamGridDbGrid>()
                 : await client.GetSquareIconsByPlatformIdAsync(platformString, game.ExternalPlatformId);
-        }
-
-        /// <summary>
-        /// Restores artwork customisation by using saved .new files to replace current images - for cases when customisation was overwritten externally, for example, by the Xbox app.
-        /// </summary>
-        private async Task RestoreAllChangesAsync()
-        {
-            IsBusy = true;
-
-            try
-            {
-                StatusText.Text = "Re-applying your covers...";
-
-                int successCount = 0;
-                int noArtworkCount = 0;
-                int errorCount = 0;
-
-                foreach (GameEntry game in GameEntries.ToList())
-                {
-                    string imageFileName = Path.GetFileName(game.ImageFilePath ?? string.Empty);
-                    string gameName = game.Name == unknownName ? imageFileName : game.Name;
-
-                    try
-                    {
-                        StatusText.Text = $"Restoring {gameName} ({successCount + noArtworkCount + errorCount + 1}/{GameEntries.Count})...";
-
-                        bool custom = GamePlatformHelper.IsCustomLibrary(game.Platform);
-
-                        if ((!custom && (game.ImageFolder == null || string.IsNullOrEmpty(imageFileName))) ||
-                            !(await FindChosenCoverAsync(game, imageFileName) is IBuffer imageBytes))
-                        {
-                            noArtworkCount++;
-                            System.Diagnostics.Debug.WriteLine($"Skipping {gameName} for restoration: no saved cover found");
-
-                            continue;
-                        }
-
-                        // An added game gets its cover in a file of the widget's own, and is pointed at it
-                        if (custom)
-                        {
-                            if (await ReplaceImageCoreAsync(game, imageBytes, false))
-                            {
-                                successCount++;
-                            }
-                            else
-                            {
-                                errorCount++;
-                            }
-
-                            continue;
-                        }
-
-                        string extension = Path.GetExtension(imageFileName).ToLowerInvariant();
-
-                        // Re-encode through the converter so covers saved by older versions (some only 128 px, which the
-                        // Xbox app ignores) are brought up to the minimum size
-                        imageBytes = await ArtworkImageConverter.ToSquareImageAsync(imageBytes, extension == ".jpg" || extension == ".jpeg");
-
-                        await WriteArtworkFileAsync(game.ImageFolder, imageFileName, imageBytes);
-                        await FileIO.WriteBufferAsync(await game.ImageFolder.CreateFileAsync(GetSiblingFileName(imageFileName, newImageExtension), CreationCollisionOption.ReplaceExisting), imageBytes);
-                        await KeepCoverAsync(game, imageFileName, imageBytes);
-
-                        game.Image = await CreateBitmapAsync(imageBytes);
-                        game.ImageFileName = imageFileName;
-
-                        successCount++;
-                    }
-                    catch (Exception ex)
-                    {
-                        errorCount++;
-
-                        System.Diagnostics.Debug.WriteLine($"Error restoring changes for {gameName}: {ex.Message}");
-                    }
-                }
-
-                if (successCount == 0 && errorCount == 0)
-                {
-                    StatusText.Text = "No covers of yours to re-apply";
-                }
-                else
-                {
-                    StatusText.Text = $"Done: {successCount} re-applied, {noArtworkCount} had no cover of yours saved, {errorCount} error{(errorCount == 1 ? string.Empty : "s")}" +
-                        (successCount > 0 ? $" - {restartHint}" : string.Empty);
-                }
-            }
-            catch (Exception ex)
-            {
-                StatusText.Text = $"Error restoring changes: {ex.Message}";
-
-                System.Diagnostics.Debug.WriteLine($"Error in RestoreAllChangesAsync: {ex.Message}");
-            }
-            finally
-            {
-                IsBusy = false;
-
-                // Shows the empty-tab hint now that loading has finished
-                RefreshDisplayedEntries();
-
-                // Pick up a library change that arrived while busy (no-op when nothing changed)
-                ReloadIfPending();
-            }
         }
 
         /// <summary>
@@ -525,7 +399,7 @@ namespace SteamGridDB.Xbox
 
                 if (CustomLibraryWriter.LastChangeWaits)
                 {
-                    // Shown in the widget at once; in the Xbox app after Refresh Xbox app
+                    // Shown in the widget at once; in the Xbox app after it restarts
                     loadedManifestSignature = null;
                 }
                 else if (!CustomLibraryWriter.LastCommitUsedHelper)

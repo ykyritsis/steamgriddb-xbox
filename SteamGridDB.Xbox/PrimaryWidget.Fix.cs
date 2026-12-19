@@ -15,7 +15,7 @@ using SteamGridDB.Xbox.Services.Xbox;
 namespace SteamGridDB.Xbox
 {
     /// <summary>
-    /// Fix my library: one press repairs everything that is wrong. Which games the Xbox app really shows comes from its
+    /// Fix: one press repairs everything that is wrong. Which games the Xbox app really shows comes from its
     /// own catalog (XboxCatalog), not from its lists. It only asks before it removes a game that is not installed.
     /// </summary>
     public sealed partial class PrimaryWidget
@@ -28,7 +28,13 @@ namespace SteamGridDB.Xbox
 
         // EA's games that come and go, and the games from Ubisoft Connect the Xbox app has not read yet
         private bool eaIsLate, ubisoftRestartTried;
-        private int ubisoftNotShown, eaHidden;
+        private int ubisoftNotShown;
+        private List<string> eaHidden = new List<string>();
+
+        // Games the Xbox app does not know yet, so they are in none of its lists. Fix brings them in
+        private readonly List<GameEntry> notKnownYet = new List<GameEntry>();
+
+        private IEnumerable<GameEntry> ComingBack => notKnownYet.Where(g => g.Platform != GamePlatform.Ubisoft || !ubisoftRestartTried);
 
         /// <summary>
         /// Marks each game by whether the Xbox app shows it. A list changed after the catalog was written is not judged:
@@ -39,9 +45,29 @@ namespace SteamGridDB.Xbox
             XboxCatalog catalog = await XboxCatalog.ReadAsync();
             xboxShowsSteam = catalog.ShowsAnySteam;
             eaIsLate = await Launchers.IsEaLateAsync();
-            eaHidden = await Launchers.CountHiddenEaGamesAsync();
-            List<string> ubisoft = catalog.IsKnown ? (await Task.Run(() => LauncherLibraries.Read())).SelectMany(g => g.StoreIds).Where(id => id.StartsWith("ubi:", StringComparison.Ordinal)).ToList() : new List<string>();
-            ubisoftNotShown = ubisoft.Count(id => !catalog.Shows(id));
+            eaHidden = await Launchers.GetHiddenEaGamesAsync();
+            List<string> ubisoft = !catalog.IsKnown ? new List<string>() : (await Task.Run(() => LauncherLibraries.Read()))
+                .Where(g => g.StoreIds.Any(id => id.StartsWith("ubi:", StringComparison.Ordinal)) && !g.StoreIds.Any(catalog.Shows))
+                .Select(g => g.RawName).ToList();
+            ubisoftNotShown = ubisoft.Count;
+            notKnownYet.Clear();
+
+            foreach (GameEntry missing in ubisoft.Select(n => new GameEntry { Name = n, Platform = GamePlatform.Ubisoft, NotShown = true })
+                .Concat(eaHidden.Select(n => new GameEntry { Name = n, Platform = GamePlatform.EA, NotShown = true })))
+            {
+                // Still in the Xbox app's own list from before: one row is enough
+                GameEntry listed = games.FirstOrDefault(g => g.Platform == missing.Platform && string.Equals(g.Name, missing.Name, StringComparison.CurrentCultureIgnoreCase));
+
+                if (listed != null)
+                {
+                    listed.NotShown = true;
+                }
+                else
+                {
+                    notKnownYet.Add(missing);
+                }
+            }
+
             ubisoftRestartTried &= ubisoftNotShown > 0;
             bool addedJudged = catalog.IsUpToDateWith(XboxCatalog.GamesManifestPath);
             bool steamJudged = catalog.IsUpToDateWith(XboxCatalog.SteamManifestPath);
@@ -73,11 +99,11 @@ namespace SteamGridDB.Xbox
 
         private List<KeyValuePair<string, JsonObject>> LostStillInstalled() => lostAddedGames.Where(g => AddedGamesWatch.ProgramExists(g.Value)).ToList();
 
-        /// <summary>One line above the list when something needs fixing. The green button fixes it.</summary>
-        private void ShowFixNote()
+        /// <summary>What Fix can put right, in a few words each. Nothing that it would not change.</summary>
+        private List<string> WhatIsWrong()
         {
             // A game the Xbox app read and leaves out is its own choice, not something to fix
-            int notShown = NotShownSteamGames().Count(RestartShows) + UbisoftReturning + eaHidden + LostStillInstalled().Count;
+            int notShown = NotShownSteamGames().Count(RestartShows) + UbisoftReturning + eaHidden.Count + LostStillInstalled().Count;
             var wrong = new List<string>();
 
             if (notShown > 0)
@@ -90,9 +116,23 @@ namespace SteamGridDB.Xbox
                 wrong.Add($"{doubles.Count} in there twice");
             }
 
-            if (missingGames.Count > 0)
+            int moved = AddGames.MovedGames;
+
+            if (moved > 0)
             {
-                wrong.Add($"{missingGames.Count} not installed");
+                wrong.Add($"{moved} moved");
+            }
+
+            if (missingGames.Count > moved)
+            {
+                wrong.Add($"{missingGames.Count - moved} not installed");
+            }
+
+            int bare = GameEntries.Count(LacksCoverToFind);
+
+            if (bare > 0)
+            {
+                wrong.Add($"{bare} without a cover");
             }
 
             if (eaIsLate)
@@ -100,8 +140,7 @@ namespace SteamGridDB.Xbox
                 wrong.Add("EA games come and go");
             }
 
-            FixNote.Visibility = wrong.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            FixText.Text = string.Join("  \u2022  ", wrong);
+            return wrong;
         }
 
         /// <summary>The Xbox app takes a few seconds to read Steam after it opened.</summary>
@@ -140,6 +179,23 @@ namespace SteamGridDB.Xbox
         private async Task FixEverythingAsync()
         {
             var done = new List<string>();
+            int moved = AddGames.MovedGames;
+
+            // First, so they do not count as gone below
+            if (moved > 0)
+            {
+                StatusText.Text = $"Finding {Count(moved, "moved game")} again...";
+                await AddGames.RepairMovedAsync();
+                moved -= AddGames.MovedGames;
+
+                if (moved > 0)
+                {
+                    done.Add($"{Count(moved, "moved game")} found again");
+                }
+
+                await ReadAgainAsync();
+            }
+
             List<RemovalRow> gone = missingGames.ToList();
 
             // The one thing that is asked: such a game may be on a drive that is not connected now
@@ -173,7 +229,7 @@ namespace SteamGridDB.Xbox
             }
 
             List<string> steam = NotShownSteamGames().Where(RestartShows).Select(g => g.ExternalPlatformId).Distinct().ToList();
-            int eaGames = eaHidden;
+            int eaGames = eaHidden.Count;
 
             if (eaGames > 0)
             {
@@ -223,7 +279,7 @@ namespace SteamGridDB.Xbox
             if (restarted && missing > 0)
             {
                 List<string> still = NotShownSteamGames().Select(g => g.ExternalPlatformId).ToList();
-                int found = Math.Max(0, missing - steam.Count(still.Contains) - ubisoftNotShown - (eaGames > 0 ? eaHidden : 0));
+                int found = Math.Max(0, missing - steam.Count(still.Contains) - ubisoftNotShown - (eaGames > 0 ? eaHidden.Count : 0));
 
                 if (found > 0)
                 {
@@ -234,7 +290,7 @@ namespace SteamGridDB.Xbox
                 if (xboxShowsSteam && !steamUnreadable)
                 {
                     AppSettings.SteamGamesLeftOut = AppSettings.SteamGamesLeftOut.Union(steam.Where(still.Contains)).ToList();
-                    ShowFixNote();
+                    ShowState();
                 }
             }
 
@@ -270,7 +326,7 @@ namespace SteamGridDB.Xbox
                 await ReadAgainAsync();
             }
 
-            if (GameEntries.Any(LacksCover))
+            if (GameEntries.Any(LacksCoverToFind))
             {
                 int before = GameEntries.Count(LacksCover);
                 await FixLibraryAsync(false, true);
@@ -285,7 +341,7 @@ namespace SteamGridDB.Xbox
             int steamListed = GameEntries.Count(g => g.Platform == GamePlatform.Steam && !g.IsPendingInXboxApp);
 
             // The Xbox app shows none of it before it starts again. Not now if it would drop the Steam games then
-            if ((artworkChangedSinceXboxRestart || WaitingRemovals.Count + WaitingRemovals.CoverCount > 0) && !(steamUnreadable && steamListed > 0))
+            if (XboxAppIsBehind && !(steamUnreadable && steamListed > 0))
             {
                 await RefreshXboxAppAsync();
                 await ReadAgainAsync();
@@ -301,6 +357,10 @@ namespace SteamGridDB.Xbox
         }
 
         private static bool LacksCover(GameEntry game) => !game.HasImage && game.Platform != GamePlatform.App && !game.IsMissing;
+
+        /// <summary>One there may still be a cover for: it has a place to go and no site said it has none.</summary>
+        private static bool LacksCoverToFind(GameEntry game) => LacksCover(game) && !game.IsCustomised && !game.HasBackup && game.ImageFolder != null &&
+            (game.HasSteamGridDBMatch || (AppSettings.UseStoreSources && game.Name != unknownName)) && !AppSettings.CoversNotFound.Contains(CoverKey(game));
 
         /// <summary>One step. If it fails the others still run, and the last line says so.</summary>
         private async Task StepAsync(string text, List<string> done, Func<Task<string>> run)
@@ -336,7 +396,7 @@ namespace SteamGridDB.Xbox
             }
 
             fixing = true;
-            FixLibraryButton.IsEnabled = false;
+            ShowState();
 
             try
             {
@@ -349,8 +409,8 @@ namespace SteamGridDB.Xbox
             finally
             {
                 fixing = false;
-                FixLibraryButton.IsEnabled = true;
-                FixLibraryButton.Focus(FocusState.Programmatic);
+                ShowState();
+                StateButton.Focus(FocusState.Programmatic);
 
                 // Read again at the end of each step already: only what changed since
                 string result = StatusText.Text;

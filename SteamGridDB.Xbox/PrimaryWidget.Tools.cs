@@ -21,12 +21,12 @@ using SteamGridDB.Xbox.Services.Stores;
 
 namespace SteamGridDB.Xbox
 {
-    // Fix my library with a review step and undo, cover checks, the game list filter and sort, and controller shortcuts.
+    // Finding covers for many games at once, what pressing a game does, and controller shortcuts.
     public sealed partial class PrimaryWidget
     {
         /// <summary>
-        /// Finds the best cover for each eligible game, shows the changes for review, then applies them after saving the
-        /// current covers so the run can be undone.
+        /// Finds the best cover for each eligible game, shows the changes for review, then applies them. Every game
+        /// keeps its old cover, so each one can be put back.
         /// </summary>
         private async Task FixLibraryAsync(bool review = true, bool onlyMissing = false)
         {
@@ -43,7 +43,7 @@ namespace SteamGridDB.Xbox
 
                 if (eligibleGames.Count == 0)
                 {
-                    StatusText.Text = "No eligible artworks to fix (all games either were already modified or have no match)";
+                    StatusText.Text = "Nothing to change: your games have covers you chose, or no match was found";
 
                     return;
                 }
@@ -72,6 +72,7 @@ namespace SteamGridDB.Xbox
                             if (artworkUrl == null)
                             {
                                 notFoundCount++;
+                                AppSettings.CoversNotFound = AppSettings.CoversNotFound.Union(new[] { CoverKey(game) }).ToList();
                             }
                             else
                             {
@@ -110,10 +111,10 @@ namespace SteamGridDB.Xbox
 
                 ContentDialog confirm = CreateDialog(
                     $"Change {planned.Count} cover{(planned.Count == 1 ? string.Empty : "s")}?",
-                    $"{preview}\n\nYour current covers are saved first, so you can undo this from the More menu.",
+                    $"{preview}\n\nTo go back, press a game and choose Restore original cover.",
                     "Change covers");
 
-                // Fix my library already asked
+                // Fix already asked
                 if (review && !await ConfirmAsync(confirm))
                 {
                     StatusText.Text = "Nothing was changed";
@@ -121,21 +122,7 @@ namespace SteamGridDB.Xbox
                     return;
                 }
 
-                // Step 3: save the current covers, then apply the new ones
-                await FixUndoJournal.BeginAsync();
-
-                foreach (KeyValuePair<GameEntry, string> item in planned)
-                {
-                    string currentFile = Path.GetFileName(item.Key.ImageFilePath ?? string.Empty);
-
-                    if (!string.IsNullOrEmpty(currentFile))
-                    {
-                        await FixUndoJournal.RecordAsync(item.Key.ImageFolder, currentFile, item.Key.Name);
-                    }
-                }
-
-                await FixUndoJournal.SaveAsync();
-
+                // Step 3: apply them. Each game keeps its old cover next to the new one
                 StatusText.Text = $"Applying {planned.Count} covers...";
 
                 int successCount = 0;
@@ -170,8 +157,7 @@ namespace SteamGridDB.Xbox
                     }));
                 }
 
-                StatusText.Text = $"Fixing library is complete: {successCount} updated, {notFoundCount} had no artwork available, {errorCount} error{(errorCount == 1 ? string.Empty : "s")}" +
-                    (successCount > 0 ? $" - {restartHint}" : string.Empty);
+                StatusText.Text = Count(successCount, "cover") + " changed" + (notFoundCount > 0 ? $", none found for {notFoundCount}" : string.Empty) + (errorCount > 0 ? $", {errorCount} failed" : string.Empty);
             }
             catch (Exception ex)
             {
@@ -190,187 +176,6 @@ namespace SteamGridDB.Xbox
             }
         }
 
-        /// <summary>
-        /// Puts back the covers the last "Fix my library" run changed.
-        /// </summary>
-        private async void UndoFixLibrary_Click(object sender, RoutedEventArgs e)
-        {
-            if (IsBusy)
-            {
-                StatusText.Text = "Please wait for the current operation to finish";
-
-                return;
-            }
-
-            List<FixUndoJournal.UndoEntry> entries;
-
-            try
-            {
-                entries = await FixUndoJournal.LoadAsync();
-            }
-            catch (Exception ex)
-            {
-                StatusText.Text = $"Could not read the undo information: {ex.Message}";
-
-                return;
-            }
-
-            if (entries.Count == 0)
-            {
-                StatusText.Text = "Nothing to undo - run Fix my library first";
-
-                return;
-            }
-
-            ContentDialog confirm = CreateDialog(
-                "Undo the last Fix my library?",
-                $"{entries.Count} cover{(entries.Count == 1 ? string.Empty : "s")} go back to how {(entries.Count == 1 ? "it was" : "they were")} before that run.",
-                "Undo");
-
-            if (!await ConfirmAsync(confirm))
-            {
-                return;
-            }
-
-            IsBusy = true;
-
-            int restored = 0;
-            int failed = 0;
-
-            try
-            {
-                foreach (FixUndoJournal.UndoEntry entry in entries)
-                {
-                    try
-                    {
-                        StorageFolder folder = await StorageFolder.GetFolderFromPathAsync(entry.FolderPath);
-                        IBuffer bytes = await FixUndoJournal.ReadSnapshotAsync(entry);
-
-                        await WriteArtworkFileAsync(folder, entry.FileName, bytes);
-
-                        // Keep the .new copy in step, so Re-apply my covers does not bring the change back
-                        StorageFile newCopy = await folder.CreateFileAsync(GetSiblingFileName(entry.FileName, newImageExtension), CreationCollisionOption.ReplaceExisting);
-
-                        await FileIO.WriteBufferAsync(newCopy, bytes);
-
-                        GameEntry match = GameEntries.FirstOrDefault(g => g.ImageFolder != null &&
-                            string.Equals(g.ImageFolder.Path, entry.FolderPath, StringComparison.OrdinalIgnoreCase) &&
-                            string.Equals(Path.GetFileName(g.ImageFilePath ?? string.Empty), entry.FileName, StringComparison.OrdinalIgnoreCase));
-
-                        if (match != null)
-                        {
-                            match.Image = await CreateBitmapAsync(bytes);
-                            await KeepCoverAsync(match, entry.FileName, bytes);
-                        }
-
-                        restored++;
-                    }
-                    catch (Exception ex)
-                    {
-                        failed++;
-
-                        System.Diagnostics.Debug.WriteLine($"Could not undo {entry.Name}: {ex.Message}");
-                    }
-                }
-
-                // Keep the journal if anything failed, so the undo can be tried again
-                if (failed == 0)
-                {
-                    await FixUndoJournal.ClearAsync();
-                }
-
-                StatusText.Text = $"Undo complete: {restored} cover{(restored == 1 ? string.Empty : "s")} restored" +
-                    (failed > 0 ? $", {failed} could not be restored" : string.Empty) + $" - {restartHint}";
-            }
-            catch (Exception ex)
-            {
-                StatusText.Text = $"Undo failed: {ex.Message}";
-            }
-            finally
-            {
-                IsBusy = false;
-
-                RefreshDisplayedEntries();
-                ReloadIfPending();
-            }
-        }
-
-        /// <summary>
-        /// Lists custom covers that are missing, unreadable or suspiciously small (the Xbox app shows those as blank).
-        /// </summary>
-        private async void CheckCoversButton_Click(object sender, RoutedEventArgs e)
-        {
-            if (IsBusy)
-            {
-                StatusText.Text = "Please wait for the current operation to finish";
-
-                return;
-            }
-
-            IsBusy = true;
-
-            try
-            {
-                StatusText.Text = "Checking covers...";
-
-                List<string> problems = new List<string>();
-
-                foreach (GameEntry game in GameEntries.ToList())
-                {
-                    string fileName = Path.GetFileName(game.ImageFilePath ?? string.Empty);
-
-                    if (game.ImageFolder == null || string.IsNullOrEmpty(fileName))
-                    {
-                        problems.Add($"{game.Name}: no cover file");
-
-                        continue;
-                    }
-
-                    if (!(await game.ImageFolder.TryGetItemAsync(fileName) is StorageFile file))
-                    {
-                        problems.Add($"{game.Name}: cover file is missing");
-
-                        continue;
-                    }
-
-                    BasicProperties properties = await file.GetBasicPropertiesAsync();
-
-                    if (properties.Size < 2048)
-                    {
-                        problems.Add($"{game.Name}: cover is only {properties.Size} bytes and may show blank");
-                    }
-                }
-
-                if (problems.Count == 0)
-                {
-                    StatusText.Text = $"All {GameEntries.Count} covers look fine";
-
-                    return;
-                }
-
-                string list = string.Join("\n", problems.Take(25));
-
-                if (problems.Count > 25)
-                {
-                    list += $"\n...and {problems.Count - 25} more";
-                }
-
-                ContentDialog dialog = CreateDialog($"{problems.Count} cover problem{(problems.Count == 1 ? string.Empty : "s")}", list, "OK");
-
-                await ConfirmAsync(dialog);
-
-                StatusText.Text = $"{problems.Count} cover problem{(problems.Count == 1 ? string.Empty : "s")} found - Fix my library or Change cover can replace them";
-            }
-            catch (Exception ex)
-            {
-                StatusText.Text = $"Could not check covers: {ex.Message}";
-            }
-            finally
-            {
-                IsBusy = false;
-            }
-        }
-
         private void SearchGamesBox_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (!pageReady)
@@ -381,30 +186,63 @@ namespace SteamGridDB.Xbox
             RefreshDisplayedEntries();
         }
 
-        private int sortIndex;
-
-        private void Sort_Click(object sender, RoutedEventArgs e)
+        /// <summary>
+        /// Pressing a game shows what can be done with it. With only one thing to do, that opens at once.
+        /// </summary>
+        private async void Game_Click(object sender, RoutedEventArgs e)
         {
-            SetSort(int.Parse((string)((FrameworkElement)sender).Tag));
-        }
+            var button = (Button)sender;
 
-        /// <summary>Name, store, or games without a cover first; the menu ticks the one in use.</summary>
-        private void SetSort(int sort)
-        {
-            sortIndex = Math.Max(0, Math.Min(2, sort));
-            SortName.IsChecked = sortIndex == 0;
-            SortPlatform.IsChecked = sortIndex == 1;
-            SortMissing.IsChecked = sortIndex == 2;
-
-            if (pageReady)
+            if (!(button.Tag is GameEntry game))
             {
-                AppSettings.LibrarySort = sortIndex;
-                RefreshDisplayedEntries();
+                return;
+            }
+
+            if (ComingBack.Contains(game))
+            {
+                await StartFixAsync();
+
+                return;
+            }
+
+            var menu = new MenuFlyout();
+
+            void Add(string text, RoutedEventHandler click)
+            {
+                var item = new MenuFlyoutItem { Text = text };
+                item.Click += (s, a) => click(button, a);
+                menu.Items.Add(item);
+            }
+
+            Add("Change cover", ChangeCover_Click);
+
+            if (game.HasBackup)
+            {
+                Add("Restore original cover", RestoreBackup_Click);
+            }
+
+            if (game.Platform == GamePlatform.Custom)
+            {
+                Add("Change name or program", async (s, a) => await AddGames.EditAddedAsync(game));
+            }
+
+            if (GamePlatformHelper.IsCustomLibrary(game.Platform))
+            {
+                Add("Remove from the Xbox app", RemoveCustomEntry_Click);
+            }
+
+            if (menu.Items.Count == 1)
+            {
+                ChangeCover_Click(button, e);
+            }
+            else
+            {
+                menu.ShowAt(button);
             }
         }
 
         /// <summary>
-        /// The row's pencil icon: edits a matched or custom game's cover, or searches for one when the game has no match.
+        /// Opens the covers for a matched or added game, or a search when the game has no match.
         /// </summary>
         private void ChangeCover_Click(object sender, RoutedEventArgs e)
         {
@@ -424,7 +262,7 @@ namespace SteamGridDB.Xbox
         }
 
         /// <summary>
-        /// Controller shortcuts: Y presses the green button at the bottom, X refreshes the Xbox app, View jumps to the filter box.
+        /// Controller shortcuts: Y presses the button at the top, X restarts the Xbox app, View searches and B goes back from adding.
         /// </summary>
         private void Page_KeyDown(object sender, KeyRoutedEventArgs e)
         {
@@ -439,10 +277,12 @@ namespace SteamGridDB.Xbox
                 case VirtualKey.GamepadY:
                     e.Handled = true;
 
-                    // The green button at the bottom of the tab
                     if (selectedTab != LibraryTab.AddGames)
                     {
-                        FixLibraryButton_Click(FixLibraryButton, new RoutedEventArgs());
+                        if (FixLibraryButton.Visibility == Visibility.Visible)
+                        {
+                            FixLibraryButton_Click(FixLibraryButton, new RoutedEventArgs());
+                        }
                     }
                     else if (AddGamesButton.IsEnabled)
                     {
@@ -452,11 +292,16 @@ namespace SteamGridDB.Xbox
                     break;
                 case VirtualKey.GamepadX:
                     e.Handled = true;
-                    ForceRestartButton_Click(ForceRestartButton, new RoutedEventArgs());
+                    ForceRestartButton_Click(this, new RoutedEventArgs());
                     break;
                 case VirtualKey.GamepadView when selectedTab != LibraryTab.AddGames:
                     e.Handled = true;
-                    SearchGamesBox.Focus(FocusState.Programmatic);
+                    ShowSearch(SearchGamesBox.Visibility == Visibility.Collapsed);
+                    break;
+                case VirtualKey.GamepadB when selectedTab == LibraryTab.AddGames:
+                case VirtualKey.Escape when selectedTab == LibraryTab.AddGames:
+                    e.Handled = true;
+                    SelectTab(LibraryTab.Games);
                     break;
             }
         }

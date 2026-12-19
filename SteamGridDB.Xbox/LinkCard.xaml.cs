@@ -36,12 +36,6 @@ namespace SteamGridDB.Xbox
             Show(LinkLook.Idle);
         }
 
-        public UIElement Actions
-        {
-            get => ActionsSlot.Content as UIElement;
-            set => ActionsSlot.Content = value;
-        }
-
         /// <summary>For a tab where the two sides only show something: no hover, and the d-pad passes them by.</summary>
         public void ShowOnly()
         {

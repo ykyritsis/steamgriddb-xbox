@@ -104,7 +104,6 @@
                 <Button x:Name="AttentionButton" x:FieldModifier="public" Grid.Column="2" Height="32" Margin="10,0,0,0" Style="{StaticResource GreenButton}" />
             </Grid>
             <!--  The tab's own buttons  -->
-            <ContentPresenter x:Name="ActionsSlot" Grid.Row="2" HorizontalContentAlignment="Stretch" />
         </Grid>
     </Grid>
 </UserControl>

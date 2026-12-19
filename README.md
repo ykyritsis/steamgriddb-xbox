@@ -31,14 +31,13 @@ This started as a fork of [SteamGridDB for Xbox](https://github.com/lirrik/steam
 
 <img src="docs/library.png" alt="The Library tab with a cover for every game" width="330" align="right">
 
-- **Fix my library** finds covers for every game that needs one, in one press. You can review them and undo.
+- **One list, one Fix button.** The top line says how many games you have or what is wrong. Fix shows only when it is needed: it brings back missing games, removes doubles and finds covers, in one press.
+- **Steam, EA, Ubisoft and Battle.net games show by themselves.** The widget repairs what the Xbox app reads from each launcher, so they are real entries, not copies.
 - **Square art from more places:** SteamGridDB, plus the Xbox, PlayStation and Nintendo stores and IGN. It works without a SteamGridDB key too.
 - **Your own image** from a link or a file.
 - **Covers that stay:** the ones you picked are put back if the Xbox app resets them, and newly installed games get a cover by themselves.
-- **Filters** for games without a cover, covers you chose, games you added and more.
-- **Add games** the Xbox app misses, from Steam, Epic, EA, Ubisoft Connect, Battle.net, [RecompLauncher](https://github.com/elripalda/RecompLauncher) or any folder of DRM-free games. Name, program and cover are found for you.
-- **No duplicates:** games you already have are listed separately, not offered again.
-- **Remove several** added games at once, or repair ones that moved.
+- **Press + to add games** without a launcher: any folder of DRM-free games, Epic or [RecompLauncher](https://github.com/elripalda/RecompLauncher). Name, program and cover are found for you.
+- **Press a game** to change its cover, go back to the original, or remove one you added. Games that moved are found again by Fix.
 - **Apps too:** icons for the custom apps on the Xbox app's Apps tab.
 
 <br clear="right">
@@ -142,7 +141,7 @@ The full list, with the reasons, is in the [changelog](CHANGELOG.md).
 
 ## Known limits
 
-- The Xbox app may need **Refresh Xbox app** before it shows a new cover.
+- The Xbox app shows a new cover after it restarts. **Show in Xbox app** does that for you.
 - The built-in launcher tiles (Steam, Battle.net, EA app and so on) are part of the Xbox app and can't be changed.
 - The Xbox app's custom game list has no official documentation, so an update to the app could break adding games until this widget catches up.
 - Streaming needs a PC that is already paired in Moonlight. **End stream** depends on the PC: while a game is still loading, Vibeshine has taken up to three minutes to close it, and it can lose track of slow starting games and leave them open.

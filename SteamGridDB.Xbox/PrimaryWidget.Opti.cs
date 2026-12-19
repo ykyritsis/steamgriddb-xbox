@@ -15,8 +15,8 @@ namespace SteamGridDB.Xbox
     public sealed partial class PrimaryWidget : IHubPage
     {
         public (string Button, string Text)[] Hints => selectedTab == LibraryTab.AddGames
-            ? new[] { ("A", "Select"), ("Y", "Add games"), ("X", "Refresh Xbox app") }
-            : new[] { ("A", "Select"), ("Y", "Fix my library"), ("X", "Refresh Xbox app"), ("View", "Search") };
+            ? new[] { ("A", "Select"), ("Y", "Add"), ("B", "Back") }
+            : new[] { ("A", "Select"), ("Y", "Fix"), ("View", "Search"), ("X", "Restart Xbox app") };
 
         public void SetActive(bool active)
         {

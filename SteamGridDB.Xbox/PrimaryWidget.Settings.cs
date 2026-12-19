@@ -83,7 +83,7 @@ namespace SteamGridDB.Xbox
                 IsOn = AddGames.IncludeLaunchers
             };
 
-            CheckBox forgetBox = new CheckBox { Content = "Forget the names, programs and ticks I chose on the Add games tab" };
+            CheckBox forgetBox = new CheckBox { Content = "Forget the names and programs I chose when adding games" };
 
             StackPanel panel = new StackPanel { Spacing = 16 };
             panel.Children.Add(apiKeyBox);

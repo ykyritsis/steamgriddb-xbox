@@ -225,7 +225,6 @@
     <Compile Include="AddGamesPanel.Dialogs.cs">
       <DependentUpon>AddGamesPanel.xaml</DependentUpon>
     </Compile>
-    <Compile Include="Models\AddedGameRow.cs" />
     <Compile Include="Models\LibraryGameRow.cs" />
     <Compile Include="Services\LibraryManager\AddedGameChecker.cs" />
     <Compile Include="Services\LibraryManager\GameFolderScanner.cs" />

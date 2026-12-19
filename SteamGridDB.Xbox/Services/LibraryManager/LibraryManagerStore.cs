@@ -33,8 +33,6 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
 
         public List<string> Folders { get; } = new List<string>();
         public Dictionary<string, GameChoice> Games { get; } = new Dictionary<string, GameChoice>();
-        public bool RetrieveArtwork { get; set; } = true;
-        public bool DetectNewGames { get; set; } = true;
         public bool IncludeLaunchers { get; set; } = true;
 
         public static async Task<LibraryManagerStore> LoadAsync()
@@ -53,8 +51,6 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
                 LocalJson.Gate.Release();
             }
 
-            store.RetrieveArtwork = Flag(root, "retrieveArtwork") ?? true;
-            store.DetectNewGames = Flag(root, "detectNewGames") ?? true;
             store.IncludeLaunchers = Flag(root, "includeLaunchers") ?? true;
 
             if (root.TryGetValue("folders", out IJsonValue folders) && folders.ValueType == JsonValueType.Array)
@@ -123,8 +119,6 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
             string json = new JsonObject
             {
                 ["folders"] = folders,
-                ["retrieveArtwork"] = JsonValue.CreateBooleanValue(RetrieveArtwork),
-                ["detectNewGames"] = JsonValue.CreateBooleanValue(DetectNewGames),
                 ["includeLaunchers"] = JsonValue.CreateBooleanValue(IncludeLaunchers),
                 ["games"] = games
             }.Stringify();

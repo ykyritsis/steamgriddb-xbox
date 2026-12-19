@@ -58,7 +58,7 @@ namespace SteamGridDB.Xbox
                 }
                 else if (CustomLibraryWriter.LastRemovalWaits)
                 {
-                    StatusText.Text = $"Removed {what}. The Xbox app still shows it until you press Refresh Xbox app";
+                    StatusText.Text = $"Removed {what}. The Xbox app shows it until you press Show in Xbox app";
 
                     // Its files are the same as before, so the list would not be read again by itself
                     loadedManifestSignature = null;

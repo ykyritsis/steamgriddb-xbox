@@ -68,7 +68,7 @@ namespace SteamGridDB.Xbox.Services.Stores
                 return new List<StoreArtwork>();
             }
 
-            // Reopening the artwork panel, or "Fix my library" after browsing, often repeats the same search
+            // Reopening the artwork panel, or "Fix" after browsing, often repeats the same search
             string cacheKey = $"{NormaliseTitle(gameName)}|{maxPerSource}";
 
             if (searchCache.TryGetValue(cacheKey, out List<StoreArtwork> cached))

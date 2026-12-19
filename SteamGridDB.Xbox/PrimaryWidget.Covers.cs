@@ -22,7 +22,7 @@ using SteamGridDB.Xbox.Services.SteamGridDB;
 namespace SteamGridDB.Xbox
 {
     // Looking after covers without being asked: putting back the ones the Xbox app reset and filling in games that have
-    // none. Also the filter above the list.
+    // none.
     public sealed partial class PrimaryWidget
     {
         private const string coverTriesFile = "cover-tries.json";
@@ -376,61 +376,6 @@ namespace SteamGridDB.Xbox
                 IsBusy = false;
                 ReloadIfPending();
             }
-        }
-
-        // ------------------------------------------------------------------ filter
-
-        private string listFilter = string.Empty;
-
-        private static bool Matches(GameEntry game, string filter)
-        {
-            switch (filter)
-            {
-                case "nocover":
-                    return !game.HasImage;
-                case "mine":
-                    return game.HasImage && (game.IsCustomised || game.HasBackup);
-                case "xbox":
-                    return game.HasImage && !game.IsCustomised && !game.HasBackup;
-                case "added":
-                    return game.Platform == GamePlatform.Custom || game.Platform == GamePlatform.App;
-                case "opti":
-                    return !string.IsNullOrEmpty(game.OptiLabel);
-                default:
-                    return true;
-            }
-        }
-
-        private void Filter_Click(object sender, RoutedEventArgs e)
-        {
-            SetFilter((sender as FrameworkElement)?.Tag as string ?? string.Empty);
-        }
-
-        private void ClearFilter_Click(object sender, RoutedEventArgs e)
-        {
-            SetFilter(string.Empty);
-        }
-
-        private void SetFilter(string filter)
-        {
-            listFilter = filter;
-
-            string label = null;
-
-            foreach (ToggleMenuFlyoutItem item in FilterMenu.Items.OfType<ToggleMenuFlyoutItem>().Where(i => i != SortName && i != SortPlatform && i != SortMissing))
-            {
-                item.IsChecked = (string)item.Tag == filter;
-
-                if (item.IsChecked)
-                {
-                    label = item.Text;
-                }
-            }
-
-            FilterGlyph.Foreground = Palette.Get(filter.Length > 0 ? "Accent" : "Soft");
-            FilterNote.Visibility = filter.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-            FilterNoteText.Text = "Showing: " + label;
-            RefreshDisplayedEntries();
         }
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -64,10 +65,10 @@ namespace SteamGridDB.Xbox.Services.Xbox
         /// EA games the Xbox app leaves out, because it looks for their program in the wrong folder. The helper has the
         /// same rule (see Helper\Library\EaPlaces.cs) and puts it right.
         /// </summary>
-        public static Task<int> CountHiddenEaGamesAsync() => Task.Run(() =>
+        public static Task<List<string>> GetHiddenEaGamesAsync() => Task.Run(() =>
         {
             const string root = @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
-            int hidden = 0;
+            var hidden = new List<string>();
 
             foreach (string key in NativeRegistry.GetSubKeys(root).Select(name => root + "\\" + name))
             {
@@ -85,7 +86,12 @@ namespace SteamGridDB.Xbox.Services.Xbox
                     program.StartsWith(folder + "\\", StringComparison.OrdinalIgnoreCase) && program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && NativeFiles.FileExists(program))
                 {
                     string place = folder + program.Substring(program.LastIndexOf('\\'));
-                    hidden += NativeFiles.FileExists(place) || NativeFiles.FolderExists(place) ? 0 : 1;
+
+                    if (!NativeFiles.FileExists(place) && !NativeFiles.FolderExists(place))
+                    {
+                        string name = NativeRegistry.GetText(key, "DisplayName");
+                        hidden.Add(name.Length > 0 ? name : folder.Substring(folder.LastIndexOf('\\') + 1));
+                    }
                 }
             }
 
