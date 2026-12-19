@@ -10,6 +10,7 @@
 - **Fix my library** now lets the Xbox app find your Steam games itself instead of adding copies of them. It only offers to add a game the Xbox app leaves out. Copies you added earlier show up as "in the Xbox app twice", and Fix removes them and keeps your covers.
 
 **Fixed**
+- **Call of Duty: Black Ops II listed although only Zombies is installed:** Zombies shares files with the campaign, and Steam then marks the campaign as installed too. The widget took it for a game and could add it. It now tells the two apart, for every game that shares files like this. A campaign that was added this way says "Not installed", and Fix my library offers to remove it.
 - "Not in the Xbox app" was not shown for games when the Xbox app had not changed its own list for a while.
 
 ## 2.6.8

@@ -158,7 +158,7 @@ namespace LibraryManager.Opti
                     string text;
                     try { text = File.ReadAllText(m, Encoding.UTF8); } catch { continue; }
                     var id = Field(text, "appid"); var name = Field(text, "name"); var dir = Field(text, "installdir");
-                    if (dir == null) continue;
+                    if (dir == null || SharedOnly(text)) continue;
                     var root = Path.Combine(apps, "common", dir);
                     if (Directory.Exists(root)) yield return Tuple.Create(root, name ?? dir, id);
                 }
@@ -176,11 +176,18 @@ namespace LibraryManager.Opti
                 foreach (var m in Directory.GetFiles(apps, "appmanifest_*.acf"))
                 {
                     var text = File.ReadAllText(m, Encoding.UTF8);
-                    if (string.Equals(Field(text, "installdir"), dir, StringComparison.OrdinalIgnoreCase)) return Field(text, "appid");
+                    if (!SharedOnly(text) && string.Equals(Field(text, "installdir"), dir, StringComparison.OrdinalIgnoreCase)) return Field(text, "appid");
                 }
             }
             catch { }
             return null;
+        }
+
+        /// <summary>Not a game that is installed, only the files another one in the same folder shares with it (Black Ops II).</summary>
+        private static bool SharedOnly(string acf)
+        {
+            int flags;
+            return int.TryParse(Field(acf, "StateFlags"), out flags) && (flags & 64) != 0;
         }
 
         private static string Field(string acf, string key)

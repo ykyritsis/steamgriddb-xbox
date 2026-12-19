@@ -32,6 +32,10 @@ namespace SteamGridDB.Xbox.Services.Steam
         // StateFlags bit meaning "fully installed"
         private const int fullyInstalledFlag = 4;
 
+        // StateFlags bit meaning "only the files another game shares with it". Black Ops II's Zombies brings the campaign's
+        // files along that way: Steam then says the campaign is fully installed, but there is no program to start
+        private const int sharedOnlyFlag = 64;
+
         // Steam tools that are installed like games but are not something to launch
         private static readonly HashSet<string> nonGameAppIds = new HashSet<string>
         {
@@ -229,7 +233,7 @@ namespace SteamGridDB.Xbox.Services.Steam
                     {
                         Match manifest = Regex.Match(file.Name, @"^appmanifest_(\d+)\.acf$", RegexOptions.IgnoreCase);
 
-                        if (manifest.Success)
+                        if (manifest.Success && !await IsSharedOnlyAsync(file))
                         {
                             ids.Add(manifest.Groups[1].Value);
                         }
@@ -252,6 +256,19 @@ namespace SteamGridDB.Xbox.Services.Steam
             return ids;
         }
 
+        /// <summary>False also when the file cannot be read: Steam may be writing it, and then nothing says the game is gone.</summary>
+        private static async Task<bool> IsSharedOnlyAsync(StorageFile manifest)
+        {
+            try
+            {
+                return IsSharedOnly(await FileIO.ReadTextAsync(manifest));
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
         private static InstalledSteamGame ParseAppManifest(string acf, string libraryPath)
         {
             string appId = GetVdfValue(acf, "appid");
@@ -263,7 +280,7 @@ namespace SteamGridDB.Xbox.Services.Steam
             }
 
             // Skip games that are still downloading or were only partly installed
-            if (int.TryParse(GetVdfValue(acf, "StateFlags"), out int stateFlags) && (stateFlags & fullyInstalledFlag) == 0)
+            if (int.TryParse(GetVdfValue(acf, "StateFlags"), out int stateFlags) && (stateFlags & fullyInstalledFlag) == 0 || IsSharedOnly(acf))
             {
                 return null;
             }
@@ -276,6 +293,8 @@ namespace SteamGridDB.Xbox.Services.Steam
                 InstallFolder = Path.Combine(libraryPath, "steamapps", "common", GetVdfValue(acf, "installdir") ?? string.Empty)
             };
         }
+
+        private static bool IsSharedOnly(string acf) => int.TryParse(GetVdfValue(acf, "StateFlags"), out int stateFlags) && (stateFlags & sharedOnlyFlag) != 0;
 
         private static string GetVdfValue(string vdf, string key)
         {
