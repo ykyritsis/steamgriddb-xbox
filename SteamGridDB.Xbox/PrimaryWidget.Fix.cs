@@ -27,6 +27,9 @@ namespace SteamGridDB.Xbox
             public CheckBox Box;
         }
 
+        // Whether the Xbox app shows Steam games at all, and whether a restart was already tried to make it
+        private bool xboxShowsSteam, steamRestartTried;
+
         /// <summary>
         /// Marks each game by whether the Xbox app shows it. A list changed after the catalog was written is not judged:
         /// the Xbox app may simply not have caught up yet.
@@ -34,6 +37,8 @@ namespace SteamGridDB.Xbox
         private async Task MarkShownAsync(List<GameEntry> games)
         {
             XboxCatalog catalog = await XboxCatalog.ReadAsync();
+            xboxShowsSteam = catalog.ShowsAnySteam;
+            steamRestartTried &= !xboxShowsSteam;
             bool addedJudged = catalog.IsUpToDateWith(XboxCatalog.GamesManifestPath);
             bool steamJudged = catalog.IsUpToDateWith(XboxCatalog.SteamManifestPath);
 
@@ -50,18 +55,22 @@ namespace SteamGridDB.Xbox
             }
         }
 
-        private List<string> NotShownSteamIds() => GameEntries
+        private List<GameEntry> NotShownSteamGames() => GameEntries
             .Where(g => g.Platform == GamePlatform.Steam && g.NotShown && !g.IsMissing && !string.IsNullOrEmpty(g.ExternalPlatformId))
-            .Select(g => g.ExternalPlatformId)
-            .Distinct()
             .ToList();
+
+        /// <summary>
+        /// Whether the Xbox app finds this game by itself when it starts again: it reads Steam only then. Once it has read
+        /// Steam and still leaves a game out, or when it cannot read it, only adding the game helps.
+        /// </summary>
+        private bool RestartShows(GameEntry game) => !steamUnreadable && !steamRestartTried && (!xboxShowsSteam || game.IsPendingInXboxApp);
 
         private List<KeyValuePair<string, JsonObject>> LostStillInstalled() => lostAddedGames.Where(g => AddedGamesWatch.ProgramExists(g.Value)).ToList();
 
         /// <summary>One line above the list when something needs fixing, with the one button that fixes it.</summary>
         private void ShowFixNote()
         {
-            int notShown = NotShownSteamIds().Count + LostStillInstalled().Count;
+            int notShown = NotShownSteamGames().Count + LostStillInstalled().Count;
             int problems = notShown + doubles.Count + missingGames.Count;
 
             FixNote.Visibility = problems > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -77,7 +86,9 @@ namespace SteamGridDB.Xbox
             var fixes = new List<FixItem>();
 
             List<KeyValuePair<string, JsonObject>> back = LostStillInstalled();
-            List<string> steam = NotShownSteamIds();
+            List<GameEntry> notShown = NotShownSteamGames();
+            int returning = notShown.Count(RestartShows);
+            List<string> steam = notShown.Where(g => !RestartShows(g)).Select(g => g.ExternalPlatformId).Distinct().ToList();
             List<DoubleGame> twice = doubles.ToList();
             List<RemovalRow> gone = missingGames.ToList();
 
@@ -99,11 +110,27 @@ namespace SteamGridDB.Xbox
                 });
             }
 
+            if (returning > 0)
+            {
+                fixes.Add(new FixItem
+                {
+                    Text = $"Show {Count(returning, "Steam game")} in the Xbox app",
+                    Detail = "The Xbox app closes and opens again, and finds them by itself.",
+                    Ticked = true,
+                    Run = async () =>
+                    {
+                        steamRestartTried = true;
+
+                        return await CustomLibraryWriter.RestartXboxAppAsync() != null && await SteamShownAsync() ? "the Xbox app shows your Steam games" : null;
+                    }
+                });
+            }
+
             if (steam.Count > 0)
             {
                 fixes.Add(new FixItem
                 {
-                    Text = $"Add {Count(steam.Count, "Steam game")} the Xbox app doesn't show",
+                    Text = $"Add {Count(steam.Count, "Steam game")} the Xbox app leaves out",
                     Detail = "Added as your own games. They start through Steam as usual.",
                     Ticked = true,
                     Run = async () =>
@@ -163,6 +190,22 @@ namespace SteamGridDB.Xbox
             });
 
             return fixes;
+        }
+
+        /// <summary>The Xbox app takes a few seconds to read Steam after it opened.</summary>
+        private static async Task<bool> SteamShownAsync()
+        {
+            for (int attempt = 0; attempt < 20; attempt++)
+            {
+                await Task.Delay(1000);
+
+                if ((await XboxCatalog.ReadAsync()).ShowsAnySteam)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static string Count(int count, string what) => $"{count} {what}{(count == 1 ? string.Empty : "s")}";

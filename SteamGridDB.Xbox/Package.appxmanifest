@@ -8,14 +8,15 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
-  IgnorableNamespaces="uap uap3 mp rescap desktop desktop6">
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  IgnorableNamespaces="uap uap3 uap10 mp rescap desktop desktop6">
 
   <!-- Community fork identity: installs side by side with the Microsoft Store version.
        The publisher must match the signing certificate created by .github/workflows/build.yml. -->
   <Identity
     Name="SteamGridDBforXbox.Community"
     Publisher="CN=SteamGridDB for Xbox Community Build"
-    Version="2.6.8.0" />
+    Version="2.6.9.0" />
 
   <mp:PhoneIdentity PhoneProductId="556a41b4-fae4-4e6f-925e-cd8945b576d5" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
@@ -86,7 +87,13 @@
             <desktop:ParameterGroup GroupId="Stream" Parameters="stream" />
             <desktop:ParameterGroup GroupId="Pads" Parameters="pads" />
             <desktop:ParameterGroup GroupId="GameBar" Parameters="gamebar" />
+            <desktop:ParameterGroup GroupId="Steam" Parameters="steam" />
           </desktop:FullTrustProcess>
+        </desktop:Extension>
+        <!-- Steam removes the file the Xbox app reads each time it starts: this puts it back (see Helper\Library\SteamDetails.cs).
+             It ends at once where Steam still keeps that file itself. The player can turn it off in Windows' Startup apps -->
+        <desktop:Extension Category="windows.startupTask" Executable="Helper\LibraryManagerHelper.exe" EntryPoint="Windows.FullTrustApplication" uap10:Parameters="steam">
+          <desktop:StartupTask TaskId="SteamGames" Enabled="true" DisplayName="Xbox Library Manager: Steam games" />
         </desktop:Extension>
       </Extensions>
     </Application>

@@ -72,6 +72,12 @@ internal static class XboxLibraryHelper
             string refresh = Path.Combine(workFolder, "refresh");
             bool refreshing = File.Exists(refresh);
 
+            // The Xbox app reads Steam's games as it starts
+            if (pending.Count > 0 || refreshing)
+            {
+                LibraryManager.SteamDetails.Ensure(LibraryManager.SteamDetails.Folder());
+            }
+
             if (pending.Count == 0 && refreshing)
             {
                 File.Delete(refresh);

@@ -467,7 +467,7 @@ namespace SteamGridDB.Xbox
             return moved;
         }
 
-        // Steam keeps its game details where the Xbox app does not look, so the Xbox app lists no Steam games
+        // Steam keeps its game details where the Xbox app does not look, and they could not be put back for it
         private bool steamUnreadable;
 
         // Games the player added that the Xbox app dropped by itself
@@ -503,7 +503,7 @@ namespace SteamGridDB.Xbox
 
                 List<InstalledSteamGame> installed = await SteamLibraryScanner.GetInstalledGamesAsync(steamFolder);
                 loadedSteamSignature = GetSteamSignature(installed);
-                steamUnreadable = !await SteamLibraryScanner.XboxAppCanReadAsync(steamFolder);
+                steamUnreadable = !await SteamLibraryScanner.LetXboxAppReadAsync(steamFolder);
 
                 // Without the Xbox app's Steam folder there is nowhere to put a cover yet
                 if (steamImages == null)

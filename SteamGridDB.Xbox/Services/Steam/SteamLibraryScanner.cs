@@ -27,6 +27,8 @@ namespace SteamGridDB.Xbox.Services.Steam
     /// </summary>
     public static class SteamLibraryScanner
     {
+        private static bool keeperStarted;
+
         // StateFlags bit meaning "fully installed"
         private const int fullyInstalledFlag = 4;
 
@@ -84,18 +86,38 @@ namespace SteamGridDB.Xbox.Services.Steam
         /// <summary>
         /// Newer Steam versions keep their game details in appcache\appinfo\ instead of one appinfo.vdf. The Xbox app
         /// still reads the single file, so it then finds no Steam games at its next start and says they were uninstalled.
-        /// True while the Xbox app can read it, and when that cannot be told.
+        /// The helper puts that file back and keeps it there (see Helper\Library\SteamDetails.cs).
+        /// True when the Xbox app can read it, and when that cannot be told.
         /// </summary>
-        public static async Task<bool> XboxAppCanReadAsync(StorageFolder steamFolder)
+        public static async Task<bool> LetXboxAppReadAsync(StorageFolder steamFolder)
         {
             try
             {
-                if (!(await steamFolder.TryGetItemAsync("appcache") is StorageFolder cache) || await cache.TryGetItemAsync("appinfo.vdf") is StorageFile)
+                if (!(await steamFolder.TryGetItemAsync("appcache") is StorageFolder cache) || !(await cache.TryGetItemAsync("appinfo") is StorageFolder))
                 {
                     return true;
                 }
 
-                return !(await cache.TryGetItemAsync("appinfo") is StorageFolder);
+                // It starts with Windows, but not before the first sign-in after installing. An extra one ends by itself
+                if (!keeperStarted)
+                {
+                    keeperStarted = true;
+                    await Windows.ApplicationModel.FullTrustProcessLauncher.LaunchFullTrustProcessForCurrentAppAsync("Steam");
+                }
+
+                for (int attempt = 0; attempt < 20; attempt++)
+                {
+                    if (await cache.TryGetItemAsync("appinfo.vdf") is StorageFile)
+                    {
+                        return true;
+                    }
+
+                    await Task.Delay(250);
+                }
+
+                keeperStarted = false;
+
+                return false;
             }
             catch (Exception)
             {

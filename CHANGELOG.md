@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.6.9
+
+**New**
+- **Steam games show in the Xbox app by themselves again:** newer Steam versions (now in the Steam beta) keep their game details in a new format and remove the file the Xbox app reads, so the Xbox app showed no Steam games. The widget now makes that file from Steam's own data and puts it back each time Steam removes it. Nothing needs to be added by hand, and covers work as before.
+- A small background part starts with Windows to do this. It ends at once if your Steam still keeps the old file. You can turn it off in Windows' Settings > Apps > Startup.
+
+**Changed**
+- **Fix my library** now lets the Xbox app find your Steam games itself instead of adding copies of them. It only offers to add a game the Xbox app leaves out. Copies you added earlier show up as "in the Xbox app twice", and Fix removes them and keeps your covers.
+
+**Fixed**
+- "Not in the Xbox app" was not shown for games when the Xbox app had not changed its own list for a while.
+
 ## 2.6.8
 
 **New**

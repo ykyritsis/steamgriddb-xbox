@@ -22,6 +22,8 @@ namespace SteamGridDB.Xbox.Services.Xbox
 
         public static string CatalogPath => CustomLibraryWriter.LocalStatePath + @"\catalog\third-party.json";
 
+        private static string LogPath => CustomLibraryWriter.LocalStatePath + @"\Logs\stronghold.log";
+
         public static string GamesManifestPath => CustomLibraryWriter.LocalStatePath + @"\ThirdPartyLibraries\CustomLibraryManagement\CustomLibraryManagement.manifest";
 
         public static string SteamManifestPath => CustomLibraryWriter.LocalStatePath + @"\ThirdPartyLibraries\steam\steam.manifest";
@@ -45,7 +47,10 @@ namespace SteamGridDB.Xbox.Services.Xbox
                         }
                     }
 
-                    catalog.written = file.Modified;
+                    // The catalog is only written when something in it changed. Its log goes on while the Xbox app runs, so
+                    // a list that is older than that was read; the seconds are for the Xbox app to get through its start
+                    DateTime running = (NativeFiles.Find(LogPath)?.Modified ?? DateTime.MinValue.AddMinutes(1)).AddSeconds(-20);
+                    catalog.written = file.Modified > running ? file.Modified : running;
                     catalog.IsKnown = true;
                 }
             }
@@ -58,7 +63,7 @@ namespace SteamGridDB.Xbox.Services.Xbox
         });
 
         /// <summary>
-        /// Whether the catalog was written after this list last changed. Only then does a game missing from it mean the
+        /// Whether the Xbox app has been through this list since it last changed. Only then does a game missing from it mean the
         /// Xbox app does not show it, rather than that it has not caught up yet.
         /// </summary>
         public bool IsUpToDateWith(string manifestPath)
@@ -75,6 +80,9 @@ namespace SteamGridDB.Xbox.Services.Xbox
 
         /// <summary>A game the player added, by its key in the list (with or without braces).</summary>
         public bool ShowsAdded(string id) => shown.Contains(Plain(id));
+
+        /// <summary>False when the Xbox app could not read Steam at all; a single game it leaves out is its own choice.</summary>
+        public bool ShowsAnySteam => shown.Any(id => id.StartsWith("steam:", StringComparison.OrdinalIgnoreCase));
 
         public bool ShowsSteam(string appId) => shown.Contains("steam:" + appId);
 
