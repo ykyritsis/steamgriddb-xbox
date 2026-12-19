@@ -15,7 +15,7 @@ namespace LibraryManager
     /// The list the Xbox app reads Ubisoft's games from: cache\configuration\configurations. Ubisoft Connect has moved to a
     /// file of another kind (configurations.vdat) that the Xbox app does not know, so the games installed with Ubisoft
     /// Connect are missing from it. This writes the small list the Xbox app looks for, from Windows' own records of what is
-    /// installed. Ubisoft's file is not read, and where the old list is there it stays as it is.
+    /// installed. Where Ubisoft's old list was left behind, what is in it stays, and only the games it misses are added.
     /// </summary>
     internal static class UbisoftList
     {
@@ -33,14 +33,19 @@ namespace LibraryManager
                 if (!File.Exists(Path.Combine(folder, "configurations.vdat"))) return "current";
                 var target = Path.Combine(folder, "configurations");
                 var old = File.Exists(target) ? Patiently(() => File.ReadAllBytes(target)) : null;
-                if (old != null && Encoding.ASCII.GetString(old).IndexOf(Mark, StringComparison.Ordinal) < 0) return "current";   // Ubisoft's own
+                // What Ubisoft wrote itself before it moved to the other file. One that cannot be read stays as it is
+                var theirs = old == null ? new List<byte[]>() : Entries(old);
+                if (theirs == null) return "current";
+                theirs.RemoveAll(e => Encoding.UTF8.GetString(e).Contains(Mark));
+                var known = new HashSet<uint>(theirs.Select(Id));
 
                 var listed = old == null ? "" : Encoding.UTF8.GetString(old);
                 var games = 0;
                 byte[] made;
                 using (var all = new MemoryStream())
                 {
-                    foreach (var game in Games(listed)) { Field(all, 1, game); games++; }
+                    foreach (var game in theirs) Field(all, 1, game);
+                    foreach (var game in Games(listed).Where(g => !known.Contains(Id(g)))) { Field(all, 1, game); games++; }
                     made = all.ToArray();
                 }
                 if (games == 0 && old == null || old != null && made.SequenceEqual(old)) return "current";
@@ -164,6 +169,40 @@ namespace LibraryManager
                     }
                 }
             }
+        }
+
+        /// <summary>The games in a list: each is field 1. Null when it is something else.</summary>
+        private static List<byte[]> Entries(byte[] list)
+        {
+            var found = new List<byte[]>();
+            for (var at = 0; at < list.Length;)
+            {
+                ulong tag, length;
+                if (!Read(list, ref at, out tag) || tag != (1 << 3 | 2) || !Read(list, ref at, out length) || length > (ulong)(list.Length - at)) return null;
+                found.Add(list.Skip(at).Take((int)length).ToArray());
+                at += (int)length;
+            }
+            return found;
+        }
+
+        /// <summary>A game's number for installing, which is also its name in Windows' records. It comes first.</summary>
+        private static uint Id(byte[] game)
+        {
+            var at = 0;
+            ulong tag, id;
+            return Read(game, ref at, out tag) && tag == 1 << 3 && Read(game, ref at, out id) ? (uint)id : 0;
+        }
+
+        private static bool Read(byte[] from, ref int at, out ulong value)
+        {
+            value = 0;
+            for (var shift = 0; at < from.Length && shift < 64; shift += 7)
+            {
+                var b = from[at++];
+                value |= (ulong)(b & 127) << shift;
+                if (b < 128) return true;
+            }
+            return false;
         }
 
         private static void Field(System.IO.Stream to, uint field, byte[] value)

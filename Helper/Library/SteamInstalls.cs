@@ -15,7 +15,7 @@ namespace LibraryManager
     /// </summary>
     internal static class SteamInstalls
     {
-        private static readonly Regex NotTheGame = new Regex(@"anti-?cheat|trial|showcase|setup|install|redist|crash|report|touchup|cleanup|server|benchmark|^uplay_download$", RegexOptions.IgnoreCase);
+        private static readonly Regex NotTheGame = new Regex(@"anti-?cheat|trial(?!s)|showcase|setup|install|redist|crash(?=[-_ ]?(report|handler|pad|sender|dump|\.|$))|report|touchup|cleanup|server|benchmark|^uplay_download$", RegexOptions.IgnoreCase);
 
         /// <summary>App id and folder of each installed game, over all Steam libraries.</summary>
         public static Dictionary<uint, string> Read(string steam)
