@@ -3,8 +3,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text;
 
 using SteamGridDB.Xbox.Services.LibraryManager;
 using SteamGridDB.Xbox.Services.Xbox;
@@ -53,6 +55,82 @@ internal static class Program
     }
 
     private static string Json(string path) => path.Replace("\\", "\\\\");
+
+    // The manifest Epic's launcher keeps in .egstore: a header, then a zlib compressed body whose first section names the app
+    private static void PutEpicManifest(string path, string appName)
+    {
+        byte[] meta;
+
+        using (var stream = new MemoryStream())
+        {
+            using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
+            {
+                writer.Write((byte)0); // data version
+                writer.Write(0u);      // feature level
+                writer.Write((byte)0); // is file data
+                writer.Write(0u);      // app id
+                WriteEpicString(writer, appName);
+                WriteEpicString(writer, "1.0"); // build version
+                WriteEpicString(writer, string.Empty); // launch executable
+                WriteEpicString(writer, string.Empty); // launch command
+                writer.Write(0u); // prerequisite ids
+                WriteEpicString(writer, string.Empty); // prerequisite name
+                WriteEpicString(writer, string.Empty); // prerequisite path
+                WriteEpicString(writer, string.Empty); // prerequisite arguments
+            }
+
+            meta = stream.ToArray();
+        }
+
+        byte[] body;
+
+        using (var stream = new MemoryStream())
+        {
+            using (var writer = new BinaryWriter(stream, Encoding.UTF8, true))
+            {
+                writer.Write((uint)(4 + meta.Length));
+                writer.Write(meta);
+            }
+
+            body = stream.ToArray();
+        }
+
+        byte[] compressed;
+
+        using (var stream = new MemoryStream())
+        {
+            using (var zlib = new ZLibStream(stream, CompressionLevel.Optimal, true))
+            {
+                zlib.Write(body, 0, body.Length);
+            }
+
+            compressed = stream.ToArray();
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+
+        using (var file = File.Create(path))
+        using (var writer = new BinaryWriter(file))
+        {
+            writer.Write(0x44BEC00Cu);
+            writer.Write(41u); // header size
+            writer.Write((uint)body.Length);
+            writer.Write((uint)compressed.Length);
+            writer.Write(new byte[20]); // SHA-1
+            writer.Write((byte)1); // zlib compressed
+            writer.Write(17u); // manifest version
+            writer.Write(compressed);
+        }
+    }
+
+    private static void WriteEpicString(BinaryWriter writer, string text)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(text);
+
+        writer.Write(bytes.Length + 1);
+        writer.Write(bytes);
+        writer.Write((byte)0);
+    }
 
     private static int Main()
     {
@@ -140,6 +218,46 @@ internal static class Program
             Put(heroic + @"legendaryConfig\legendary\installed.json", "{ broken");
             Put(heroic + @"gog_store\installed.json", "[]");
             Check("one broken list does not hide the others", ExtraLaunchers.Read(user, work).Count(g => g.InstallFolder.StartsWith(root, StringComparison.OrdinalIgnoreCase)) == 3);
+
+            // Epic's new launcher: installations.jsonl, the catalog cache and the installed build's manifest
+            string egl2 = user + @"\AppData\Local\com.epicgames.eglv2";
+            string v2Game = games + "Epic V2", v2Manifest = games + "Epic Manifest", v2Gone = games + "Epic Gone",
+                v2Dlc = games + "Epic V2 Dlc", v2Tool = games + "Epic Tool", v2Half = games + "Epic Half";
+
+            foreach (string folder in new[] { v2Game, v2Manifest, v2Gone, v2Dlc, v2Tool, v2Half })
+            {
+                Put(folder + "\\game.exe", "MZ");
+            }
+
+            string epicOne = "11111111111111111111111111111111", epicTwo = "22222222222222222222222222222222",
+                epicThree = "33333333333333333333333333333333", epicDlc = "44444444444444444444444444444444",
+                epicTool = "55555555555555555555555555555555", epicHalf = "66666666666666666666666666666666";
+
+            Put(egl2 + @"\installations.jsonl", string.Join("\n", new[]
+            {
+                @"{ ""version"": 1, ""writtenAt"": ""2026-10-14T22:52:11Z"", ""entries"": 0 }",
+                $@"{{ ""installationId"": ""{epicOne}"", ""complete"": false, ""dir"": ""{Json(v2Game)}"", ""namespace"": ""ns2"", ""itemId"": ""item2"", ""writtenAt"": ""2026-10-14T15:22:55Z"" }}",
+                $@"{{ ""installationId"": ""{epicOne}"", ""complete"": true, ""dir"": ""{Json(v2Game)}"", ""namespace"": ""ns2"", ""itemId"": ""item2"", ""writtenAt"": ""2026-10-14T15:32:55Z"" }}",
+                $@"{{ ""installationId"": ""{epicTwo}"", ""complete"": true, ""dir"": ""{Json(v2Manifest)}"", ""namespace"": ""ns2"", ""itemId"": ""item6"", ""writtenAt"": ""2026-10-14T15:42:55Z"" }}",
+                $@"{{ ""installationId"": ""{epicThree}"", ""complete"": true, ""dir"": ""{Json(v2Gone)}"", ""namespace"": ""ns2"", ""itemId"": ""item4"", ""writtenAt"": ""2026-10-14T15:52:55Z"" }}",
+                $@"{{ ""installationId"": ""{epicThree}"", ""deleted"": true, ""writtenAt"": ""2026-10-14T16:02:55Z"" }}",
+                $@"{{ ""installationId"": ""{epicDlc}"", ""complete"": true, ""dir"": ""{Json(v2Dlc)}"", ""namespace"": ""ns2"", ""itemId"": ""item5"", ""parentInstallationId"": ""{epicOne}"", ""writtenAt"": ""2026-10-14T16:12:55Z"" }}",
+                $@"{{ ""installationId"": ""{epicTool}"", ""complete"": true, ""dir"": ""{Json(v2Tool)}"", ""namespace"": ""ns2"", ""itemId"": ""item3"", ""writtenAt"": ""2026-10-14T16:22:55Z"" }}",
+                $@"{{ ""installationId"": ""{epicHalf}"", ""complete"": false, ""dir"": ""{Json(v2Half)}"", ""namespace"": ""ns2"", ""itemId"": ""item7"", ""writtenAt"": ""2026-10-14T16:32:55Z"" }}"
+            }));
+
+            Put(egl2 + @"\cache\prod\catalog-cache.json", $@"{{ ""schemaVersion"": 1, ""locale"": ""en"", ""entries"": {{
+                ""item2"": {{ ""item"": {{ ""id"": ""item2"", ""title"": ""Epic V2 Game"", ""namespace"": ""ns2"", ""categories"": [ {{ ""path"": ""games"" }} ], ""releaseInfo"": [ {{ ""appId"": ""V2App"", ""platform"": [ ""Windows"" ] }} ] }}, ""expiresAt"": 0 }},
+                ""item3"": {{ ""item"": {{ ""id"": ""item3"", ""title"": ""Epic Tool"", ""namespace"": ""ns2"", ""categories"": [ {{ ""path"": ""plugins"" }} ], ""releaseInfo"": [ {{ ""appId"": ""ToolApp"", ""platform"": [ ""Windows"" ] }} ] }}, ""expiresAt"": 0 }} }} }}");
+
+            PutEpicManifest(v2Game + $"\\.egstore\\{epicOne}.manifest", "ManifestApp");
+            PutEpicManifest(v2Manifest + $"\\.egstore\\{epicTwo}.manifest", "OnlyManifest");
+
+            List<ScannedGame> v2 = LauncherLibraries.ReadEpic(user).Where(g => g.InstallFolder.StartsWith(root, StringComparison.OrdinalIgnoreCase)).ToList();
+            Check("Epic's new launcher: catalog name and title", v2.Single(g => g.InstallFolder == v2Game) is ScannedGame v2One && v2One.RawName == "Epic V2 Game" && v2One.LauncherArguments == "\"com.epicgames.launcher://apps/ns2%3Aitem2%3AV2App?action=launch&silent=true\"" && v2One.StoreIds.Single() == "epic:ns2:item2");
+            Check("Epic's new launcher: manifest name when the catalog has none", v2.Single(g => g.InstallFolder == v2Manifest).LauncherArguments.Contains("%3Aitem6%3AOnlyManifest"));
+            Check("Epic's new launcher: deleted, unfinished, DLC and tools left out", v2.Count == 2);
+
         }
         finally
         {
