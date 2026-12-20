@@ -31,7 +31,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
     public static class AddedGameChecker
     {
         /// <param name="recomps">Games RecompLauncher has installed, or null when they were not read.</param>
-        /// <param name="extra">Games of Epic, GOG, Amazon Games and Heroic, when those are used.</param>
+        /// <param name="extra">Games of Epic, GOG, Amazon Games, Heroic and Irori, when those are used.</param>
         public static List<AddedGame> Check(IEnumerable<CustomGameEntry> entries, List<ScannedGame> recomps, List<ScannedGame> extra)
         {
             return entries.Select(e => new AddedGame { Entry = e, Problem = FindProblem(e, recomps, extra) }).ToList();

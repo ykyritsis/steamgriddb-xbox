@@ -12,15 +12,24 @@ using SteamGridDB.Xbox.Services.Xbox;
 namespace SteamGridDB.Xbox.Services.LibraryManager
 {
     /// <summary>
-    /// Games of launchers the Xbox app does not know: Epic, GOG, Amazon Games and Heroic. Experimental, and only with the
-    /// switch in Settings. They are added to the Xbox app as games of one's own that start through their launcher, as with
-    /// RecompLauncher. Only reads what the launchers keep about their installed games.
+    /// Games of launchers the Xbox app does not know: Epic, GOG, Amazon Games, Heroic and Irori. Experimental, and only
+    /// with the switch in Settings. They are added to the Xbox app as games of one's own that start through their
+    /// launcher, as with RecompLauncher. Only reads what the launchers keep about their installed games.
     /// </summary>
     public static class ExtraLaunchers
     {
-        private const string epicLink = "com.epicgames.launcher://apps/", amazonLink = "amazon-games://play/", heroicLink = "heroic://launch/";
+        private const string epicLink = "com.epicgames.launcher://apps/", amazonLink = "amazon-games://play/", heroicLink = "heroic://launch/",
+            iroriLink = "irori://launch/";
 
         private static string Heroic(string user) => user + @"\AppData\Roaming\heroic\";
+
+        /// <summary>Irori's config folder: %APPDATA%\irori, or IRORI_HOME\config in portable mode.</summary>
+        private static string Irori(string user)
+        {
+            string home = Environment.GetEnvironmentVariable("IRORI_HOME");
+
+            return string.IsNullOrWhiteSpace(home) ? user + @"\AppData\Roaming\irori" : Path.Combine(home.Trim(), "config");
+        }
 
         /// <param name="user">The user's folder.</param>
         /// <param name="work">A folder to put a copy of Amazon's database in.</param>
@@ -29,7 +38,9 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
             var games = new List<ScannedGame>();
 
             foreach (Func<IEnumerable<ScannedGame>> read in new Func<IEnumerable<ScannedGame>>[]
-                { LauncherLibraries.ReadEpic, ReadGog, () => ReadAmazon(user, work), () => ReadHeroicEpic(user), () => ReadHeroicGog(user), () => ReadHeroicAmazon(user) })
+                { LauncherLibraries.ReadEpic, ReadGog, () => ReadAmazon(user, work),
+                  () => ReadHeroicEpic(user), () => ReadHeroicGog(user), () => ReadHeroicAmazon(user),
+                  () => ReadIroriEpic(user), () => ReadIroriGog(user), () => ReadIroriAmazon(user), () => ReadIroriItch(user) })
             {
                 try
                 {
@@ -87,6 +98,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
 
             string start = link.StartsWith(epicLink, StringComparison.OrdinalIgnoreCase) ? epicLink
                 : link.StartsWith(amazonLink, StringComparison.OrdinalIgnoreCase) ? amazonLink
+                : link.StartsWith(iroriLink, StringComparison.OrdinalIgnoreCase) ? iroriLink
                 : Regex.Match(link, "^" + heroicLink + "(legendary|gog|nile)/", RegexOptions.IgnoreCase).Value;
 
             if (start.Length == 0)
@@ -97,7 +109,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
             List<string> links = games.Select(g => LinkOf(g.LauncherArguments)).Where(l => l != null && l.StartsWith(start, StringComparison.OrdinalIgnoreCase)).ToList();
 
             return links.Count == 0 || links.Contains(link, StringComparer.OrdinalIgnoreCase) ? null
-                : start == epicLink ? "Epic Games" : start == amazonLink ? "Amazon Games" : "Heroic";
+                : start == epicLink ? "Epic Games" : start == amazonLink ? "Amazon Games" : start == iroriLink ? "Irori" : "Heroic";
         }
 
         // ------------------------------------------------------------------ GOG
@@ -282,10 +294,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
             foreach (JsonObject game in Objects(list.GetArray()).Where(g => !IsTrue(g, "is_dlc")))
             {
                 string id = GameFolderScanner.Text(game, "appName"), folder = Folder(GameFolderScanner.Text(game, "install_path"));
-
-                // GOG's own file in the game's folder has the name
-                string title = IsId(id) && JsonObject.TryParse(NativeFiles.ReadText($@"{folder}\goggame-{id}.info") ?? string.Empty, out JsonObject info)
-                    ? GameFolderScanner.Text(info, "name") : null;
+                string title = GogTitle(id, folder);
 
                 if (HeroicGame("gog", id, string.IsNullOrEmpty(title) ? Path.GetFileName(folder) : title, folder, "gog:" + id) is ScannedGame found)
                 {
@@ -343,9 +352,220 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
             return game;
         }
 
+        // ------------------------------------------------------------------ Irori
+
+        /// <summary>
+        /// Irori's config folders for a store: the main account and each extra account. Its install records use Heroic's
+        /// shapes, so the same fields are read.
+        /// </summary>
+        private static IEnumerable<string> IroriFolders(string store)
+        {
+            yield return store;
+
+            foreach (FileItem account in (NativeFiles.List(store + @"\accounts") ?? new List<FileItem>()).Where(i => i.IsFolder))
+            {
+                yield return account.Path;
+            }
+        }
+
+        private static IEnumerable<ScannedGame> ReadIroriEpic(string user)
+        {
+            foreach (string config in IroriFolders(Irori(user) + @"\stores\legendary"))
+            {
+                JsonObject installs = ReadJson(config + @"\installs.json") ?? ReadJson(config + @"\installed.json");
+
+                if (installs == null)
+                {
+                    continue;
+                }
+
+                var library = new Dictionary<string, JsonObject>(StringComparer.OrdinalIgnoreCase);
+
+                foreach (JsonObject record in ReadJsonArray(config + @"\library.json"))
+                {
+                    string app = GameFolderScanner.Text(record, "app_name");
+
+                    if (app.Length > 0)
+                    {
+                        library[app] = record;
+                    }
+                }
+
+                foreach (KeyValuePair<string, IJsonValue> pair in installs)
+                {
+                    if (pair.Value.ValueType != JsonValueType.Object)
+                    {
+                        continue;
+                    }
+
+                    JsonObject install = pair.Value.GetObject();
+
+                    if (IsTrue(install, "is_dlc"))
+                    {
+                        continue;
+                    }
+
+                    string app = TextOf(install, "app_name");
+                    app = app.Length > 0 ? app : pair.Key;
+                    string folder = Folder(TextOf(install, "install_path"));
+                    library.TryGetValue(app, out JsonObject record);
+                    JsonObject metadata = ChildObject(record, "metadata");
+                    string title = TextOf(install, "title");
+
+                    if (title.Length == 0) title = TextOf(metadata, "title");
+                    if (title.Length == 0) title = TextOf(record, "app_title");
+                    if (title.Length == 0) title = Path.GetFileName(folder);
+
+                    string space = TextOf(metadata, "namespace"), item = TextOf(metadata, "id");
+                    string storeId = space.Length > 0 && item.Length > 0 ? $"epic:{space}:{item}" : null;
+
+                    if (IroriGame("legendary", app, title, folder, storeId) is ScannedGame found)
+                    {
+                        yield return found;
+                    }
+                }
+            }
+        }
+
+        private static IEnumerable<ScannedGame> ReadIroriGog(string user)
+        {
+            foreach (string config in IroriFolders(Irori(user) + @"\stores\gog"))
+            {
+                JsonObject root = ReadJson(config + @"\installed.json");
+
+                if (root == null || !root.TryGetValue("installed", out IJsonValue list) || list.ValueType != JsonValueType.Array)
+                {
+                    continue;
+                }
+
+                foreach (JsonObject game in Objects(list.GetArray()).Where(g => !IsTrue(g, "is_dlc")))
+                {
+                    string id = TextOf(game, "appName");
+                    id = id.Length > 0 ? id : TextOf(game, "app_name");
+                    string folder = Folder(TextOf(game, "install_path"));
+                    string title = GogTitle(id, folder);
+
+                    if (title.Length == 0) title = Path.GetFileName(folder);
+
+                    if (IroriGame("gog", id, title, folder, "gog:" + id) is ScannedGame found)
+                    {
+                        yield return found;
+                    }
+                }
+            }
+        }
+
+        private static IEnumerable<ScannedGame> ReadIroriAmazon(string user)
+        {
+            foreach (string config in IroriFolders(Irori(user) + @"\stores\nile"))
+            {
+                JsonObject installed = ReadJson(config + @"\installed.json");
+
+                if (installed == null)
+                {
+                    continue;
+                }
+
+                var titles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+                foreach (JsonObject entitlement in ReadJsonArray(config + @"\entitlements.json"))
+                {
+                    JsonObject product = ChildObject(entitlement, "product");
+                    string id = TextOf(product, "id");
+                    id = id.Length > 0 ? id : TextOf(entitlement, "id");
+                    string title = TextOf(product, "title");
+
+                    if (id.Length > 0 && title.Length > 0)
+                    {
+                        titles[id] = title;
+                    }
+                }
+
+                foreach (KeyValuePair<string, IJsonValue> pair in installed)
+                {
+                    if (pair.Value.ValueType != JsonValueType.Object)
+                    {
+                        continue;
+                    }
+
+                    string folder = Folder(TextOf(pair.Value.GetObject(), "path"));
+                    string title = titles.TryGetValue(pair.Key, out string known) ? known : Path.GetFileName(folder);
+
+                    if (IroriGame("nile", pair.Key, title, folder, "amazon:" + pair.Key) is ScannedGame found)
+                    {
+                        yield return found;
+                    }
+                }
+            }
+        }
+
+        private static IEnumerable<ScannedGame> ReadIroriItch(string user)
+        {
+            foreach (string config in IroriFolders(Irori(user) + @"\stores\itch"))
+            {
+                JsonObject installed = ReadJson(config + @"\installed.json");
+
+                if (installed == null)
+                {
+                    continue;
+                }
+
+                foreach (KeyValuePair<string, IJsonValue> pair in installed)
+                {
+                    if (pair.Value.ValueType != JsonValueType.Object)
+                    {
+                        continue;
+                    }
+
+                    JsonObject record = pair.Value.GetObject();
+                    string folder = Folder(TextOf(record, "install_path"));
+                    string title = TextOf(record, "title");
+
+                    if (title.Length == 0) title = Path.GetFileName(folder);
+
+                    if (IroriGame("itch", pair.Key, title, folder, "itch:" + pair.Key) is ScannedGame found)
+                    {
+                        yield return found;
+                    }
+                }
+            }
+        }
+
+        /// <summary>Irori's games start through its own link, so it sets up the store login and the game's prefix.</summary>
+        private static ScannedGame IroriGame(string runner, string app, string title, string path, string storeId)
+        {
+            string folder = Folder(path);
+
+            if (!IsId(app) || string.IsNullOrWhiteSpace(title) || !NativeFiles.FolderExists(folder))
+            {
+                return null;
+            }
+
+            ScannedGame game = LinkGame($"irori:{runner}:{app}", title, "Irori", folder, $"{iroriLink}{runner}/{app}");
+            game.StoreIds = storeId == null ? new List<string>() : new List<string> { storeId };
+
+            return game;
+        }
+
         // ------------------------------------------------------------------ shared
 
         private static string Folder(string path) => (path ?? string.Empty).Replace('/', '\\').TrimEnd('\\');
+
+        private static JsonObject ReadJson(string path) =>
+            JsonObject.TryParse(NativeFiles.ReadText(path) ?? string.Empty, out JsonObject root) ? root : null;
+
+        private static List<JsonObject> ReadJsonArray(string path) =>
+            JsonArray.TryParse(NativeFiles.ReadText(path) ?? string.Empty, out JsonArray array) ? Objects(array).ToList() : new List<JsonObject>();
+
+        private static JsonObject ChildObject(JsonObject obj, string key) =>
+            obj != null && obj.TryGetValue(key, out IJsonValue value) && value.ValueType == JsonValueType.Object ? value.GetObject() : null;
+
+        private static string TextOf(JsonObject obj, string key) => obj == null ? string.Empty : GameFolderScanner.Text(obj, key);
+
+        /// <summary>GOG's own file in the game's folder has the name.</summary>
+        private static string GogTitle(string id, string folder) =>
+            IsId(id) && JsonObject.TryParse(NativeFiles.ReadText($@"{folder}\goggame-{id}.info") ?? string.Empty, out JsonObject info)
+                ? GameFolderScanner.Text(info, "name") : string.Empty;
 
         /// <summary>It becomes part of a link and of a file name.</summary>
         private static bool IsId(string id) => Regex.IsMatch(id ?? string.Empty, @"\A[A-Za-z0-9][A-Za-z0-9_.\-]{0,199}\z");

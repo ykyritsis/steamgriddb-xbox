@@ -16,7 +16,7 @@ using SteamGridDB.Xbox.Services.Xbox;
 namespace SteamGridDB.Xbox
 {
     /// <summary>
-    /// Epic, GOG, Amazon and Heroic games as games of one's own in the Xbox app (see ExtraLaunchers). Off until turned on.
+    /// Epic, GOG, Amazon, Heroic and Irori games as games of one's own in the Xbox app (see ExtraLaunchers). Off until turned on.
     /// </summary>
     public sealed partial class PrimaryWidget
     {

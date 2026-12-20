@@ -1,4 +1,4 @@
-// Runs the widget's own reading of Epic, GOG, Amazon Games and Heroic against made-up launcher files in a folder of its own:
+// Runs the widget's own reading of Epic, GOG, Amazon Games, Heroic and Irori against made-up launcher files in a folder of its own:
 // dotnet run --project tests/library/launchers
 using System;
 using System.Collections.Generic;
@@ -140,6 +140,47 @@ internal static class Program
             Put(heroic + @"legendaryConfig\legendary\installed.json", "{ broken");
             Put(heroic + @"gog_store\installed.json", "[]");
             Check("one broken list does not hide the others", ExtraLaunchers.Read(user, work).Count(g => g.InstallFolder.StartsWith(root, StringComparison.OrdinalIgnoreCase)) == 3);
+
+            // Irori: its own install records, in Heroic's shapes
+            string iroriHome = Environment.GetEnvironmentVariable("IRORI_HOME");
+            Environment.SetEnvironmentVariable("IRORI_HOME", null);
+
+            string irori = user + @"\AppData\Roaming\irori\stores\";
+            string iroriEpic = games + "Irori Epic", iroriGog = games + "Irori Gog", iroriAmazon = games + "Irori Amazon", iroriItch = games + "Irori Itch";
+
+            foreach (string folder in new[] { iroriEpic, iroriGog, iroriAmazon, iroriItch })
+            {
+                Put(folder + "\\game.exe", "MZ");
+            }
+
+            Put(irori + @"legendary\installs.json", $@"{{ ""IEpic"": {{ ""app_name"": ""IEpic"", ""title"": """", ""install_path"": ""{Json(iroriEpic)}"", ""is_dlc"": false }} }}");
+            Put(irori + @"legendary\library.json", @"[ { ""app_name"": ""IEpic"", ""app_title"": ""Irori Epic Title"", ""metadata"": { ""namespace"": ""space2"", ""id"": ""item7"", ""title"": ""Irori Epic Game"" } } ]");
+            Put(irori + @"gog\installed.json", $@"{{ ""installed"": [ {{ ""appName"": ""444"", ""install_path"": ""{Json(iroriGog)}"", ""is_dlc"": false }} ] }}");
+            Put(iroriGog + "\\goggame-444.info", @"{ ""gameId"": ""444"", ""rootGameId"": ""444"", ""name"": ""Irori GOG Game"" }");
+            Put(irori + @"nile\installed.json", $@"{{ ""amzn1.adg.product.irori"": {{ ""version"": ""1"", ""path"": ""{Json(iroriAmazon)}"" }} }}");
+            Put(irori + @"nile\entitlements.json", @"[ { ""id"": ""ent"", ""product"": { ""id"": ""amzn1.adg.product.irori"", ""title"": ""Irori Amazon Game"" } } ]");
+            Put(irori + @"itch\installed.json", $@"{{ ""555"": {{ ""title"": ""Irori Itch Game"", ""install_path"": ""{Json(iroriItch)}"" }} }}");
+
+            List<ScannedGame> iroriFound = ExtraLaunchers.Read(user, work).Where(g => g.Key.StartsWith("irori:")).ToList();
+            ScannedGame GetIrori(string key) => iroriFound.FirstOrDefault(g => g.Key == key);
+            Check("Irori: four games from four stores", iroriFound.Count == 4);
+            Check("Irori, Epic game", GetIrori("irori:legendary:IEpic") is ScannedGame iroriOne && iroriOne.RawName == "Irori Epic Game" && iroriOne.LauncherArguments == "\"irori://launch/legendary/IEpic\"" && iroriOne.StoreIds.Single() == "epic:space2:item7");
+            Check("Irori, GOG game", GetIrori("irori:gog:444") is ScannedGame iroriGogGame && iroriGogGame.RawName == "Irori GOG Game" && iroriGogGame.StoreIds.Single() == "gog:444");
+            Check("Irori, Amazon game", GetIrori("irori:nile:amzn1.adg.product.irori")?.RawName == "Irori Amazon Game");
+            Check("Irori, itch.io game", GetIrori("irori:itch:555")?.RawName == "Irori Itch Game");
+
+            var iroriEntries = new Dictionary<string, CustomGameEntry>();
+
+            foreach (ScannedGame game in iroriFound)
+            {
+                var entry = new CustomGameEntry { Title = game.RawName };
+                LaunchTarget.Apply(entry, game.LauncherPath, game.LauncherArguments);
+                iroriEntries[game.Key] = entry;
+            }
+
+            Check("Irori games are known again", iroriFound.All(g => ExtraLaunchers.Starts(iroriEntries[g.Key], g)));
+            Check("an uninstalled Irori game is noticed", ExtraLaunchers.LauncherWithout(iroriEntries["irori:gog:444"], iroriFound.Where(g => g.Key != "irori:gog:444").ToList()) == "Irori");
+            Environment.SetEnvironmentVariable("IRORI_HOME", iroriHome);
         }
         finally
         {
