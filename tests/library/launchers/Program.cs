@@ -254,7 +254,7 @@ internal static class Program
                 $@"{{ ""installationId"": ""{epicHalf}"", ""complete"": false, ""dir"": ""{Json(v2Half)}"", ""namespace"": ""ns2"", ""itemId"": ""item7"", ""writtenAt"": ""2026-10-14T16:32:55Z"" }}"
             }));
 
-            Put(egl2 + @"\cache\prod\catalog-cache.json", $@"{{ ""schemaVersion"": 1, ""locale"": ""en"", ""entries"": {{
+            Put(egl2 + @"\cache\prod\catalog-cache.json", $@"{{ ""schemaVersion"": 1, ""locale"": ""en"", ""items"": {{
                 ""item2"": {{ ""item"": {{ ""id"": ""item2"", ""title"": ""Epic V2 Game"", ""namespace"": ""ns2"", ""categories"": [ {{ ""path"": ""games"" }} ], ""releaseInfo"": [ {{ ""appId"": ""V2App"", ""platform"": [ ""Windows"" ] }} ] }}, ""expiresAt"": 0 }},
                 ""item3"": {{ ""item"": {{ ""id"": ""item3"", ""title"": ""Epic Tool"", ""namespace"": ""ns2"", ""categories"": [ {{ ""path"": ""plugins"" }} ], ""releaseInfo"": [ {{ ""appId"": ""ToolApp"", ""platform"": [ ""Windows"" ] }} ] }}, ""expiresAt"": 0 }} }} }}");
 

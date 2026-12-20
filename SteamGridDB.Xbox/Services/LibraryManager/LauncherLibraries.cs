@@ -789,10 +789,18 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
                     continue;
                 }
 
-                if (!JsonObject.TryParse(NativeFiles.ReadText(path) ?? string.Empty, out JsonObject root) ||
-                    !root.TryGetValue("entries", out IJsonValue entries) || entries.ValueType != JsonValueType.Object)
+                if (!JsonObject.TryParse(NativeFiles.ReadText(path) ?? string.Empty, out JsonObject root))
                 {
                     continue;
+                }
+
+                // Current versions keep the items under "items"; older ones under "entries"
+                if (!root.TryGetValue("items", out IJsonValue entries) || entries.ValueType != JsonValueType.Object)
+                {
+                    if (!root.TryGetValue("entries", out entries) || entries.ValueType != JsonValueType.Object)
+                    {
+                        continue;
+                    }
                 }
 
                 foreach (KeyValuePair<string, IJsonValue> entry in entries.GetObject())
