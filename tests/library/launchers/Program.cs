@@ -254,16 +254,20 @@ internal static class Program
                 $@"{{ ""installationId"": ""{epicHalf}"", ""complete"": false, ""dir"": ""{Json(v2Half)}"", ""namespace"": ""ns2"", ""itemId"": ""item7"", ""writtenAt"": ""2026-10-14T16:32:55Z"" }}"
             }));
 
-            Put(egl2 + @"\cache\prod\catalog-cache.json", $@"{{ ""schemaVersion"": 1, ""locale"": ""en"", ""entries"": {{
+            Put(egl2 + @"\cache\prod\catalog-cache.json", $@"{{ ""schemaVersion"": 1, ""locale"": ""en"", ""items"": {{
                 ""item2"": {{ ""item"": {{ ""id"": ""item2"", ""title"": ""Epic V2 Game"", ""namespace"": ""ns2"", ""categories"": [ {{ ""path"": ""games"" }} ], ""releaseInfo"": [ {{ ""appId"": ""V2App"", ""platform"": [ ""Windows"" ] }} ] }}, ""expiresAt"": 0 }},
                 ""item3"": {{ ""item"": {{ ""id"": ""item3"", ""title"": ""Epic Tool"", ""namespace"": ""ns2"", ""categories"": [ {{ ""path"": ""plugins"" }} ], ""releaseInfo"": [ {{ ""appId"": ""ToolApp"", ""platform"": [ ""Windows"" ] }} ] }}, ""expiresAt"": 0 }} }} }}");
 
             PutEpicManifest(v2Game + $"\\.egstore\\{epicOne}.manifest", "ManifestApp");
             PutEpicManifest(v2Manifest + $"\\.egstore\\{epicTwo}.manifest", "OnlyManifest");
 
+            // What the new launcher keeps of the old one's records after taking its installs over
+            Put(egl2 + @"\import-scan\v1-items\archived.item", @"{ ""CatalogItemId"": ""item6"", ""AppName"": ""OldApp"", ""DisplayName"": ""Archived Title"" }");
+
             List<ScannedGame> v2 = LauncherLibraries.ReadEpic(user).Where(g => g.InstallFolder.StartsWith(root, StringComparison.OrdinalIgnoreCase)).ToList();
             Check("Epic's new launcher: catalog name and title", v2.Single(g => g.InstallFolder == v2Game) is ScannedGame v2One && v2One.RawName == "Epic V2 Game" && v2One.LauncherArguments == "\"com.epicgames.launcher://apps/ns2%3Aitem2%3AV2App?action=launch&silent=true\"" && v2One.StoreIds.Single() == "epic:ns2:item2");
             Check("Epic's new launcher: manifest name when the catalog has none", v2.Single(g => g.InstallFolder == v2Manifest).LauncherArguments.Contains("%3Aitem6%3AOnlyManifest"));
+            Check("Epic's new launcher: the old launcher's title when the catalog has none", v2.Single(g => g.InstallFolder == v2Manifest).RawName == "Archived Title");
             Check("Epic's new launcher: deleted, unfinished, DLC and tools left out", v2.Count == 2);
 
             // Irori: its own install records, in Heroic's shapes

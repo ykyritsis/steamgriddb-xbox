@@ -541,16 +541,27 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
         /// <param name="user">The user's folder; null for the one running the widget.</param>
         internal static IEnumerable<ScannedGame> ReadEpic(string user)
         {
-            var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // The same game can be recorded by both readers: keep the first record (the new launcher's, whose
+            // folder is the current one), but take the title from the other when only it knows one.
+            var byKey = new Dictionary<string, ScannedGame>(StringComparer.OrdinalIgnoreCase);
 
             foreach (ScannedGame game in ReadEpicV2(user).Concat(ReadEpicManifests()))
             {
-                if (folders.Add(game.InstallFolder) && keys.Add(game.Key))
+                if (!byKey.TryGetValue(game.Key, out ScannedGame known))
                 {
-                    yield return game;
+                    byKey[game.Key] = game;
+                }
+                else if (!known.TitleIsKnown && game.TitleIsKnown)
+                {
+                    known.RawName = game.RawName;
+                    known.TitleIsKnown = true;
                 }
             }
+
+            // And the same game can be recorded twice under two ids: one per folder is enough
+            var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            return byKey.Values.Where(g => folders.Add(g.InstallFolder));
         }
 
         private static IEnumerable<ScannedGame> ReadEpicManifests()
@@ -585,6 +596,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
             }
 
             Dictionary<string, EpicCatalogItem> catalog = ReadEpicCatalog(data + @"\cache");
+            Dictionary<string, string> archivedTitles = null;
 
             foreach (EpicInstall install in installs.Values.OrderBy(i => i.Folder, StringComparer.OrdinalIgnoreCase))
             {
@@ -617,6 +629,19 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
                 string title = known == null ? string.Empty : CleanTitle(known.Title);
                 bool titleIsKnown = title.Length > 0;
 
+                // The catalog cache only has what was looked at, so after an import from the old launcher it may know
+                // nothing of a game. The old launcher's records, which the new one keeps in import-scan\v1-items, do.
+                if (!titleIsKnown)
+                {
+                    archivedTitles = archivedTitles ?? ReadEpicArchivedTitles(data);
+
+                    if ((archivedTitles.TryGetValue(install.ItemId, out string archived) || archivedTitles.TryGetValue(app, out archived)) && archived.Length > 0)
+                    {
+                        title = archived;
+                        titleIsKnown = true;
+                    }
+                }
+
                 if (!titleIsKnown)
                 {
                     title = Path.GetFileName(install.Folder);
@@ -635,6 +660,38 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
                     ExecutableIsSure = true
                 };
             }
+        }
+
+        /// <summary>
+        /// Titles from the old launcher's item records, which the new one keeps in import-scan\v1-items after it
+        /// took its installs over. Keyed by catalog item id and by app name.
+        /// </summary>
+        private static Dictionary<string, string> ReadEpicArchivedTitles(string data)
+        {
+            var titles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (FileItem file in (NativeFiles.List(data + @"\import-scan\v1-items") ?? new List<FileItem>())
+                .Where(i => !i.IsFolder && i.Name.EndsWith(".item", StringComparison.OrdinalIgnoreCase)))
+            {
+                if (!JsonObject.TryParse(NativeFiles.ReadText(file.Path) ?? string.Empty, out JsonObject root))
+                {
+                    continue;
+                }
+
+                string title = CleanTitle(GameFolderScanner.Text(root, "DisplayName"));
+
+                if (title.Length == 0)
+                {
+                    continue;
+                }
+
+                foreach (string id in new[] { GameFolderScanner.Text(root, "CatalogItemId"), GameFolderScanner.Text(root, "AppName") }.Where(IsEpicId))
+                {
+                    titles[id] = title;
+                }
+            }
+
+            return titles;
         }
 
         private class EpicInstall
@@ -732,10 +789,18 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
                     continue;
                 }
 
-                if (!JsonObject.TryParse(NativeFiles.ReadText(path) ?? string.Empty, out JsonObject root) ||
-                    !root.TryGetValue("entries", out IJsonValue entries) || entries.ValueType != JsonValueType.Object)
+                if (!JsonObject.TryParse(NativeFiles.ReadText(path) ?? string.Empty, out JsonObject root))
                 {
                     continue;
+                }
+
+                // Current versions keep the items under "items"; older ones under "entries"
+                if (!root.TryGetValue("items", out IJsonValue entries) || entries.ValueType != JsonValueType.Object)
+                {
+                    if (!root.TryGetValue("entries", out entries) || entries.ValueType != JsonValueType.Object)
+                    {
+                        continue;
+                    }
                 }
 
                 foreach (KeyValuePair<string, IJsonValue> entry in entries.GetObject())
