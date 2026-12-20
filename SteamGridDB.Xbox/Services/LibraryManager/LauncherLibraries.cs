@@ -70,6 +70,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
             { "diablo3", "Diablo III" },
             { "anbs", "Diablo Immortal" },
             { "wow", "World of Warcraft" },
+            { "wow_forever", "World of Warcraft: Forever" },
             { "wow_classic", "World of Warcraft Classic" },
             { "wow_classic_era", "World of Warcraft Classic" },
             { "hs_beta", "Hearthstone" },
@@ -153,13 +154,18 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
         #region Battle.net
 
         /// <summary>
-        /// The list Battle.net keeps for the Xbox app: what is installed, under its own name. Product id, name and main program.
+        /// The list Battle.net keeps for the Xbox app: what is installed, under its own name. Product id, name, main
+        /// program and the link that starts it.
         /// </summary>
-        public static List<(string Uid, string Title, string Program)> ReadBattleNetList()
-        {
-            var games = new List<(string, string, string)>();
+        public static List<(string Uid, string Title, string Program, string LaunchUri)> ReadBattleNetList() =>
+            ParseBattleNetList(NativeFiles.ReadText(battleNetList));
 
-            if (JsonObject.TryParse(NativeFiles.ReadText(battleNetList) ?? string.Empty, out JsonObject root) &&
+        /// <summary>The same list from its text, so it can be tested without Battle.net.</summary>
+        public static List<(string Uid, string Title, string Program, string LaunchUri)> ParseBattleNetList(string json)
+        {
+            var games = new List<(string Uid, string Title, string Program, string LaunchUri)>();
+
+            if (JsonObject.TryParse(json ?? string.Empty, out JsonObject root) &&
                 root.TryGetValue("installed", out IJsonValue installed) && installed.ValueType == JsonValueType.Array)
             {
                 foreach (JsonObject game in installed.GetArray().Where(g => g.ValueType == JsonValueType.Object).Select(g => g.GetObject()))
@@ -168,7 +174,8 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
 
                     if (Regex.IsMatch(uid, "^[a-z0-9_]+$"))
                     {
-                        games.Add((uid, CleanTitle(GameFolderScanner.Text(game, "name")), CleanPath(GameFolderScanner.Text(game, "icon_path"))));
+                        games.Add((uid, CleanTitle(GameFolderScanner.Text(game, "name")), CleanPath(GameFolderScanner.Text(game, "icon_path")),
+                            GameFolderScanner.Text(game, "launch_uri")));
                     }
                 }
             }
@@ -180,25 +187,44 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
         {
             var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            foreach (var (uid, title, path) in ReadBattleNetList())
+            foreach (var (uid, title, path, launchUri) in ReadBattleNetList())
             {
                 string folder = path.Length == 0 ? string.Empty : Path.GetDirectoryName(path) ?? string.Empty;
                 List<FileItem> items = folder.Length == 0 ? null : NativeFiles.List(folder);
                 ExeCandidate program = items == null ? null : FindBattleNetProgram(items, path);
+                bool isKnown = BattleNetNames.TryGetValue(uid, out string known);
+                string name = isKnown ? known : title.Length > 0 ? title : Path.GetFileName(folder);
 
-                if (program != null && found.Add(uid))
+                if (program != null)
                 {
-                    bool isKnown = BattleNetNames.TryGetValue(uid, out string known);
-
+                    if (found.Add(uid))
+                    {
+                        yield return new ScannedGame
+                        {
+                            Key = "bnet:" + uid,
+                            StoreIds = { "bnet:" + uid },
+                            RawName = name,
+                            TitleIsKnown = isKnown || title.Length > 0,
+                            Source = "Battle.net",
+                            InstallFolder = folder,
+                            Executables = { program },
+                            ExecutableIsSure = true
+                        };
+                    }
+                }
+                else if (!string.IsNullOrEmpty(launchUri) && found.Add(uid))
+                {
+                    // No program to find, but Battle.net wrote the link that starts the game
                     yield return new ScannedGame
                     {
                         Key = "bnet:" + uid,
                         StoreIds = { "bnet:" + uid },
-                        RawName = isKnown ? known : title.Length > 0 ? title : Path.GetFileName(folder),
+                        RawName = name,
                         TitleIsKnown = isKnown || title.Length > 0,
                         Source = "Battle.net",
-                        InstallFolder = folder,
-                        Executables = { program },
+                        InstallFolder = folder.Length > 0 ? folder : null,
+                        LauncherPath = LaunchTarget.LinkOpener,
+                        LauncherArguments = $"\"{launchUri}\"",
                         ExecutableIsSure = true
                     };
                 }

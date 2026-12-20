@@ -117,6 +117,10 @@ internal static class Program
             ScannedGame store = LauncherLibraries.ParseEpicManifest(@"{ ""CatalogNamespace"": ""ns"", ""CatalogItemId"": ""it"", ""AppName"": ""App"", ""MainGameAppName"": ""App"", ""DisplayName"": ""Store game"", ""AppCategories"": [ ""games"" ], ""InstallLocation"": ""C:\\x"" }");
             Check("Epic's own record", store?.LauncherArguments == "\"com.epicgames.launcher://apps/ns%3Ait%3AApp?action=launch&silent=true\"");
 
+            var battleNet = LauncherLibraries.ParseBattleNetList(@"{ ""installed"": [ { ""product_id"": ""wow_forever"", ""name"": ""World of Warcraft"", ""icon_path"": ""C:\\Games\\World of Warcraft\\World of Warcraft Launcher.exe"", ""launch_uri"": ""battlenet://game/wowf"" } ] }");
+            Check("Battle.net's list keeps the launch link", battleNet.Count == 1 && battleNet[0].Uid == "wow_forever" && battleNet[0].Program == @"C:\Games\World of Warcraft\World of Warcraft Launcher.exe" && battleNet[0].LaunchUri == "battlenet://game/wowf");
+            Check("WoW: Forever has its name", LauncherLibraries.BattleNetNames.TryGetValue("wow_forever", out string foreverName) && foreverName == "World of Warcraft: Forever");
+
             // As they end up in the Xbox app
             var entries = new Dictionary<string, CustomGameEntry>();
 

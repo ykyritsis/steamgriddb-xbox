@@ -18,7 +18,8 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
     /// </summary>
     public static class ExtraLaunchers
     {
-        private const string epicLink = "com.epicgames.launcher://apps/", amazonLink = "amazon-games://play/", heroicLink = "heroic://launch/";
+        private const string epicLink = "com.epicgames.launcher://apps/", amazonLink = "amazon-games://play/", battleNetLink = "battlenet://game/",
+            heroicLink = "heroic://launch/";
 
         private static string Heroic(string user) => user + @"\AppData\Roaming\heroic\";
 
@@ -87,6 +88,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
 
             string start = link.StartsWith(epicLink, StringComparison.OrdinalIgnoreCase) ? epicLink
                 : link.StartsWith(amazonLink, StringComparison.OrdinalIgnoreCase) ? amazonLink
+                : link.StartsWith(battleNetLink, StringComparison.OrdinalIgnoreCase) ? battleNetLink
                 : Regex.Match(link, "^" + heroicLink + "(legendary|gog|nile)/", RegexOptions.IgnoreCase).Value;
 
             if (start.Length == 0)
@@ -97,7 +99,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
             List<string> links = games.Select(g => LinkOf(g.LauncherArguments)).Where(l => l != null && l.StartsWith(start, StringComparison.OrdinalIgnoreCase)).ToList();
 
             return links.Count == 0 || links.Contains(link, StringComparer.OrdinalIgnoreCase) ? null
-                : start == epicLink ? "Epic Games" : start == amazonLink ? "Amazon Games" : "Heroic";
+                : start == epicLink ? "Epic Games" : start == amazonLink ? "Amazon Games" : start == battleNetLink ? "Battle.net" : "Heroic";
         }
 
         // ------------------------------------------------------------------ GOG
