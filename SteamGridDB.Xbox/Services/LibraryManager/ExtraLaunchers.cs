@@ -12,7 +12,7 @@ using SteamGridDB.Xbox.Services.Xbox;
 namespace SteamGridDB.Xbox.Services.LibraryManager
 {
     /// <summary>
-    /// Games of launchers the Xbox app does not know: Epic, GOG, Amazon Games, Heroic and Irori. Experimental, and only
+    /// Games of launchers the Xbox app does not know: Epic, GOG, Amazon Games, Heroic, Irori, and Battle.net games it misses. Experimental, and only
     /// with the switch in Settings. They are added to the Xbox app as games of one's own that start through their
     /// launcher, as with RecompLauncher. Only reads what the launchers keep about their installed games.
     /// </summary>
@@ -38,7 +38,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
             var games = new List<ScannedGame>();
 
             foreach (Func<IEnumerable<ScannedGame>> read in new Func<IEnumerable<ScannedGame>>[]
-                { LauncherLibraries.ReadEpic, ReadGog, () => ReadAmazon(user, work),
+                { LauncherLibraries.ReadEpic, ReadGog, ReadBattleNet, () => ReadAmazon(user, work),
                   () => ReadHeroicEpic(user), () => ReadHeroicGog(user), () => ReadHeroicAmazon(user),
                   () => ReadIroriEpic(user), () => ReadIroriGog(user), () => ReadIroriAmazon(user), () => ReadIroriItch(user) })
             {
@@ -143,6 +143,51 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
             game.InstallFolder = folder;
 
             return game;
+        }
+
+        // ------------------------------------------------------------------ Battle.net
+
+        /// <summary>
+        /// Battle.net games the Xbox app can't see: Battle.net leaves them out of the list it keeps for it (aggregate.json).
+        /// Those in the list are left alone, since the Xbox app shows them itself.
+        /// </summary>
+        private static IEnumerable<ScannedGame> ReadBattleNet()
+        {
+            byte[] data;
+
+            using (Stream stream = NativeFiles.OpenRead(LauncherLibraries.BattleNetProductDb))
+            {
+                // Some megabytes at most; anything bigger is not this file
+                if (stream == null || stream.Length > 16 * 1024 * 1024)
+                {
+                    return Enumerable.Empty<ScannedGame>();
+                }
+
+                data = new byte[stream.Length];
+                int read = 0;
+
+                while (read < data.Length)
+                {
+                    int got = stream.Read(data, read, data.Length - read);
+
+                    if (got == 0)
+                    {
+                        break;
+                    }
+
+                    read += got;
+                }
+            }
+
+            return BattleNetMissing(LauncherLibraries.ParseBattleNetProductDb(data), LauncherLibraries.ReadBattleNetList().Select(g => g.Uid));
+        }
+
+        /// <param name="listed">Product ids in Battle.net's list for the Xbox app.</param>
+        public static IEnumerable<ScannedGame> BattleNetMissing(List<(string Uid, string Code, string Folder)> installs, IEnumerable<string> listed)
+        {
+            var known = new HashSet<string>(listed, StringComparer.OrdinalIgnoreCase) { "agent", "battle.net", "bna" };
+
+            return installs.Where(i => !known.Contains(i.Uid)).Select(i => LauncherLibraries.BattleNetGame(i.Uid, i.Code, i.Folder)).Where(g => g != null);
         }
 
         // ------------------------------------------------------------------ Amazon Games

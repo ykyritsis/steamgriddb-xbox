@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.6.21
+
+**More launchers for Games of other launchers,** the experimental switch in Settings. Thanks to Dragonk for testing 2.6.20 on a real device and for the code.
+
+**New**
+- **Epic's new launcher** (the preview): its games are found. It no longer keeps the records the widget read, so it now reads the new ones, with the old ones as a fallback.
+- **Irori:** its Epic, GOG, Amazon Games and itch.io games can be added. They start through Irori.
+- **Battle.net games the Xbox app can't see,** such as World of Warcraft: Forever. Battle.net leaves some games out of the list it keeps for the Xbox app. The widget reads Battle.net's own record and Fix offers to add the missing ones. They start with the game's launcher, which opens Battle.net.
+
+**Changed**
+- **Report a problem** says how many games the widget finds for each launcher, so a launcher it can't read shows.
+- The switch in Settings is now called **Games of other launchers.**
+
 ## 2.6.20
 
 **Easier to trust, and easier to undo.**

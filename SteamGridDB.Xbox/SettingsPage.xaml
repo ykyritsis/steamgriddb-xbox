@@ -93,10 +93,10 @@
                     </Grid.ColumnDefinitions>
                     <FontIcon FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{StaticResource Soft}" Glyph="&#xE710;" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Text="Epic, GOG, Amazon, Heroic and Irori games" TextWrapping="Wrap" />
-                        <TextBlock Style="{StaticResource Small}" Text="Experimental. Fix offers to add them." TextWrapping="Wrap" />
+                        <TextBlock Text="Games of other launchers" TextWrapping="Wrap" />
+                        <TextBlock Style="{StaticResource Small}" Text="Epic, GOG, Amazon, Heroic, Irori and Battle.net games the Xbox app can't see. Experimental." TextWrapping="Wrap" />
                     </StackPanel>
-                    <ToggleSwitch x:Name="LaunchersSwitch" Grid.Column="2" Width="48" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="Epic, GOG, Amazon, Heroic and Irori games, experimental" OffContent="" OnContent="" />
+                    <ToggleSwitch x:Name="LaunchersSwitch" Grid.Column="2" Width="48" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="Games of other launchers, experimental" OffContent="" OnContent="" />
                 </Grid>
                 <Grid Height="42" Padding="14,0,8,0" Background="{StaticResource Row}" ColumnSpacing="12" CornerRadius="8">
                     <Grid.ColumnDefinitions>

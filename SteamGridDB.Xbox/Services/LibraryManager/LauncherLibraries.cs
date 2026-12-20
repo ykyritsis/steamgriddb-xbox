@@ -72,6 +72,8 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
             { "diablo3", "Diablo III" },
             { "anbs", "Diablo Immortal" },
             { "wow", "World of Warcraft" },
+            { "wow_forever", "World of Warcraft: Forever" },
+            { "wowf", "World of Warcraft: Forever" },
             { "wow_classic", "World of Warcraft Classic" },
             { "wow_classic_era", "World of Warcraft Classic" },
             { "hs_beta", "Hearthstone" },
@@ -252,6 +254,134 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
         /// Battle.net's own desktop shortcuts start "Black Ops 4 Launcher.exe" in the game folder, which signs in
         /// through Battle.net. Games without one are started with their main program.
         /// </summary>
+        internal const string BattleNetProductDb = @"C:\ProgramData\Battle.net\Agent\product.db";
+
+        /// <summary>
+        /// Battle.net's own record of what it installed (a protobuf file): product id, product code and folder. It still
+        /// lists games that the list for the Xbox app leaves out. Anything that does not read as expected is skipped.
+        /// </summary>
+        public static List<(string Uid, string Code, string Folder)> ParseBattleNetProductDb(byte[] data)
+        {
+            var installs = new List<(string, string, string)>();
+
+            foreach (byte[] install in ProtoFields(data, 1))
+            {
+                string uid = ProtoText(install, 1), code = ProtoText(install, 2);
+                byte[] settings = ProtoFields(install, 3).FirstOrDefault();
+                string folder = settings == null ? string.Empty : CleanPath(ProtoText(settings, 1));
+
+                if (Regex.IsMatch(uid, @"\A[a-z0-9_]{1,60}\z") && folder.Length > 0)
+                {
+                    installs.Add((uid, code, folder));
+                }
+            }
+
+            return installs;
+        }
+
+        /// <summary>A Battle.net game started with the launcher in its folder, which opens Battle.net. Null without one.</summary>
+        internal static ScannedGame BattleNetGame(string uid, string code, string folder)
+        {
+            List<FileItem> items = NativeFiles.List(folder);
+            ExeCandidate program = items == null ? null : FindBattleNetProgram(items, string.Empty);
+
+            if (program == null)
+            {
+                return null;
+            }
+
+            bool isKnown = BattleNetNames.TryGetValue(uid, out string known) || BattleNetNames.TryGetValue(code ?? string.Empty, out known);
+
+            return new ScannedGame
+            {
+                Key = "bnet:" + uid,
+                StoreIds = { "bnet:" + uid },
+                RawName = isKnown ? known : Path.GetFileName(folder),
+                TitleIsKnown = isKnown,
+                Source = "Battle.net",
+                InstallFolder = folder,
+                Executables = { program },
+                ExecutableIsSure = true
+            };
+        }
+
+        /// <summary>The values of one field of a protobuf message that hold bytes (text or messages).</summary>
+        private static List<byte[]> ProtoFields(byte[] data, int wanted)
+        {
+            var values = new List<byte[]>();
+            int at = 0;
+
+            while (at < data.Length)
+            {
+                if (!ProtoNumber(data, ref at, out ulong key))
+                {
+                    break;
+                }
+
+                int field = (int)(key >> 3), type = (int)(key & 7);
+                ulong length = 0;
+
+                switch (type)
+                {
+                    case 0:
+                        if (!ProtoNumber(data, ref at, out _)) return values;
+                        continue;
+                    case 1:
+                        length = 8;
+                        break;
+                    case 2:
+                        if (!ProtoNumber(data, ref at, out length)) return values;
+                        break;
+                    case 5:
+                        length = 4;
+                        break;
+                    default:
+                        return values;
+                }
+
+                if (length > (ulong)(data.Length - at))
+                {
+                    break;
+                }
+
+                if (type == 2 && field == wanted)
+                {
+                    var value = new byte[length];
+                    Array.Copy(data, at, value, 0, (int)length);
+                    values.Add(value);
+                }
+
+                at += (int)length;
+            }
+
+            return values;
+        }
+
+        private static bool ProtoNumber(byte[] data, ref int at, out ulong value)
+        {
+            value = 0;
+
+            for (int shift = 0; shift < 64 && at < data.Length; shift += 7)
+            {
+                byte part = data[at++];
+                value |= (ulong)(part & 0x7F) << shift;
+
+                if ((part & 0x80) == 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static string ProtoText(byte[] message, int field)
+        {
+            byte[] value = ProtoFields(message, field).FirstOrDefault();
+
+            return value == null ? string.Empty : System.Text.Encoding.UTF8.GetString(value);
+        }
+
         private static ExeCandidate FindBattleNetProgram(List<FileItem> items, string mainProgram)
         {
             FileItem program = items.Where(i => !i.IsFolder).FirstOrDefault(i => i.Name.EndsWith(" Launcher.exe", StringComparison.OrdinalIgnoreCase)) ??
@@ -662,7 +792,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
                 .Select(v => GameFolderScanner.Text(v.GetObject(), "appId")).FirstOrDefault(a => a.Length > 0);
         }
 
-        private static bool IsEpicId(string id) => Regex.IsMatch(id ?? string.Empty, "^[A-Za-z0-9_.-]+$");
+        private static bool IsEpicId(string id) => Regex.IsMatch(id ?? string.Empty, @"\A[A-Za-z0-9_.-]{1,200}\z");
 
         /// <summary>The app name in the installed build's manifest (see Epic's Artifact Delivery Service format).</summary>
         private static string ReadEpicManifestApp(string path)
@@ -792,7 +922,7 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
             bool isUnfinished = root.TryGetValue("bIsIncompleteInstall", out IJsonValue unfinished) && unfinished.ValueType == JsonValueType.Boolean && unfinished.GetBoolean();
 
             if (!isGame || isUnfinished || title.Length == 0 || (mainApp.Length > 0 && mainApp != app) ||
-                new[] { space, item, app }.Any(p => !Regex.IsMatch(p, "^[A-Za-z0-9_.-]+$")))
+                new[] { space, item, app }.Any(p => !IsEpicId(p)))
             {
                 return null;
             }

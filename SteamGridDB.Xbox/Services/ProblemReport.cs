@@ -101,8 +101,31 @@ namespace SteamGridDB.Xbox.Services
             text.AppendLine($"OptiScaler: downloaded {Json.Str(opti, "cached") ?? "none"}, newest {Json.Str(opti, "latest") ?? "unknown"}");
             text.AppendLine($"SteamGridDB key: {(AppSettings.SteamGridDbApiKey == null ? "no" : "yes")}");
             text.AppendLine($"Protect covers: {AppSettings.LockArtwork}, look after covers: {AppSettings.LookAfterCovers}, store covers: {AppSettings.UseStoreSources}, other launchers: {AppSettings.UseExtraLaunchers}");
+            text.AppendLine($"Other launchers' games: {OtherLaunchers()}");
 
             return text.ToString();
+        }
+
+        /// <summary>How many installed games the widget finds per launcher, so a launcher it can't read shows.</summary>
+        private static string OtherLaunchers()
+        {
+            if (!AppSettings.UseExtraLaunchers)
+            {
+                return "not looked for";
+            }
+
+            try
+            {
+                List<LibraryManager.ScannedGame> games = LibraryManager.ExtraLaunchers.Read(LibraryManager.RecompLauncherLibrary.UserProfile,
+                    Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path);
+
+                return games.Count == 0 ? "none found" : string.Join(", ", games.GroupBy(g => g.Key.Substring(0, g.Key.IndexOf(':') + 1) + g.Source)
+                    .Select(g => $"{g.Key} {g.Count()}"));
+            }
+            catch (Exception ex)
+            {
+                return "could not be read: " + ex.Message;
+            }
         }
 
         private static string WindowsVersion()

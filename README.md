@@ -176,7 +176,7 @@ The full list, with the reasons, is in the [changelog](CHANGELOG.md).
 
 - The Xbox app shows a new cover after it restarts. **Show in Xbox app** does that for you.
 - The built-in launcher tiles (Steam, Battle.net, EA app and so on) are part of the Xbox app and can't be changed.
-- Epic, GOG, Amazon Games, Heroic and Irori are experimental and off by default. The Xbox app can't show their games by itself, so with the switch in Settings on, Fix adds them as games of your own.
+- Games of other launchers (Epic, GOG, Amazon Games, Heroic, Irori, and Battle.net games the Xbox app misses) are experimental and off by default. The Xbox app can't show these games by itself, so with the switch in Settings on, Fix adds them as games of your own.
 - The Xbox app's custom game list has no official documentation, so an update to the app could break changing it until this widget catches up.
 - Streaming needs a PC that is already paired in Moonlight. **End stream** depends on the PC: while a game is still loading, Vibeshine has taken up to three minutes to close it, and it can lose track of slow starting games and leave them open.
 - SteamGridDB results show the first 50 square covers and 50 icons. Demos need a manual search.
