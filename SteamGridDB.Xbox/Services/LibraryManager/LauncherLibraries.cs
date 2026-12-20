@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net;
+using System.Text;
 using System.Text.RegularExpressions;
 
 using Windows.Data.Json;
@@ -400,13 +402,374 @@ namespace SteamGridDB.Xbox.Services.LibraryManager
 
         #region Epic Games
 
-        internal static IEnumerable<ScannedGame> ReadEpic()
+        internal static IEnumerable<ScannedGame> ReadEpic() => ReadEpic(null);
+
+        /// <summary>
+        /// Epic's games: the records of the new launcher first (installations.jsonl), then the older .item manifests it
+        /// may have left behind. The same game is only returned once.
+        /// </summary>
+        /// <param name="user">The user's folder; null for the one running the widget.</param>
+        internal static IEnumerable<ScannedGame> ReadEpic(string user)
+        {
+            var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (ScannedGame game in ReadEpicV2(user).Concat(ReadEpicManifests()))
+            {
+                if (folders.Add(game.InstallFolder) && keys.Add(game.Key))
+                {
+                    yield return game;
+                }
+            }
+        }
+
+        private static IEnumerable<ScannedGame> ReadEpicManifests()
         {
             return (NativeFiles.List(epicManifestFolder) ?? new List<FileItem>())
                 .Where(i => !i.IsFolder && i.Name.EndsWith(".item", StringComparison.OrdinalIgnoreCase))
                 .Select(i => ParseEpicManifest(NativeFiles.ReadText(i.Path)))
                 .Where(g => g != null && NativeFiles.FolderExists(g.InstallFolder));
         }
+
+        // ------------------------------------------------------------------ Epic Games, new launcher
+
+        /// <summary>
+        /// The new launcher keeps %LOCALAPPDATA%\com.epicgames.eglv2\installations.jsonl (append-only, the newest line
+        /// per installation wins, tombstones remove one) and the catalog entries with the titles and app names.
+        /// </summary>
+        private static IEnumerable<ScannedGame> ReadEpicV2(string user)
+        {
+            string profile = string.IsNullOrWhiteSpace(user) ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) : user;
+            string data = CleanPath(profile) + @"\AppData\Local\com.epicgames.eglv2";
+
+            if (!NativeFiles.FolderExists(data))
+            {
+                data = CleanPath(profile) + @"\AppData\Roaming\com.epicgames.eglv2";
+            }
+
+            Dictionary<string, EpicInstall> installs = ReadEpicInstallations(data + @"\installations.jsonl");
+
+            if (installs.Count == 0)
+            {
+                yield break;
+            }
+
+            Dictionary<string, EpicCatalogItem> catalog = ReadEpicCatalog(data + @"\cache");
+
+            foreach (EpicInstall install in installs.Values.OrderBy(i => i.Folder, StringComparer.OrdinalIgnoreCase))
+            {
+                if (!install.Complete || install.IsFab || !string.IsNullOrEmpty(install.ParentId) || !NativeFiles.FolderExists(install.Folder) ||
+                    !IsEpicId(install.Namespace) || !IsEpicId(install.ItemId))
+                {
+                    continue;
+                }
+
+                catalog.TryGetValue(install.ItemId, out EpicCatalogItem known);
+
+                if (known != null && !known.IsGame)
+                {
+                    continue;
+                }
+
+                string app = known == null ? null : known.AppName;
+
+                // The manifest always exists, but its app name is a build name for some games
+                if (string.IsNullOrEmpty(app))
+                {
+                    app = ReadEpicManifestApp(install.Folder + @"\.egstore\" + install.Id + ".manifest");
+                }
+
+                if (string.IsNullOrEmpty(app))
+                {
+                    continue;
+                }
+
+                string title = known == null ? string.Empty : CleanTitle(known.Title);
+                bool titleIsKnown = title.Length > 0;
+
+                if (!titleIsKnown)
+                {
+                    title = Path.GetFileName(install.Folder);
+                }
+
+                yield return new ScannedGame
+                {
+                    Key = "epic:" + install.ItemId.ToLowerInvariant(),
+                    StoreIds = { $"epic:{install.Namespace}:{install.ItemId}" },
+                    RawName = title,
+                    TitleIsKnown = titleIsKnown,
+                    Source = "Epic Games",
+                    InstallFolder = install.Folder,
+                    LauncherPath = LaunchTarget.LinkOpener,
+                    LauncherArguments = $"\"com.epicgames.launcher://apps/{install.Namespace}%3A{install.ItemId}%3A{app}?action=launch&silent=true\"",
+                    ExecutableIsSure = true
+                };
+            }
+        }
+
+        private class EpicInstall
+        {
+            public string Id { get; set; }
+            public string Folder { get; set; }
+            public string Namespace { get; set; }
+            public string ItemId { get; set; }
+            public string ParentId { get; set; }
+            public bool Complete { get; set; }
+            public bool IsFab { get; set; }
+        }
+
+        private class EpicCatalogItem
+        {
+            public string Title { get; set; }
+            public string AppName { get; set; }
+            public bool IsGame { get; set; }
+        }
+
+        private static Dictionary<string, EpicInstall> ReadEpicInstallations(string path)
+        {
+            var installs = new Dictionary<string, EpicInstall>(StringComparer.OrdinalIgnoreCase);
+
+            using (Stream stream = NativeFiles.OpenRead(path))
+            {
+                if (stream == null)
+                {
+                    return installs;
+                }
+
+                using (var reader = new StreamReader(stream))
+                {
+                    string line;
+
+                    while ((line = reader.ReadLine()) != null)
+                    {
+                        if (!JsonObject.TryParse(line, out JsonObject record) ||
+                            !record.TryGetValue("installationId", out IJsonValue idValue) || idValue.ValueType != JsonValueType.String)
+                        {
+                            continue;
+                        }
+
+                        string id = idValue.GetString();
+
+                        // The id is part of a file name
+                        if (!Regex.IsMatch(id, "^[A-Fa-f0-9]{32}$"))
+                        {
+                            continue;
+                        }
+
+                        if (BoolOr(record, "deleted", false))
+                        {
+                            installs.Remove(id);
+                            continue;
+                        }
+
+                        if (!installs.TryGetValue(id, out EpicInstall install))
+                        {
+                            install = new EpicInstall { Id = id };
+                            installs[id] = install;
+                        }
+
+                        install.Folder = CleanPath(TextOr(record, "dir", install.Folder));
+                        install.Namespace = TextOr(record, "namespace", install.Namespace);
+                        install.ItemId = TextOr(record, "itemId", install.ItemId);
+                        install.ParentId = TextOr(record, "parentInstallationId", install.ParentId);
+                        install.Complete = BoolOr(record, "complete", install.Complete);
+                        install.IsFab = BoolOr(record, "isFab", install.IsFab);
+                    }
+                }
+            }
+
+            return installs;
+        }
+
+        /// <summary>The catalog entries of the first cache that has some: title, app name and whether it is a game.</summary>
+        private static Dictionary<string, EpicCatalogItem> ReadEpicCatalog(string cacheRoot)
+        {
+            var items = new Dictionary<string, EpicCatalogItem>(StringComparer.OrdinalIgnoreCase);
+
+            List<FileItem> folders = (NativeFiles.List(cacheRoot) ?? new List<FileItem>())
+                .Where(i => i.IsFolder)
+                .OrderBy(i => string.Equals(i.Name, "prod", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .ToList();
+
+            foreach (FileItem folder in folders)
+            {
+                string path = folder.Path + @"\catalog-cache.json";
+                FileItem file = NativeFiles.Find(path);
+
+                // A big cache is not worth the memory on a handheld
+                if (file == null || file.Size > 64L * 1024 * 1024)
+                {
+                    continue;
+                }
+
+                if (!JsonObject.TryParse(NativeFiles.ReadText(path) ?? string.Empty, out JsonObject root) ||
+                    !root.TryGetValue("entries", out IJsonValue entries) || entries.ValueType != JsonValueType.Object)
+                {
+                    continue;
+                }
+
+                foreach (KeyValuePair<string, IJsonValue> entry in entries.GetObject())
+                {
+                    if (entry.Value.ValueType != JsonValueType.Object ||
+                        !entry.Value.GetObject().TryGetValue("item", out IJsonValue itemValue) || itemValue.ValueType != JsonValueType.Object)
+                    {
+                        continue;
+                    }
+
+                    JsonObject item = itemValue.GetObject();
+                    string id = TextOr(item, "id", entry.Key);
+
+                    if (id.Length > 0)
+                    {
+                        items[id] = new EpicCatalogItem
+                        {
+                            Title = TextOr(item, "title", string.Empty),
+                            AppName = EpicReleaseApp(item),
+                            IsGame = IsEpicGame(item)
+                        };
+                    }
+                }
+
+                if (items.Count > 0)
+                {
+                    break;
+                }
+            }
+
+            return items;
+        }
+
+        /// <summary>Whether the catalog calls it a game; anything unknown is kept.</summary>
+        private static bool IsEpicGame(JsonObject item)
+        {
+            if (!item.TryGetValue("categories", out IJsonValue categories) || categories.ValueType != JsonValueType.Array)
+            {
+                return true;
+            }
+
+            return categories.GetArray().Any(c => c.ValueType == JsonValueType.Object &&
+                string.Equals(GameFolderScanner.Text(c.GetObject(), "path"), "games", StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static string EpicReleaseApp(JsonObject item)
+        {
+            if (!item.TryGetValue("releaseInfo", out IJsonValue releases) || releases.ValueType != JsonValueType.Array)
+            {
+                return null;
+            }
+
+            return releases.GetArray().Where(v => v.ValueType == JsonValueType.Object)
+                .Select(v => GameFolderScanner.Text(v.GetObject(), "appId")).FirstOrDefault(a => a.Length > 0);
+        }
+
+        private static bool IsEpicId(string id) => Regex.IsMatch(id ?? string.Empty, "^[A-Za-z0-9_.-]+$");
+
+        /// <summary>The app name in the installed build's manifest (see Epic's Artifact Delivery Service format).</summary>
+        private static string ReadEpicManifestApp(string path)
+        {
+            try
+            {
+                using (Stream stream = NativeFiles.OpenRead(path))
+                {
+                    if (stream == null || stream.Length < 41)
+                    {
+                        return null;
+                    }
+
+                    using (var reader = new BinaryReader(stream, Encoding.UTF8, true))
+                    {
+                        if (reader.ReadUInt32() != 0x44BEC00C)
+                        {
+                            return null;
+                        }
+
+                        uint headerSize = reader.ReadUInt32();
+                        reader.ReadUInt32(); // body size, uncompressed
+                        reader.ReadUInt32(); // body size, stored
+                        reader.ReadBytes(20); // SHA-1 of the body
+                        byte flags = reader.ReadByte();
+                        reader.ReadUInt32(); // manifest version
+
+                        if (headerSize < 41 || headerSize > 41 + 4096 || (flags & 2) != 0)
+                        {
+                            return null;
+                        }
+
+                        if (headerSize > 41)
+                        {
+                            reader.ReadBytes((int)(headerSize - 41));
+                        }
+
+                        Stream body = stream;
+
+                        if ((flags & 1) != 0)
+                        {
+                            int first = reader.ReadByte(), second = reader.ReadByte();
+
+                            // zlib's header, then the deflate data .NET reads
+                            if (first != 0x78 || (first * 256 + second) % 31 != 0)
+                            {
+                                return null;
+                            }
+
+                            body = new DeflateStream(stream, CompressionMode.Decompress, true);
+                        }
+
+                        using (var data = new BinaryReader(body, Encoding.UTF8, true))
+                        {
+                            data.ReadUInt32(); // section size
+                            data.ReadByte();   // data version
+                            data.ReadUInt32(); // feature level
+                            data.ReadByte();   // is file data
+                            data.ReadUInt32(); // app id
+                            string app = ReadEpicString(data);
+
+                            return IsEpicId(app) ? app : null;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Could not read Epic's manifest {path}: {ex.Message}");
+
+                return null;
+            }
+        }
+
+        /// <summary>The manifest's strings: a length and then UTF-8 bytes, or UTF-16 when the length is negative.</summary>
+        private static string ReadEpicString(BinaryReader reader)
+        {
+            int length = reader.ReadInt32();
+
+            if (length == 0)
+            {
+                return string.Empty;
+            }
+
+            if (length > 0 && length <= 4096)
+            {
+                byte[] bytes = reader.ReadBytes(length);
+
+                return Encoding.UTF8.GetString(bytes, 0, bytes.Length).TrimEnd('\0');
+            }
+
+            if (length < 0 && length >= -2048)
+            {
+                byte[] bytes = reader.ReadBytes(-length * 2);
+
+                return Encoding.Unicode.GetString(bytes, 0, bytes.Length).TrimEnd('\0');
+            }
+
+            return null;
+        }
+
+        private static string TextOr(JsonObject obj, string key, string fallback) =>
+            obj.TryGetValue(key, out IJsonValue value) && value.ValueType == JsonValueType.String && value.GetString().Length > 0
+                ? value.GetString() : fallback;
+
+        private static bool BoolOr(JsonObject obj, string key, bool fallback) =>
+            obj.TryGetValue(key, out IJsonValue value) && value.ValueType == JsonValueType.Boolean ? value.GetBoolean() : fallback;
 
         /// <summary>
         /// Reads one of the launcher's install records. Returns null for add-ons, tools and unfinished installs.
